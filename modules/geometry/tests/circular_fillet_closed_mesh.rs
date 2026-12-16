@@ -78,11 +78,8 @@ fn constant_polygon_frustum_volume_area_and_first_moment_match_independent_formu
                 "{expected} {interval:?}"
             );
         }
-        for axis in 0..2 {
-            assert!(
-                m.first_moments_m4[axis][0] <= 1e-18 * scale.powi(4)
-                    && m.first_moments_m4[axis][1] >= -1e-18 * scale.powi(4)
-            );
+        for moment in &m.first_moments_m4[..2] {
+            assert!(moment[0] <= 1e-18 * scale.powi(4) && moment[1] >= -1e-18 * scale.powi(4));
         }
     }
 }

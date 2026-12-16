@@ -57,11 +57,14 @@ fn full_cover_has_conforming_shared_edges_and_independent_contact_dimensions() {
                     );
                 }
                 if j + 1 < n {
-                    for k in 0..4 {
-                        same(
-                            c.patch.control_points_m[k][3],
-                            cell(chart, i, j + 1).patch.control_points_m[k][0],
-                        );
+                    let right = cell(chart, i, j + 1);
+                    for (row, right_row) in c
+                        .patch
+                        .control_points_m
+                        .iter()
+                        .zip(&right.patch.control_points_m)
+                    {
+                        same(row[3], right_row[0]);
                     }
                 }
                 if j == 0 || j + 1 == n {

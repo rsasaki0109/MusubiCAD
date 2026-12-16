@@ -52,10 +52,9 @@ impl Leaf {
         let lower = norm(std::array::from_fn(|i| cross[i].integral()))
             .lo
             .max(0.);
-        let mut upper = I::exact(0.);
-        for j in 0..cross[0].c.len() {
-            upper = upper + norm(std::array::from_fn(|i| cross[i].c[j]));
-        }
+        let upper = (0..cross[0].c.len()).fold(I::exact(0.), |upper, j| {
+            upper + norm(std::array::from_fn(|i| cross[i].c[j]))
+        });
         let bounds = I {
             lo: lower,
             hi: (upper / I::exact(cross[0].c.len() as f64)).hi,
