@@ -68,11 +68,19 @@ jobs:
       - name: Verify closed reference mesh diagnostic contract
         run: python tools/test_closed_reference_mesh_probe.py
 
+      - name: Verify Pages playground catalog
+        run: python tools/test_build_pages_site.py
+
       - name: Verify repository Python cache hygiene
         run: python tools/test_repo_hygiene.py
 
   rust:
     runs-on: ubuntu-latest
+    env:
+      # Pin where cadrum puts the prebuilt OCCT SDK. Its default is derived from
+      # OUT_DIR, which moved under cargo 1.100's build-dir layout; the native
+      # probe steps below read the SDK from this exact path.
+      OCCT_ROOT: ${{ github.workspace }}/target/cadrum-occt-v800-x86_64-unknown-linux-gnu
     steps:
       - uses: actions/checkout@v4
 

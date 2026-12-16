@@ -18,6 +18,8 @@
 <p align="center">
   <a href="#install"><strong>Install</strong></a>
   ·
+  <a href="https://rsasaki0109.github.io/MusubiCAD/"><strong>Try it in your browser</strong></a>
+  ·
   <a href="docs/assets/agent-demo/hero-session.json">Full session transcript</a>
   ·
   <a href="docs/api/mcp.md">MCP tools</a>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="MusubiCAD">
+<title>MusubiCAD Playground</title>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #fff; --text: #1d2430; --muted: #5b6575;
+    --accent: #2178d6; --border: rgba(29, 36, 48, 0.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0e1015; --card: #181b23; --text: #e8ebf1; --muted: #9aa3b2; --accent: #5aa2f0; --border: rgba(232, 235, 241, 0.12); }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { max-width: 1100px; margin: 0 auto; padding: 40px 20px 12px; text-align: center; }
+  header img { width: 88px; height: 88px; }
+  h1 { margin: 8px 0 4px; font-size: 30px; }
+  header p { margin: 4px auto; max-width: 680px; color: var(--muted); }
+  a { color: var(--accent); text-decoration: none; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px; display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .card { display: block; background: var(--card); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; color: inherit; transition: transform .12s, box-shadow .12s; }
+  .card:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0, 0, 0, .12); }
+  .card img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; background: #dde2ea; }
+  .card div { padding: 12px 14px 14px; }
+  .card h2 { margin: 0 0 2px; font-size: 16px; }
+  .card p { margin: 0; color: var(--muted); font-size: 13px; }
+  .card .kind { margin-top: 6px; color: var(--accent); font-size: 12px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; padding: 10px 20px 40px; }
+</style>
+</head>
+<body>
+<header>
+  <img src="musubicad-mark.png" alt="MusubiCAD logo">
+  <h1>MusubiCAD Playground</h1>
+  <p>Drag the sliders to change a named, unit-bearing parameter or a robot joint and see the solid change.
+     Every shape on these pages was regenerated from a Design Graph by MusubiCAD with OpenCASCADE.</p>
+  <p><a href="https://github.com/rsasaki0109/MusubiCAD">Source on GitHub</a> ·
+     <a href="https://github.com/rsasaki0109/MusubiCAD#install">Install the agent plugin</a></p>
+</header>
+<main id="cards"></main>
+<footer id="footer"></footer>
+<script>
+"use strict";
+fetch("catalog.json").then((r) => r.json()).then((catalog) => {
+  const cards = document.getElementById("cards");
+  for (const m of catalog.models) {
+    const a = document.createElement("a");
+    a.className = "card"; a.href = m.href;
+    const img = document.createElement("img");
+    img.src = m.thumbnail; img.alt = m.title; img.loading = "lazy";
+    const body = document.createElement("div");
+    const h2 = document.createElement("h2"); h2.textContent = m.title;
+    const p = document.createElement("p"); p.textContent = m.description;
+    const kind = document.createElement("p"); kind.className = "kind"; kind.textContent = m.kind;
+    body.append(h2, p, kind); a.append(img, body); cards.append(a);
+  }
+  document.getElementById("footer").textContent = "Built with " + catalog.generator;
+}).catch((e) => { document.getElementById("cards").textContent = "Failed to load catalog: " + e; });
+</script>
+</body>
+</html>

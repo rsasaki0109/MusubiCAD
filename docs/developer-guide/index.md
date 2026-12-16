@@ -13,6 +13,10 @@ kept only for traceability.
 - `rustfmt` and `clippy` components
 - OCCT: auto-installed via `cadrum` on first build (see [occt-install.md](occt-install.md))
 
+## Browser playground
+
+See [pages-playground.md](pages-playground.md) for the GitHub Pages demo site.
+
 ## Getting started
 
 ```bash
