@@ -1,0 +1,60 @@
+name: Render crash probe (temporary, not for main)
+
+on:
+  push:
+    branches: [claude/gracious-johnson-3reqz6]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  WGPU_BACKEND: vulkan
+  CARGO_PROFILE_DEV_DEBUG: "1"
+  CARGO_PROFILE_TEST_DEBUG: "1"
+  OCCT_ROOT: ${{ github.workspace }}/target/cadrum-occt-v800-x86_64-unknown-linux-gnu
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Mesa Vulkan and gdb
+        run: sudo apt-get update && sudo apt-get install -y libvulkan1 mesa-vulkan-drivers gdb vulkan-tools
+      - name: Driver info
+        run: vulkaninfo --summary || true
+      - name: Build render tests
+        run: cargo test --locked -p opencad-render --lib --no-run
+      - name: Repeat render tests, capture core on crash
+        run: |
+          set +e
+          sudo sysctl -w kernel.core_pattern=/tmp/core.%p
+          ulimit -c unlimited
+          BIN=$(ls -t target/debug/deps/opencad_render-* target/debug/build/opencad-render/*/out/opencad_render-* 2>/dev/null | grep -v '\.d$' | head -1)
+          echo "binary: $BIN"
+          fails=0
+          for i in $(seq 1 300); do
+            "$BIN" > /tmp/run.log 2>&1
+            code=$?
+            if [ $code -ne 0 ]; then
+              fails=$((fails+1))
+              echo "::warning::iteration $i exit $code"
+              tail -5 /tmp/run.log
+              core=$(ls -t /tmp/core.* 2>/dev/null | head -1)
+              if [ -n "$core" ] && [ $fails -le 3 ]; then
+                gdb -batch -ex "thread apply all bt 25" "$BIN" "$core" 2>&1 | grep -v "^\[New LWP" | head -300
+                rm -f /tmp/core.*
+              fi
+            fi
+          done
+          echo "fails=$fails/300"
+          for t in "wgpu_renderer" "animation::tests::writes_animated_gif"; do
+            f=0
+            for i in $(seq 1 200); do "$BIN" "$t" > /dev/null 2>&1 || f=$((f+1)); done
+            echo "filter $t: fails=$f/200"
+          done
+          f=0
+          for i in $(seq 1 200); do "$BIN" wgpu_renderer --test-threads=1 > /dev/null 2>&1 || f=$((f+1)); done
+          echo "wgpu_renderer serial: fails=$f/200"
