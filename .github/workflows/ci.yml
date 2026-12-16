@@ -76,6 +76,11 @@ jobs:
 
   rust:
     runs-on: ubuntu-latest
+    env:
+      # Pin where cadrum puts the prebuilt OCCT SDK. Its default is derived from
+      # OUT_DIR, which moved under cargo 1.100's build-dir layout; the native
+      # probe steps below read the SDK from this exact path.
+      OCCT_ROOT: ${{ github.workspace }}/target/cadrum-occt-v800-x86_64-unknown-linux-gnu
     steps:
       - uses: actions/checkout@v4
 
