@@ -19,7 +19,7 @@ use std::sync::OnceLock;
 ///
 /// Invariant: initialised exactly once (by `OnceLock`) with all backends and is
 /// never mutated afterwards, so it is not global mutable state.
-pub fn shared_instance() -> &'static wgpu::Instance {
+pub(crate) fn shared_instance() -> &'static wgpu::Instance {
     static INSTANCE: OnceLock<wgpu::Instance> = OnceLock::new();
     INSTANCE.get_or_init(|| {
         wgpu::Instance::new(&wgpu::InstanceDescriptor {
