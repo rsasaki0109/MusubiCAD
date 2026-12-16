@@ -68,6 +68,9 @@ jobs:
       - name: Verify closed reference mesh diagnostic contract
         run: python tools/test_closed_reference_mesh_probe.py
 
+      - name: Verify Pages playground catalog
+        run: python tools/test_build_pages_site.py
+
       - name: Verify repository Python cache hygiene
         run: python tools/test_repo_hygiene.py
 
