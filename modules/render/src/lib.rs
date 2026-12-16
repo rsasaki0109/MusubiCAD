@@ -6,6 +6,7 @@ pub mod camera;
 pub mod caption;
 mod edges;
 pub mod face_catalog;
+pub mod gpu_instance;
 pub mod mesh;
 pub mod overlay;
 pub mod png;
