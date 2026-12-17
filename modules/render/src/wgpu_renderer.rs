@@ -81,10 +81,7 @@ impl OffscreenRenderer {
     }
 
     async fn new_async() -> Result<Self> {
-        let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
-            backends: wgpu::Backends::all(),
-            ..Default::default()
-        });
+        let instance = crate::gpu_instance::shared_instance();
 
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
