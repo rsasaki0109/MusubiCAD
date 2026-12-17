@@ -1140,3 +1140,28 @@ raw JSON replacing usable controls, numerical tolerances weakened by the UI,
 and credit for plans or already implemented Phase 14 behavior. ADR-102 admits
 only global planes and a bounded existing datum chain; custom/face workplane
 editing and NURBS remain separately gated.
+
+## Phase 18 — Part libraries
+
+**Purpose:** reusable, pinned, parametric part libraries, with project library
+tables modeled on KiCad's library tables
+([ADR-113](../adr/ADR-113-part-libraries-and-library-tables.md)). Libraries
+are project-scoped and explicitly rooted. They are pinned by content revision
+and consumed through `nickname:entry` component references with per-instance
+overrides of exposed parameters. There are no global tables and no network
+fetches.
+
+**Dependencies:** ADR-003 containment and identity rules; ADR-059 parent-owned
+per-instance values on unchanged child sources; ADR-047 BOM; the existing
+DesignPatch, review and history gateways.
+
+| ID | Title | Scope / acceptance | Status |
+|---|---|---|---|
+| MCAD-P18-001 | Define part libraries and library tables | ADR-113; design only, no feature or score | Proposed |
+| MCAD-P18-002 | Library manifest and table types | Schemas, deterministic serialization, validation and refusal tests | Planned |
+| MCAD-P18-003 | Library pins and explicit loader | Golden revision, tamper refusal, no hidden I/O in core | Planned |
+| MCAD-P18-004 | Library components in regeneration | `LibraryPart` resolution on Mock and OCCT; old-reader refusal; identity and cycle checks | Planned |
+| MCAD-P18-005 | Per-instance parameter overrides | Exposed-only, unit- and range-checked overrides; isolated cache keys; independent measurements | Planned |
+| MCAD-P18-006 | Library DesignPatch operations | Override and pin operations, diff, typed merge conflicts, history | Planned |
+| MCAD-P18-007 | Library-aware BOM | Lines grouped by revision and overrides; deterministic goldens | Planned |
+| MCAD-P18-008 | `lib` CLI, Agent API and MCP; fastener example | list/show/search/verify; example assembly using two screw lengths | Planned |
