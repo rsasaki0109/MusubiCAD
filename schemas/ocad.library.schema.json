@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencad.dev/schemas/ocad.library.v1.json",
+  "title": "MusubiCAD Part Library Manifest (library.ocad-lib.json, ADR-113)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "name", "entries"],
+  "properties": {
+    "schema": { "const": "musubicad.library/1" },
+    "name": { "$ref": "#/$defs/name" },
+    "description": { "type": "string" },
+    "entries": {
+      "type": "array",
+      "maxItems": 4096,
+      "items": { "$ref": "#/$defs/entry" }
+    }
+  },
+  "$defs": {
+    "name": { "type": "string", "pattern": "^[a-z0-9_]{1,64}$" },
+    "unit_literal": {
+      "type": "string",
+      "description": "Explicit unit-bearing literal, e.g. '3 mm' or '30 deg'. Bare numbers and expressions are refused.",
+      "pattern": "^\\s*[-+]?[0-9.]+([eE][-+]?[0-9]+)?\\s*(mm|cm|m|in|deg|rad)\\s*$"
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entry", "path", "document"],
+      "properties": {
+        "entry": { "$ref": "#/$defs/name" },
+        "path": { "type": "string", "minLength": 1, "description": "Relative to the library directory; no parent, root or drive components." },
+        "document": { "type": "string", "minLength": 1 },
+        "description": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "exposed_parameters": {
+          "type": "array",
+          "maxItems": 64,
+          "items": { "$ref": "#/$defs/exposed_parameter" }
+        }
+      }
+    },
+    "exposed_parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "unit"],
+      "properties": {
+        "name": { "$ref": "#/$defs/name" },
+        "unit": { "enum": ["length", "angle"] },
+        "allowed": { "type": "array", "minItems": 1, "maxItems": 256, "items": { "$ref": "#/$defs/unit_literal" } },
+        "min": { "$ref": "#/$defs/unit_literal" },
+        "max": { "$ref": "#/$defs/unit_literal" }
+      },
+      "oneOf": [
+        { "required": ["allowed"], "not": { "anyOf": [{ "required": ["min"] }, { "required": ["max"] }] } },
+        { "required": ["min", "max"], "not": { "required": ["allowed"] } }
+      ]
+    }
+  }
+}

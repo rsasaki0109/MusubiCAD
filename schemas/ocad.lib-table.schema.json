@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://opencad.dev/schemas/ocad.lib-table.v1.json",
+  "title": "MusubiCAD Project Library Table (musubicad-lib-table.json, ADR-113)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "libraries"],
+  "properties": {
+    "schema": { "const": "musubicad.lib-table/1" },
+    "libraries": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nickname", "path", "revision"],
+        "properties": {
+          "nickname": { "type": "string", "pattern": "^[a-z0-9_]{1,64}$" },
+          "path": { "type": "string", "minLength": 1, "description": "Relative to the explicit project root; no parent, root or drive components." },
+          "revision": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+        }
+      }
+    }
+  }
+}
