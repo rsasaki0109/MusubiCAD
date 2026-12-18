@@ -14,6 +14,7 @@ use opencad_graph::ParamGraph;
 use serde::{Deserialize, Serialize};
 
 use crate::component::{Component, ComponentSourceKind};
+use crate::library_resolve::{LibraryLeafSource, LibraryResolver};
 use crate::model::AssemblyModel;
 use crate::pattern::expand_patterns;
 
@@ -64,6 +65,8 @@ pub struct ScopedLeaf {
     pub component: opencad_core::ComponentId,
     pub placement: RigidTransform,
     pub body: KernelBody,
+    /// Library entry and pinned revision, for leaves of library components.
+    pub library: Option<LibraryLeafSource>,
 }
 
 /// Per-instance regeneration outcome.
@@ -276,6 +279,8 @@ pub fn validate_component_path(assembly_root: &Path, source_path: &str) -> Resul
     Ok(canonical_child)
 }
 
+/// Regenerate an assembly without a library table. Library components fail
+/// per instance; use [`regenerate_assembly_with_libraries`] to resolve them.
 pub fn regenerate_assembly<K: GeometryKernel>(
     model: &AssemblyModel,
     assembly_doc_id: &DocumentId,
@@ -284,7 +289,33 @@ pub fn regenerate_assembly<K: GeometryKernel>(
     registry: &FeatureRegistry,
     load_child: &mut dyn FnMut(&Path) -> Result<ResolvedChild>,
 ) -> Result<AssemblyRegenReport> {
-    let mut stack = Vec::new();
+    regenerate_assembly_with_libraries(
+        model,
+        assembly_doc_id,
+        assembly_root,
+        kernel,
+        registry,
+        load_child,
+        None,
+    )
+}
+
+/// Regenerate an assembly, resolving `LibraryPart` components through
+/// `libraries` (ADR-113). Each library entry is pinned, identity-checked and
+/// hash-verified before its path is handed to `load_child`.
+pub fn regenerate_assembly_with_libraries<K: GeometryKernel>(
+    model: &AssemblyModel,
+    assembly_doc_id: &DocumentId,
+    assembly_root: &Path,
+    kernel: &K,
+    registry: &FeatureRegistry,
+    load_child: &mut dyn FnMut(&Path) -> Result<ResolvedChild>,
+    libraries: Option<&LibraryResolver>,
+) -> Result<AssemblyRegenReport> {
+    let mut walk = RegenWalk {
+        stack: Vec::new(),
+        libraries,
+    };
     let mut revisions = BTreeMap::new();
     let mut consistent_loader = |path: &Path| {
         let child = load_child(path)?;
@@ -317,8 +348,15 @@ pub fn regenerate_assembly<K: GeometryKernel>(
         kernel,
         registry,
         &mut consistent_loader,
-        &mut stack,
+        &mut walk,
     )
+}
+
+/// Recursion state shared by one regeneration: the active document stack
+/// (cycle detection) and the optional project library resolver.
+struct RegenWalk<'a> {
+    stack: Vec<AssemblyStackEntry>,
+    libraries: Option<&'a LibraryResolver>,
 }
 
 #[derive(Debug, Clone)]
@@ -340,9 +378,9 @@ fn regenerate_assembly_with_stack<K: GeometryKernel>(
     kernel: &K,
     registry: &FeatureRegistry,
     load_child: &mut dyn FnMut(&Path) -> Result<ResolvedChild>,
-    stack: &mut Vec<AssemblyStackEntry>,
+    walk: &mut RegenWalk<'_>,
 ) -> Result<AssemblyRegenReport> {
-    if stack.len() >= 64 {
+    if walk.stack.len() >= 64 {
         return Err(OpenCadError::validation(
             "assembly regeneration depth exceeded",
         ));
@@ -378,7 +416,8 @@ fn regenerate_assembly_with_stack<K: GeometryKernel>(
             paths.document.display()
         ))
     })?;
-    if let Some(previous) = stack
+    if let Some(previous) = walk
+        .stack
         .iter()
         .find(|entry| entry.doc_id == *assembly_doc_id || entry.canonical_path == canonical_path)
     {
@@ -389,8 +428,8 @@ fn regenerate_assembly_with_stack<K: GeometryKernel>(
             previous.canonical_path.display()
         )));
     }
-    validate_duplicate_component_paths(&expanded, &canonical_root)?;
-    stack.push(AssemblyStackEntry {
+    validate_duplicate_component_paths(&expanded, &canonical_root, walk.libraries)?;
+    walk.stack.push(AssemblyStackEntry {
         doc_id: assembly_doc_id.clone(),
         canonical_path,
     });
@@ -445,7 +484,7 @@ fn regenerate_assembly_with_stack<K: GeometryKernel>(
             };
 
             match regenerate_instance(
-                component, instance, paths.root, kernel, registry, load_child, stack,
+                component, instance, paths.root, kernel, registry, load_child, walk,
             ) {
                 Ok((body, instance_leaves)) => {
                     leaves.extend(instance_leaves);
@@ -545,20 +584,32 @@ fn regenerate_assembly_with_stack<K: GeometryKernel>(
             mate_solve,
         })
     })();
-    stack.pop();
+    walk.stack.pop();
     result
 }
 
-fn validate_duplicate_component_paths(model: &AssemblyModel, canonical_root: &Path) -> Result<()> {
+fn validate_duplicate_component_paths(
+    model: &AssemblyModel,
+    canonical_root: &Path,
+    libraries: Option<&LibraryResolver>,
+) -> Result<()> {
     let mut paths = BTreeMap::new();
     for component in &model.components {
-        let canonical_path = match validate_component_path(canonical_root, &component.source_path) {
-            Ok(path) => path,
-            Err(OpenCadError::NotFound(_)) => {
-                // Missing children are reported per instance during regeneration.
-                continue;
+        let canonical_path = if component.source_kind == ComponentSourceKind::LibraryPart {
+            // Unresolvable library components are reported per instance.
+            match libraries.map(|l| l.resolve(component)) {
+                Some(Ok(resolved)) => resolved.path,
+                _ => continue,
             }
-            Err(error) => return Err(error),
+        } else {
+            match validate_component_path(canonical_root, component.path_source()?) {
+                Ok(path) => path,
+                Err(OpenCadError::NotFound(_)) => {
+                    // Missing children are reported per instance during regeneration.
+                    continue;
+                }
+                Err(error) => return Err(error),
+            }
         };
         if let Some(previous_id) = paths.insert(canonical_path.clone(), component.id.clone()) {
             if previous_id != component.id {
@@ -581,10 +632,30 @@ fn regenerate_instance<K: GeometryKernel>(
     kernel: &K,
     registry: &FeatureRegistry,
     load_child: &mut dyn FnMut(&Path) -> Result<ResolvedChild>,
-    stack: &mut Vec<AssemblyStackEntry>,
+    walk: &mut RegenWalk<'_>,
 ) -> Result<(KernelBody, Vec<ScopedLeaf>)> {
     let transform = instance.placement.transform;
-    let child_path = validate_component_path(assembly_root, &component.source_path)?;
+    let (child_path, library) = if component.source_kind == ComponentSourceKind::LibraryPart {
+        let resolver = walk.libraries.ok_or_else(|| {
+            OpenCadError::validation(format!(
+                "component '{}' is a library part, but no project library table was provided",
+                component.id
+            ))
+        })?;
+        let resolved = resolver.resolve(component)?;
+        (
+            resolved.path,
+            Some(LibraryLeafSource {
+                reference: resolved.reference,
+                revision: resolved.revision,
+            }),
+        )
+    } else {
+        (
+            validate_component_path(assembly_root, component.path_source()?)?,
+            None,
+        )
+    };
 
     let child_root = assembly_root_for_path(&child_path);
     let (loaded, revision) = match load_child(&child_path)? {
@@ -607,7 +678,10 @@ fn regenerate_instance<K: GeometryKernel>(
                     component.id, component.source_doc, child.doc_id
                 )));
             }
-            if component.source_kind != ComponentSourceKind::Part {
+            if !matches!(
+                component.source_kind,
+                ComponentSourceKind::Part | ComponentSourceKind::LibraryPart
+            ) {
                 return Err(OpenCadError::validation(format!(
                     "component '{}' expects assembly but '{}' is a part document",
                     component.id,
@@ -642,6 +716,7 @@ fn regenerate_instance<K: GeometryKernel>(
                 component: component.id.clone(),
                 placement: RigidTransform::identity(),
                 body: body.clone(),
+                library: library.clone(),
             });
             body
         }
@@ -650,6 +725,14 @@ fn regenerate_instance<K: GeometryKernel>(
                 return Err(OpenCadError::validation(format!(
                     "component '{}' expects document '{}' but loaded assembly '{}'",
                     component.id, component.source_doc, doc_id
+                )));
+            }
+            if component.source_kind == ComponentSourceKind::LibraryPart {
+                return Err(OpenCadError::validation(format!(
+                    "library component '{}' resolves to the assembly document '{}'; \
+                     library entries must be part documents",
+                    component.id,
+                    child_path.display()
                 )));
             }
             if component.source_kind == ComponentSourceKind::Part {
@@ -675,7 +758,7 @@ fn regenerate_instance<K: GeometryKernel>(
                 kernel,
                 registry,
                 load_child,
-                stack,
+                walk,
             )?;
             if report.successful_instances != report.instance_count {
                 let failures: Vec<_> = report

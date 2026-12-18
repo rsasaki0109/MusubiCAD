@@ -7,8 +7,7 @@ use opencad_ai::{
     required_assertions_pass, AssertionContext, AssertionResult,
 };
 use opencad_assembly::{
-    detect_interferences_with_tolerance, regenerate_assembly, ChildPart, InstanceRegenStatus,
-    ResolvedChild,
+    detect_interferences_with_tolerance, ChildPart, InstanceRegenStatus, ResolvedChild,
 };
 use opencad_core::{Assertion, AssertionSeverity, DocumentKind, OpenCadError};
 use opencad_feature::{FeatureRegistry, PartModel, RegenReport, RegenerationTrace};
@@ -319,13 +318,15 @@ fn regen_assembly_with_kernel(
 ) -> Result<RegenSummary> {
     let registry = FeatureRegistry::with_defaults();
     let assembly_root = assembly_root(path);
-    let report = regenerate_assembly(
+    let libraries = project_libraries(&assembly_root)?;
+    let report = opencad_assembly::regenerate_assembly_with_libraries(
         assembly,
         &doc.metadata.id,
         &assembly_root,
         kernel,
         &registry,
         &mut load_child_document,
+        libraries.as_ref(),
     )?;
     let mut assembly_leaves = Vec::new();
     if report.scene.articulated {
@@ -408,6 +409,22 @@ fn assembly_regen_report(report: &opencad_assembly::AssemblyRegenReport) -> Rege
         face_history: Vec::new(),
         trace,
         reference_provenance: Vec::new(),
+    }
+}
+
+/// The project library table of an assembly (ADR-113). The project root is
+/// the assembly document's own root; nothing searches parent directories.
+/// Without a table, library components fail per instance with a clear error.
+pub(crate) fn project_libraries(
+    assembly_root: &Path,
+) -> Result<Option<opencad_assembly::LibraryResolver>> {
+    if assembly_root
+        .join(opencad_assembly::library::LIBRARY_TABLE_FILE)
+        .is_file()
+    {
+        opencad_assembly::LibraryResolver::load(assembly_root).map(Some)
+    } else {
+        Ok(None)
     }
 }
 

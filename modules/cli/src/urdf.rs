@@ -90,7 +90,7 @@ pub fn export_urdf(input: &str, output: &str) -> Result<ExportSummary> {
         let mesh_file = format!("{robot}_{}.stl", short_name(&component_id));
         let body = component_body(
             &kernel,
-            &root.join(&component.source_path),
+            &root.join(component.path_source()?),
             &directory.join(&mesh_file),
             mesh_file,
         )

@@ -45,15 +45,40 @@
           "type": "string",
           "pattern": "^component:[a-zA-Z0-9_:/-]+$"
         },
-        "source_path": { "type": "string", "minLength": 1 },
+        "source_path": {
+          "type": "string",
+          "description": "Child path relative to the assembly directory; empty for library_part components."
+        },
         "source_doc": {
           "type": "string",
           "pattern": "^doc:[a-zA-Z0-9_-]+$"
         },
         "source_kind": {
           "type": "string",
-          "enum": ["part", "assembly", "articulated_assembly", "flexible_assembly"]
+          "enum": ["part", "assembly", "articulated_assembly", "flexible_assembly", "library_part"]
+        },
+        "library": {
+          "description": "Library entry of a library_part component (ADR-113), resolved through the project library table.",
+          "type": "object",
+          "required": ["nickname", "entry"],
+          "properties": {
+            "nickname": { "type": "string", "pattern": "^[a-z0-9_]{1,64}$" },
+            "entry": { "type": "string", "pattern": "^[a-z0-9_]{1,64}$" }
+          },
+          "additionalProperties": false
         }
+      },
+      "if": {
+        "required": ["source_kind"],
+        "properties": { "source_kind": { "const": "library_part" } }
+      },
+      "then": {
+        "required": ["library"],
+        "properties": { "source_path": { "const": "" } }
+      },
+      "else": {
+        "not": { "required": ["library"] },
+        "properties": { "source_path": { "minLength": 1 } }
       },
       "additionalProperties": false
     },

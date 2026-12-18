@@ -1,0 +1,16 @@
+{
+  "schema": "musubicad.library/1",
+  "name": "basic",
+  "description": "Example parts library",
+  "entries": [
+    {
+      "entry": "bracket",
+      "path": "bracket.ocad.d",
+      "document": "doc:bracket_001",
+      "description": "Bracket with a mounting hole",
+      "tags": [
+        "bracket"
+      ]
+    }
+  ]
+}

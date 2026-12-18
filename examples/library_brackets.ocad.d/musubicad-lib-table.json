@@ -1,0 +1,10 @@
+{
+  "schema": "musubicad.lib-table/1",
+  "libraries": [
+    {
+      "nickname": "basic",
+      "path": "libs/basic",
+      "revision": "sha256:0ae309c3e47eb14f5a6d2c40e20dccfe862d1daf0eb8d870b7620fff55abe5af"
+    }
+  ]
+}

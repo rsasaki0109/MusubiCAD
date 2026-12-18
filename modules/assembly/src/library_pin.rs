@@ -238,7 +238,8 @@ impl FsLibrarySource {
         Ok(dir)
     }
 
-    fn entry_dir(&self, library_path: &str, entry_path: &str) -> Result<PathBuf> {
+    /// Canonical directory of an expanded entry, contained in its library.
+    pub(crate) fn entry_dir(&self, library_path: &str, entry_path: &str) -> Result<PathBuf> {
         let dir = self.library_dir(library_path)?;
         let entry = self.contained(&dir, entry_path, "library entry")?;
         if !entry.is_dir() {
@@ -248,6 +249,35 @@ impl FsLibrarySource {
             )));
         }
         Ok(entry)
+    }
+
+    /// Hash every file of an entry and compare it with the entry's
+    /// `checksums.json`, which must list exactly the files present.
+    pub(crate) fn verify_entry_files(&self, library_path: &str, entry_path: &str) -> Result<()> {
+        let entry = self.entry_dir(library_path, entry_path)?;
+        let checksums = parse_entry_checksums(
+            entry_path,
+            &self.read_entry_checksums(library_path, entry_path)?,
+        )?;
+        let files = self.list_entry_files(library_path, entry_path)?;
+        if files.len() != checksums.len() || files.iter().any(|f| !checksums.contains_key(f)) {
+            return Err(OpenCadError::validation(format!(
+                "library entry '{entry_path}': files do not match checksums.json"
+            )));
+        }
+        for (file, expected) in &checksums {
+            let bytes = fs::read(entry.join(file)).map_err(|err| {
+                OpenCadError::not_found(format!(
+                    "cannot read library entry file '{entry_path}/{file}': {err}"
+                ))
+            })?;
+            if sha256_hex(&bytes) != *expected {
+                return Err(OpenCadError::validation(format!(
+                    "library entry file '{entry_path}/{file}' does not match its checksum"
+                )));
+            }
+        }
+        Ok(())
     }
 
     fn read_text(path: &Path) -> Result<String> {

@@ -195,13 +195,15 @@ impl Snapshots {
                             OpenCadError::validation(format!("BOM unknown component '{id}'"))
                         })?;
                     let child_path =
-                        validate_component_path(&document_root(path), &component.source_path)?;
+                        validate_component_path(&document_root(path), component.path_source()?)?;
                     let child = match self.documents.get(&child_path) {
                         Some(d) => d.clone(),
                         None => read_ocad(&child_path)?,
                     };
                     let kind = match component.source_kind {
-                        ComponentSourceKind::Part => DocumentKind::Part,
+                        ComponentSourceKind::Part | ComponentSourceKind::LibraryPart => {
+                            DocumentKind::Part
+                        }
                         ComponentSourceKind::Assembly
                         | ComponentSourceKind::ArticulatedAssembly
                         | ComponentSourceKind::FlexibleAssembly => DocumentKind::Assembly,
