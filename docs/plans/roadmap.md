@@ -1158,8 +1158,8 @@ DesignPatch, review and history gateways.
 | ID | Title | Scope / acceptance | Status |
 |---|---|---|---|
 | MCAD-P18-001 | Define part libraries and library tables | ADR-113; design only, no feature or score | Complete: PR #167 |
-| MCAD-P18-002 | Library manifest and table types | Schemas, deterministic serialization, validation and refusal tests | In review |
-| MCAD-P18-003 | Library pins and explicit loader | Golden revision, tamper refusal, no hidden I/O in core | Planned |
+| MCAD-P18-002 | Library manifest and table types | Schemas, deterministic serialization, validation and refusal tests | Complete: PR #168 |
+| MCAD-P18-003 | Library pins and explicit loader | Golden revision, tamper refusal, no hidden I/O in core | In review |
 | MCAD-P18-004 | Library components in regeneration | `LibraryPart` resolution on Mock and OCCT; old-reader refusal; identity and cycle checks | Planned |
 | MCAD-P18-005 | Per-instance parameter overrides | Exposed-only, unit- and range-checked overrides; isolated cache keys; independent measurements | Planned |
 | MCAD-P18-006 | Library DesignPatch operations | Override and pin operations, diff, typed merge conflicts, history | Planned |

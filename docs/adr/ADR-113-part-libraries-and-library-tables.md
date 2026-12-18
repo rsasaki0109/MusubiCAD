@@ -88,7 +88,8 @@ one manifest, `library.ocad-lib.json`:
   as a git submodule or a copied directory) rather than referenced in place.
 - `revision` pins the library. It is the SHA-256 of the canonical manifest
   bytes followed by every entry document's existing `checksums.json`, in
-  entry order. If the library on disk does not match the pin, resolution
+  entry order. The exact byte format (`musubicad.library-pin/1`, implemented
+  in P18-003) is specified in `docs/api/libraries.md`. If the library on disk does not match the pin, resolution
   refuses with a diagnostic that names the nickname and both revisions. It
   never falls back to the unpinned contents.
 - **No global or per-user table in this design.** KiCad's global table is
