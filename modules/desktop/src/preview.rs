@@ -7,8 +7,7 @@ use std::path::{Path, PathBuf};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use image::{ImageBuffer, ImageFormat, RgbaImage};
 use opencad_assembly::{
-    detect_interferences, regenerate_assembly, tessellate_assembly_instances, ChildPart,
-    ResolvedChild,
+    detect_interferences, tessellate_assembly_instances, ChildPart, ResolvedChild,
 };
 use opencad_core::{DocumentKind, Result};
 use opencad_feature::{apply_parameters, FeatureNode, FeatureRegistry};
@@ -260,13 +259,15 @@ pub fn load_assembly_presentation(
     let assembly_root = assembly_root_for_path(Path::new(input));
     let kernel = OcctGeometryKernel::new();
     let registry = FeatureRegistry::with_defaults();
-    let report = regenerate_assembly(
+    let libraries = opencad_assembly::LibraryResolver::load_if_present(&assembly_root)?;
+    let report = opencad_assembly::regenerate_assembly_with_libraries(
         assembly,
         &doc.metadata.id,
         &assembly_root,
         &kernel,
         &registry,
         &mut load_child_document,
+        libraries.as_ref(),
     )?;
     let instance_meshes =
         tessellate_assembly_instances(&kernel, &report.scene, &TessellationSettings::default())?;

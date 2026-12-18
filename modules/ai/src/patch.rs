@@ -153,6 +153,18 @@ pub enum PatchOperation {
         mate_id: String,
         distance_m: f64,
     },
+    /// Set one exposed library parameter on a library part instance
+    /// (ADR-113 §4), e.g. `name: "length"`, `value: "12 mm"`.
+    SetInstanceParameterOverride {
+        instance_id: String,
+        name: String,
+        value: String,
+    },
+    /// Remove one override so the instance uses the library default again.
+    RemoveInstanceParameterOverride {
+        instance_id: String,
+        name: String,
+    },
     AddConnector {
         id: String,
         name: String,
@@ -991,6 +1003,8 @@ impl DesignPatch {
                 | PatchOperation::AssignFaceRef { .. }
                 | PatchOperation::SetInstancePlacement { .. }
                 | PatchOperation::SetMateDistance { .. }
+                | PatchOperation::SetInstanceParameterOverride { .. }
+                | PatchOperation::RemoveInstanceParameterOverride { .. }
                 | PatchOperation::SetJoint { .. }
                 | PatchOperation::AddConnector { .. }
                 | PatchOperation::SetDrawingViewScale { .. }
@@ -1364,6 +1378,8 @@ impl DesignPatch {
             match operation {
                 PatchOperation::SetInstancePlacement { .. }
                 | PatchOperation::SetMateDistance { .. }
+                | PatchOperation::SetInstanceParameterOverride { .. }
+                | PatchOperation::RemoveInstanceParameterOverride { .. }
                 | PatchOperation::SetJoint { .. }
                 | PatchOperation::AddConnector { .. }
                     if assembly.is_none() =>

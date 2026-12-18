@@ -1,5 +1,6 @@
 //! `musubicad review` — self-contained DesignPatch review artifacts.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -273,17 +274,39 @@ fn verify_patch_with_scenes(
 
     // A document that is already broken may be repaired by the patch, so a
     // failing "before" is evidence to report, not a reason to reject.
-    let (before_scene, before_interference_count, before_regen_error) =
+    let (before_scene, before_interference_count, before_regen_error, before_failed) =
         match document_scene(document_path, before, false) {
-            Ok(evidence) => (evidence.scene, evidence.interference_count, None),
-            Err(error) => (RenderScene::empty()?, None, Some(error.to_string())),
+            Ok(evidence) => (
+                evidence.scene,
+                evidence.interference_count,
+                None,
+                evidence.failed_instances,
+            ),
+            Err(error) => (
+                RenderScene::empty()?,
+                None,
+                Some(error.to_string()),
+                BTreeMap::new(),
+            ),
         };
     let DocumentScene {
         scene: after_scene,
         interference_count: after_interference_count,
         assembly_assertions,
+        failed_instances: after_failed,
     } = document_scene(document_path, &after, true)
         .map_err(|error| error.with_context("patched document does not regenerate"))?;
+    // An assembly regenerates instance by instance, so a patch that breaks one
+    // instance (for example an override the library does not admit) still
+    // yields a scene. Refuse any instance the patch newly broke.
+    if let Some((instance, message)) = after_failed
+        .iter()
+        .find(|(instance, _)| !before_failed.contains_key(*instance))
+    {
+        return Err(OpenCadError::validation(format!(
+            "patched document does not regenerate: instance '{instance}' failed: {message}"
+        )));
+    }
 
     let reference_provenance = if after.drawing.is_some() {
         crate::drawing::regenerate_drawing(document_path, &after)?
@@ -468,6 +491,8 @@ struct DocumentScene {
     /// Assertion evidence from the same regeneration; assemblies only
     /// (MCAD-P10-001).
     assembly_assertions: Option<AssertionContext>,
+    /// Assembly instances that failed to regenerate: id → message.
+    failed_instances: BTreeMap<String, String>,
 }
 
 impl DocumentScene {
@@ -476,6 +501,7 @@ impl DocumentScene {
             scene,
             interference_count: None,
             assembly_assertions: None,
+            failed_instances: BTreeMap::new(),
         }
     }
 }
@@ -502,6 +528,7 @@ fn document_scene(path: &str, doc: &OcadDocument, with_assertions: bool) -> Resu
                     interference_count: Some(0),
                     ..AssertionContext::default()
                 }),
+                failed_instances: BTreeMap::new(),
             });
         }
         let assertions: &[opencad_core::Assertion] = if with_assertions {
@@ -516,10 +543,22 @@ fn document_scene(path: &str, doc: &OcadDocument, with_assertions: bool) -> Resu
             evidence.interference_count,
         );
         context.motion_interference = evidence.motion_interference;
+        let failed_instances = evidence
+            .report
+            .instances
+            .iter()
+            .filter_map(|instance| match &instance.status {
+                opencad_assembly::InstanceRegenStatus::Failed(message) => {
+                    Some((instance.instance_id.as_str().to_string(), message.clone()))
+                }
+                opencad_assembly::InstanceRegenStatus::Ok => None,
+            })
+            .collect();
         return Ok(DocumentScene {
             scene: evidence.scene,
             interference_count: Some(evidence.interference_count),
             assembly_assertions: Some(context),
+            failed_instances,
         });
     }
     if let Some(drawing) = &doc.drawing {

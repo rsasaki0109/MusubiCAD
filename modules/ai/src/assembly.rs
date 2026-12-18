@@ -497,6 +497,24 @@ pub fn apply_assembly_patch(
                     }
                 }
             }
+            PatchOperation::SetInstanceParameterOverride {
+                instance_id,
+                name,
+                value,
+            } => {
+                let instance = find_instance_mut(model, instance_id)?;
+                instance
+                    .parameter_overrides
+                    .insert(name.clone(), value.clone());
+            }
+            PatchOperation::RemoveInstanceParameterOverride { instance_id, name } => {
+                let instance = find_instance_mut(model, instance_id)?;
+                if instance.parameter_overrides.remove(name).is_none() {
+                    return Err(OpenCadError::validation(format!(
+                        "instance '{instance_id}' has no override for '{name}'"
+                    )));
+                }
+            }
             PatchOperation::AddConnector {
                 id,
                 name,
@@ -548,6 +566,7 @@ pub fn apply_assembly_patch(
         return Err(OpenCadError::validation(failures.join("; ")));
     }
 
+    opencad_assembly::validate_instance_parameter_overrides(model)?;
     let instance_ids: Vec<_> = model.instances.iter().map(|i| i.id.clone()).collect();
     validate_mates(&model.mates, &instance_ids, &model.connectors)?;
     validate_connectors(&model.connectors, &instance_ids)?;
@@ -622,6 +641,25 @@ pub fn diff_assembly_models(before: &AssemblyModel, after: &AssemblyModel) -> De
                             .unwrap_or_default(),
                         after: serde_json::to_string(&after_instance.placement).unwrap_or_default(),
                     });
+                }
+                let names: std::collections::BTreeSet<&String> = before_instance
+                    .parameter_overrides
+                    .keys()
+                    .chain(after_instance.parameter_overrides.keys())
+                    .collect();
+                for name in names {
+                    let (old, new) = (
+                        before_instance.parameter_overrides.get(name),
+                        after_instance.parameter_overrides.get(name),
+                    );
+                    if old != new {
+                        changes.push(SemanticChange::AssemblyInstanceChanged {
+                            id: id.clone(),
+                            field: format!("parameter_overrides.{name}"),
+                            before: old.cloned().unwrap_or_else(|| "(library default)".into()),
+                            after: new.cloned().unwrap_or_else(|| "(library default)".into()),
+                        });
+                    }
                 }
                 if before_instance.fixed != after_instance.fixed {
                     changes.push(SemanticChange::AssemblyInstanceChanged {
@@ -822,6 +860,114 @@ mod tests {
             diff.changes[0],
             SemanticChange::AssemblyInstanceChanged { .. }
         ));
+        Ok(())
+    }
+
+    fn library_model() -> opencad_core::Result<AssemblyModel> {
+        let mut model = sample_model()?;
+        model.components[0] = Component::library_part(
+            ComponentId::new("component:bracket")?,
+            opencad_assembly::LibraryRef::parse("basic:bracket")?,
+            DocumentId::new("doc:bracket_001")?,
+        );
+        Ok(model)
+    }
+
+    fn set(name: &str, value: &str) -> PatchOperation {
+        PatchOperation::SetInstanceParameterOverride {
+            instance_id: "instance:left".into(),
+            name: name.into(),
+            value: value.into(),
+        }
+    }
+
+    #[test]
+    fn override_operations_set_replace_and_remove() -> opencad_core::Result<()> {
+        let before = library_model()?;
+        let mut model = before.clone();
+        apply_assembly_patch(
+            &mut model,
+            &[set("thickness", "8 mm"), set("hole_diameter", "8 mm")],
+        )?;
+        apply_assembly_patch(&mut model, &[set("thickness", "10 mm")])?;
+        let overrides = &model.instances[0].parameter_overrides;
+        assert_eq!(overrides["thickness"], "10 mm");
+        assert_eq!(overrides["hole_diameter"], "8 mm");
+
+        let diff = diff_assembly_models(&before, &model);
+        let fields: Vec<_> = diff
+            .changes
+            .iter()
+            .filter_map(|change| match change {
+                SemanticChange::AssemblyInstanceChanged {
+                    field,
+                    before,
+                    after,
+                    ..
+                } => Some((field.as_str(), before.as_str(), after.as_str())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            fields,
+            vec![
+                (
+                    "parameter_overrides.hole_diameter",
+                    "(library default)",
+                    "8 mm"
+                ),
+                (
+                    "parameter_overrides.thickness",
+                    "(library default)",
+                    "10 mm"
+                ),
+            ]
+        );
+
+        apply_assembly_patch(
+            &mut model,
+            &[PatchOperation::RemoveInstanceParameterOverride {
+                instance_id: "instance:left".into(),
+                name: "thickness".into(),
+            }],
+        )?;
+        assert!(!model.instances[0]
+            .parameter_overrides
+            .contains_key("thickness"));
+        Ok(())
+    }
+
+    #[test]
+    fn invalid_override_operations_are_refused() -> opencad_core::Result<()> {
+        for (operations, needle) in [
+            (vec![set("thickness", "8")], "explicit"),
+            (vec![set("thickness", "width * 2")], "explicit"),
+            (vec![set("Bad Name", "8 mm")], "overridden parameter"),
+            (
+                vec![PatchOperation::RemoveInstanceParameterOverride {
+                    instance_id: "instance:left".into(),
+                    name: "thickness".into(),
+                }],
+                "no override",
+            ),
+            (
+                vec![PatchOperation::SetInstanceParameterOverride {
+                    instance_id: "instance:missing".into(),
+                    name: "thickness".into(),
+                    value: "8 mm".into(),
+                }],
+                "unknown assembly instance",
+            ),
+        ] {
+            let mut model = library_model()?;
+            let error = apply_assembly_patch(&mut model, &operations).expect_err(needle);
+            assert!(error.to_string().contains(needle), "{needle}: {error}");
+        }
+        // Path components cannot be overridden.
+        let mut model = sample_model()?;
+        let error = apply_assembly_patch(&mut model, &[set("thickness", "8 mm")])
+            .expect_err("path component");
+        assert!(error.to_string().contains("library part"), "{error}");
         Ok(())
     }
 }
