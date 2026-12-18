@@ -2,8 +2,9 @@
 //! library table with OCCT, and a tampered library is refused.
 
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use opencad_assembly::library::{LIBRARY_MANIFEST_FILE, LIBRARY_TABLE_FILE};
 use opencad_assembly::{compute_library_revision, FsLibrarySource, LibraryManifest, LibraryTable};
@@ -128,4 +129,109 @@ fn a_tampered_library_part_is_not_regenerated() {
     let result = regen_json(&root);
     assert_eq!(result["regenerated"], serde_json::json!([]));
     assert!(result["volume_m3"].is_null());
+}
+
+fn agent(method: &str, params: Value) -> Value {
+    let request =
+        serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
+    let mut process = Command::new(env!("CARGO_BIN_EXE_musubicad"))
+        .arg("agent")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("agent");
+    writeln!(process.stdin.take().expect("stdin"), "{request}").expect("write");
+    let output = process.wait_with_output().expect("wait");
+    assert!(output.status.success());
+    serde_json::from_slice(&output.stdout).expect("json")
+}
+
+#[test]
+fn override_patch_dry_runs_applies_and_regenerates_with_occt() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path().join("library_brackets.ocad.d");
+    copy_dir(&examples().join("library_brackets.ocad.d"), &root);
+    let path = root.to_str().expect("path");
+    let patch = serde_json::json!({"operations": [{
+        "type": "set_instance_parameter_override",
+        "instance_id": "instance:left",
+        "name": "thickness",
+        "value": "12 mm"
+    }]});
+
+    let dry = agent(
+        "opencad.patch_dry_run_document",
+        serde_json::json!({"path": path, "patch": patch, "verify": true}),
+    );
+    let report = &dry["result"];
+    assert!(report.is_object(), "{dry}");
+    let changes = report["diff"]["changes"].to_string();
+    assert!(
+        changes.contains("parameter_overrides.thickness"),
+        "{changes}"
+    );
+    assert!(changes.contains("12 mm"), "{changes}");
+
+    let applied = agent(
+        "opencad.patch_apply_document",
+        serde_json::json!({"path": path, "patch": patch}),
+    );
+    assert!(applied["error"].is_null(), "{applied}");
+    // The edit is recorded in the document history and can be undone.
+    assert_eq!(
+        applied["result"]["can_undo"],
+        Value::Bool(true),
+        "{applied}"
+    );
+    let undo = &applied["result"]["history"]["undo"][0];
+    assert_eq!(
+        undo["after"]["assembly"]["instances"][0]["parameter_overrides"]["thickness"],
+        "12 mm"
+    );
+    assert!(undo["before"]["assembly"]["instances"][0]["parameter_overrides"].is_null());
+
+    // Both brackets are now 12 mm: twice the thick path twin's bracket.
+    let thick = path_twin_volume(dir.path(), Some("12 mm"));
+    let volume = regen_json(&root)["volume_m3"].as_f64().expect("volume");
+    assert!(
+        (volume - thick).abs() <= 1e-9 * thick,
+        "{volume} m^3 vs {thick} m^3"
+    );
+
+    // A value the library does not admit fails verification in the dry run...
+    let out_of_range = serde_json::json!({"operations": [{
+        "type": "set_instance_parameter_override",
+        "instance_id": "instance:left",
+        "name": "thickness",
+        "value": "20 mm"
+    }]});
+    let dry = agent(
+        "opencad.patch_dry_run_document",
+        serde_json::json!({"path": path, "patch": out_of_range, "verify": true}),
+    );
+    let verification = &dry["result"]["verification"];
+    assert_eq!(verification["passed"], Value::Bool(false), "{dry}");
+    assert!(
+        verification["error"]
+            .as_str()
+            .is_some_and(|e| e.contains("outside 4 mm..12 mm")),
+        "{dry}"
+    );
+    // ...and apply refuses it without writing.
+    let before = fs::read(root.join("graph/assemblies.json")).expect("assemblies");
+    let refused = agent(
+        "opencad.patch_apply_document",
+        serde_json::json!({"path": path, "patch": {"operations": [{
+            "type": "set_instance_parameter_override",
+            "instance_id": "instance:left",
+            "name": "thickness",
+            "value": "20 mm"
+        }]}}),
+    );
+    assert!(refused["error"].is_object(), "{refused}");
+    assert_eq!(
+        before,
+        fs::read(root.join("graph/assemblies.json")).expect("assemblies")
+    );
 }

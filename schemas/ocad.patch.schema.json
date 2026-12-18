@@ -1917,6 +1917,8 @@
             "set_instance_articulation",
             "set_instance_placement",
             "set_mate_distance",
+            "set_instance_parameter_override",
+            "remove_instance_parameter_override",
             "add_connector",
             "set_drawing_view_scale",
             "set_title_block",
@@ -1973,6 +1975,8 @@
       },
       "allOf": [
         {"if": {"properties": {"type": {"enum": ["add_joint_coupling", "set_joint_coupling"]}}}, "then": {"required": ["type", "coupling"], "properties": {"coupling": {"$ref": "#/$defs/joint_coupling"}}}},
+        {"if": {"properties": {"type": {"const": "set_instance_parameter_override"}}}, "then": {"required": ["type", "instance_id", "name", "value"], "properties": {"instance_id": {"type": "string", "pattern": "^instance:[a-zA-Z0-9_:/-]+$"}, "name": {"type": "string", "pattern": "^[a-z0-9_]{1,64}$"}, "value": {"type": "string", "minLength": 1, "maxLength": 128, "description": "Explicit unit-bearing literal admitted by the library entry's exposed parameter, e.g. '12 mm' or '30 deg'."}}}},
+        {"if": {"properties": {"type": {"const": "remove_instance_parameter_override"}}}, "then": {"required": ["type", "instance_id", "name"], "properties": {"instance_id": {"type": "string", "pattern": "^instance:[a-zA-Z0-9_:/-]+$"}, "name": {"type": "string", "pattern": "^[a-z0-9_]{1,64}$"}}}},
         {"if": {"properties": {"type": {"const": "remove_joint_coupling"}}}, "then": {"required": ["type", "id"], "properties": {"id": {"type": "string", "pattern": "^coupling:[a-zA-Z0-9_:/-]+$"}}}},
 
         {"if": {"properties": {"type": {"enum": ["add_exploded_view", "set_exploded_view"]}}}, "then": {"required": ["type", "view"], "properties": {"view": {"$ref": "#/$defs/exploded_view"}}}},

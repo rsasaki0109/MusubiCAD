@@ -418,14 +418,7 @@ fn assembly_regen_report(report: &opencad_assembly::AssemblyRegenReport) -> Rege
 pub(crate) fn project_libraries(
     assembly_root: &Path,
 ) -> Result<Option<opencad_assembly::LibraryResolver>> {
-    if assembly_root
-        .join(opencad_assembly::library::LIBRARY_TABLE_FILE)
-        .is_file()
-    {
-        opencad_assembly::LibraryResolver::load(assembly_root).map(Some)
-    } else {
-        Ok(None)
-    }
+    opencad_assembly::LibraryResolver::load_if_present(assembly_root)
 }
 
 pub(crate) fn assembly_root(path: &str) -> std::path::PathBuf {

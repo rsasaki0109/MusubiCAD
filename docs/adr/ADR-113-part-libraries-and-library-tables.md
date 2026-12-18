@@ -153,11 +153,16 @@ and opaque history:
 
 - `add_component` with a `library` source (the existing operation, extended)
 - `set_instance_parameter_override` / `remove_instance_parameter_override`
-- `set_library_pin` (re-pin a nickname after a reviewed library update)
 
-The semantic diff and merge driver treat overrides and pins as first-class
-fields. A merge that pins the same nickname to two different revisions is a
-typed conflict, never a silent pick.
+The semantic diff and merge driver treat overrides as first-class fields.
+
+Re-pinning is not a DesignPatch operation (amended in MCAD-P18-006): the pin
+lives in the project's `musubicad-lib-table.json`, outside the `.ocad`
+document that DesignPatch edits. A `musubicad lib pin` command (MCAD-P18-008)
+changes it after review. The table is a plain, canonical JSON file, so Git
+shows a pin change as a one-line diff, and two branches that pin the same
+nickname to different revisions conflict on that line instead of picking one
+silently.
 
 ### 6. Outputs
 
@@ -196,9 +201,9 @@ parts instead of remodelling them.
 | MCAD-P18-003 | Pin computation and explicit library-loader trait | Golden revision; tamper and refusal tests |
 | MCAD-P18-004 | `LibraryPart` components resolved through regeneration | Mock and OCCT regeneration; old-reader refusal; cycle and identity tests |
 | MCAD-P18-005 | Per-instance overrides and cache keys | Independent volume/bounds per override; out-of-range refusal; shared-component isolation |
-| MCAD-P18-006 | DesignPatch operations, diff, merge conflicts | Dry-run/apply/history tests; pin-conflict merge test |
+| MCAD-P18-006 | Override DesignPatch operations, diff, merge conflicts | Dry-run/apply/history tests; per-parameter merge conflict test |
 | MCAD-P18-007 | BOM grouping by revision and overrides | Deterministic CSV/JSON goldens |
-| MCAD-P18-008 | `lib` CLI, Agent API and MCP tools; example `examples/libs/fasteners` | CLI tests; example assembly using two screw lengths |
+| MCAD-P18-008 | `lib` CLI (including `pin`), Agent API and MCP tools; example `examples/libs/fasteners` | CLI tests; example assembly using two screw lengths |
 
 Each task updates `schemas/`, migrations and round-trip tests wherever it
 touches `.ocad` data, as AGENTS.md requires.

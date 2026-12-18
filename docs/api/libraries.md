@@ -232,6 +232,35 @@ An instance of a library component can set the entry's exposed parameters:
   `(nickname:entry, revision, parameter_overrides)`, which identifies the
   geometry for any cache or BOM grouping built on top (P18-007).
 
+## Library DesignPatch operations
+
+Library components and overrides are edited only through DesignPatch:
+
+- `add_component` with a `library_part` component (and `add_instance` with
+  `parameter_overrides`) use the existing operations;
+  `Component::validate` and `validate_instance_parameter_overrides` run on
+  the result.
+- `set_instance_parameter_override { instance_id, name, value }` sets or
+  replaces one override; `remove_instance_parameter_override { instance_id,
+  name }` removes one, and refuses a name that is not overridden.
+- Dry run reports each change as `assembly_instance_changed` with field
+  `parameter_overrides.<name>`. With verification, an override the library
+  does not admit gives `passed: false` and names the exposed range or set.
+  Apply refuses such a patch without writing, because verified apply rejects
+  any patch that makes an assembly instance fail to regenerate.
+- Three-way merge treats each override as its own field. Different
+  parameters of one instance merge; the same parameter with different values
+  conflicts as `<instance>/parameter_overrides/<name>`; removing an instance
+  that the other side re-parameterized is a `remove_modify` conflict. Rebase
+  targets one override at a time, and a placement edit is not made stale by a
+  concurrent override change.
+- History records override edits like any other verified patch.
+
+Re-pinning a library is not a DesignPatch operation. The pin lives in the
+project's `musubicad-lib-table.json`, outside the `.ocad` document that
+DesignPatch edits; it will be changed by the `musubicad lib` commands
+(MCAD-P18-008).
+
 The `musubicad regen` and export commands load the table from the assembly
 document's own root when `musubicad-lib-table.json` is there. BOM, URDF,
 parent-context constraints, articulation and articulated source snapshots

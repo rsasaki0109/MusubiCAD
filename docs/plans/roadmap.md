@@ -1161,7 +1161,7 @@ DesignPatch, review and history gateways.
 | MCAD-P18-002 | Library manifest and table types | Schemas, deterministic serialization, validation and refusal tests | Complete: PR #168 |
 | MCAD-P18-003 | Library pins and explicit loader | Golden revision, tamper refusal, no hidden I/O in core | Complete: PR #169 |
 | MCAD-P18-004 | Library components in regeneration | `LibraryPart` resolution on Mock and OCCT; old-reader refusal; identity and cycle checks | Complete: PR #170 |
-| MCAD-P18-005 | Per-instance parameter overrides | Exposed-only, unit- and range-checked overrides; isolated cache keys; independent measurements | In review |
-| MCAD-P18-006 | Library DesignPatch operations | Override and pin operations, diff, typed merge conflicts, history | Planned |
+| MCAD-P18-005 | Per-instance parameter overrides | Exposed-only, unit- and range-checked overrides; isolated cache keys; independent measurements | Complete: PR #171 |
+| MCAD-P18-006 | Library DesignPatch operations | Override operations, diff, typed per-parameter merge conflicts, history; re-pinning moves to P18-008 (ADR-113 amendment) | In review |
 | MCAD-P18-007 | Library-aware BOM | Lines grouped by revision and overrides; deterministic goldens | Planned |
-| MCAD-P18-008 | `lib` CLI, Agent API and MCP; fastener example | list/show/search/verify; example assembly using two screw lengths | Planned |
+| MCAD-P18-008 | `lib` CLI, Agent API and MCP; fastener example | list/show/search/verify/pin; example assembly using two screw lengths | Planned |

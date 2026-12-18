@@ -761,6 +761,8 @@ Assembly documents accept these additional operation types (alongside part patch
 | `set_instance_placement` | `instance_id`, `translation_m`, `rotation` | Update instance rigid transform |
 | `set_mate_distance` | `mate_id`, `distance_m` | Update a distance mate target |
 | `add_connector` | `id`, `name`, `instance_id`, `transform` | Add a named connector frame |
+| `set_instance_parameter_override` | `instance_id`, `name`, `value` | Set one exposed parameter of a library part instance, e.g. `"12 mm"` (ADR-113) |
+| `remove_instance_parameter_override` | `instance_id`, `name` | Return that parameter to the library default |
 
 ```json
 {
@@ -781,6 +783,14 @@ Assembly documents accept these additional operation types (alongside part patch
 ```
 
 Semantic diffs report `assembly_instance_*`, `assembly_mate_*`, and `assembly_connector_*` changes.
+An override change is an `assembly_instance_changed` entry with field
+`parameter_overrides.<name>` and `(library default)` for an absent value.
+Overrides merge per parameter: two branches that set different parameters of
+one instance combine, and the same parameter set to different values is an
+`assembly` conflict with id `<instance>/parameter_overrides/<name>`. Verified
+apply refuses a patch that makes any assembly instance fail to regenerate, so
+a value the library does not admit is never written. See
+[libraries.md](libraries.md#library-designpatch-operations).
 
 ### Pattern features
 

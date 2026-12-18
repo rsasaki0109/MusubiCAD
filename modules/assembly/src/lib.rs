@@ -55,7 +55,7 @@ pub use library_pin::{
 };
 pub use library_resolve::{LibraryLeafSource, LibraryResolver, ResolvedLibraryEntry};
 pub use mate::{validate_mates, Mate, MateEntity, MateKind};
-pub use model::AssemblyModel;
+pub use model::{validate_instance_parameter_overrides, AssemblyModel};
 pub use models::{robot_arm, robot_arm_assembly_model, six_axis_arm, six_axis_arm_model};
 pub use motion::{
     joint_sample_positions, sample_motion_interference, MotionInterferencePose,

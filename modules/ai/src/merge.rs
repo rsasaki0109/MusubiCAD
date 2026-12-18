@@ -140,12 +140,8 @@ pub fn semantic_three_way_merge(
                 |item| item.id.as_str().to_string(),
                 &mut conflicts,
             );
-            assembly.instances = merge_by_id(
-                ConflictKind::Assembly,
-                [&b.instances, &o.instances, &t.instances],
-                |item| item.id.as_str().to_string(),
-                &mut conflicts,
-            );
+            assembly.instances =
+                merge_instances([&b.instances, &o.instances, &t.instances], &mut conflicts);
             assembly.mates = merge_by_id(
                 ConflictKind::Assembly,
                 [&b.mates, &o.mates, &t.mates],
@@ -300,6 +296,111 @@ fn merge_by_id<T: Clone + Serialize>(
     }
     result.extend(chosen.into_values());
     result
+}
+
+/// Conflict id of one instance parameter override.
+fn override_target(instance_id: &str, name: &str) -> String {
+    format!("{instance_id}/parameter_overrides/{name}")
+}
+
+/// Merge instances by ID with parameter overrides as first-class fields
+/// (ADR-113 §5): the rest of each instance merges as a whole, and every
+/// override merges by name, so two branches that set different parameters
+/// of one instance combine, and two that set the same parameter to
+/// different values conflict on that parameter only.
+fn merge_instances(
+    [base, ours, theirs]: [&Vec<opencad_assembly::Instance>; 3],
+    conflicts: &mut Vec<SemanticConflict>,
+) -> Vec<opencad_assembly::Instance> {
+    type Overrides = BTreeMap<String, String>;
+    let shells = |items: &Vec<opencad_assembly::Instance>| {
+        items
+            .iter()
+            .map(|item| {
+                let mut shell = item.clone();
+                shell.parameter_overrides.clear();
+                shell
+            })
+            .collect::<Vec<_>>()
+    };
+    let overrides = |items: &Vec<opencad_assembly::Instance>| -> BTreeMap<String, Overrides> {
+        items
+            .iter()
+            .map(|item| {
+                (
+                    item.id.as_str().to_string(),
+                    item.parameter_overrides.clone(),
+                )
+            })
+            .collect()
+    };
+    let (bo, oo, to) = (overrides(base), overrides(ours), overrides(theirs));
+    let before = conflicts.len();
+    let mut merged = merge_by_id(
+        ConflictKind::Assembly,
+        [&shells(base), &shells(ours), &shells(theirs)],
+        |item| item.id.as_str().to_string(),
+        conflicts,
+    );
+    let conflicted: BTreeSet<String> = conflicts[before..].iter().map(|c| c.id.clone()).collect();
+
+    // An instance one side removed while the other changed its overrides.
+    for (id, base_overrides) in &bo {
+        if merged.iter().any(|item| item.id.as_str() == id) || conflicted.contains(id) {
+            continue;
+        }
+        for (side, kept) in [(&oo, true), (&to, false)] {
+            if let Some(changed) = side.get(id).filter(|o| *o != base_overrides) {
+                conflicts.push(SemanticConflict {
+                    kind: ConflictKind::Assembly,
+                    id: id.clone(),
+                    base: serde_json::to_string(base_overrides).ok(),
+                    ours: kept.then(|| serde_json::to_string(changed).ok()).flatten(),
+                    theirs: (!kept)
+                        .then(|| serde_json::to_string(changed).ok())
+                        .flatten(),
+                    reason: Some(ConflictReason::RemoveModify),
+                });
+            }
+        }
+    }
+
+    for instance in &mut merged {
+        let id = instance.id.as_str().to_string();
+        let empty = Overrides::new();
+        let sides = [
+            bo.get(&id).unwrap_or(&empty),
+            oo.get(&id).unwrap_or(&empty),
+            to.get(&id).unwrap_or(&empty),
+        ];
+        let names: BTreeSet<&String> = sides.iter().flat_map(|map| map.keys()).collect();
+        let mut result = Overrides::new();
+        for name in names {
+            let [bv, ov, tv] = sides.map(|map| map.get(name));
+            let pick = if ov == tv {
+                ov
+            } else if ov == bv {
+                tv
+            } else if tv == bv {
+                ov
+            } else {
+                conflicts.push(SemanticConflict {
+                    kind: ConflictKind::Assembly,
+                    id: override_target(&id, name),
+                    base: bv.cloned(),
+                    ours: ov.cloned(),
+                    theirs: tv.cloned(),
+                    reason: conflict_reason(bv.is_some(), ov.is_some(), tv.is_some()),
+                });
+                ov
+            };
+            if let Some(value) = pick {
+                result.insert(name.clone(), value.clone());
+            }
+        }
+        instance.parameter_overrides = result;
+    }
+    merged
 }
 
 /// Merge parameters by ID, comparing authored fields only (the runtime
@@ -806,6 +907,12 @@ fn patch_target(operation: &PatchOperation) -> Option<PatchTarget> {
         PatchOperation::SetMateDistance { mate_id, .. } => {
             (ConflictKind::Assembly, mate_id.clone())
         }
+        PatchOperation::SetInstanceParameterOverride {
+            instance_id, name, ..
+        }
+        | PatchOperation::RemoveInstanceParameterOverride { instance_id, name } => {
+            (ConflictKind::Assembly, override_target(instance_id, name))
+        }
         PatchOperation::AddConnector { id, .. } => (ConflictKind::Assembly, id.clone()),
         PatchOperation::SetTitleBlock { sheet_id, .. } => (ConflictKind::Drawing, sheet_id.clone()),
         PatchOperation::SetDrawingViewScale { view_id, .. }
@@ -1081,11 +1188,31 @@ fn target_snapshot(state: &DesignState, operation: &PatchOperation) -> TargetSna
         ),
         PatchOperation::SetInstancePlacement { instance_id, .. }
         | PatchOperation::SetInstanceArticulation { instance_id, .. } => {
+            // Overrides are separate merge targets; a concurrent override
+            // change does not make a placement edit stale.
+            let shell = state.assembly.as_ref().and_then(|assembly| {
+                assembly
+                    .instances
+                    .iter()
+                    .find(|instance| instance.id.as_str() == instance_id)
+                    .map(|instance| {
+                        let mut shell = instance.clone();
+                        shell.parameter_overrides.clear();
+                        shell
+                    })
+            });
+            snapshot(shell.as_ref())
+        }
+        PatchOperation::SetInstanceParameterOverride {
+            instance_id, name, ..
+        }
+        | PatchOperation::RemoveInstanceParameterOverride { instance_id, name } => {
             snapshot(state.assembly.as_ref().and_then(|assembly| {
                 assembly
                     .instances
                     .iter()
                     .find(|instance| instance.id.as_str() == instance_id)
+                    .and_then(|instance| instance.parameter_overrides.get(name))
             }))
         }
         PatchOperation::SetMateDistance { mate_id, .. } => {
@@ -1407,6 +1534,168 @@ mod tests {
                 (&ConflictKind::Assembly, "instance:left"),
                 (&ConflictKind::Drawing, "view:front"),
             ]
+        );
+    }
+
+    /// The two-instance fixture with its component turned into a library part.
+    fn library_state() -> DesignState {
+        let mut state = assembly_and_drawing_state();
+        let assembly = state.assembly.as_mut().expect("assembly");
+        assembly.components[0] = Component::library_part(
+            ComponentId::new("component:bracket").expect("component"),
+            opencad_assembly::LibraryRef::parse("basic:bracket").expect("ref"),
+            DocumentId::new("doc:bracket").expect("document"),
+        );
+        state
+    }
+
+    fn set_override(instance: &str, name: &str, value: &str) -> PatchOperation {
+        PatchOperation::SetInstanceParameterOverride {
+            instance_id: instance.into(),
+            name: name.into(),
+            value: value.into(),
+        }
+    }
+
+    fn with_patch(state: &DesignState, operations: Vec<PatchOperation>) -> DesignState {
+        build_patch_candidate(state, &DesignPatch::new(operations)).expect("patch")
+    }
+
+    fn overrides(state: &DesignState, instance: &str) -> BTreeMap<String, String> {
+        state
+            .assembly
+            .as_ref()
+            .expect("assembly")
+            .instances
+            .iter()
+            .find(|i| i.id.as_str() == instance)
+            .expect("instance")
+            .parameter_overrides
+            .clone()
+    }
+
+    #[test]
+    fn overrides_on_different_parameters_merge_and_same_parameter_conflicts() {
+        let base = library_state();
+        let ours = with_patch(
+            &base,
+            vec![set_override("instance:left", "thickness", "8 mm")],
+        );
+        let theirs = with_patch(
+            &base,
+            vec![
+                set_override("instance:left", "hole_diameter", "8 mm"),
+                PatchOperation::SetInstancePlacement {
+                    instance_id: "instance:left".into(),
+                    translation_m: [0.1, 0.0, 0.0],
+                    rotation: RigidTransform::identity_rotation(),
+                },
+            ],
+        );
+        let merged = semantic_three_way_merge(&base, &ours, &theirs)
+            .merged
+            .expect("independent overrides and placement merge");
+        assert_eq!(
+            overrides(&merged, "instance:left"),
+            BTreeMap::from([
+                ("hole_diameter".to_string(), "8 mm".to_string()),
+                ("thickness".to_string(), "8 mm".to_string()),
+            ])
+        );
+        let left = &merged.assembly.as_ref().expect("assembly").instances[0];
+        assert_eq!(left.placement.transform.translation_m[0], 0.1);
+
+        let rival = with_patch(
+            &base,
+            vec![set_override("instance:left", "thickness", "10 mm")],
+        );
+        let result = semantic_three_way_merge(&base, &ours, &rival);
+        assert!(result.merged.is_none());
+        assert_eq!(result.conflicts.len(), 1);
+        let conflict = &result.conflicts[0];
+        assert_eq!(conflict.kind, ConflictKind::Assembly);
+        assert_eq!(conflict.id, "instance:left/parameter_overrides/thickness");
+        assert_eq!(
+            (
+                conflict.base.as_deref(),
+                conflict.ours.as_deref(),
+                conflict.theirs.as_deref()
+            ),
+            (None, Some("8 mm"), Some("10 mm"))
+        );
+        assert_eq!(conflict.reason, Some(ConflictReason::AddAdd));
+
+        // Removing an override on one side while the other changes it conflicts.
+        let base = with_patch(
+            &base,
+            vec![set_override("instance:left", "thickness", "8 mm")],
+        );
+        let removed = with_patch(
+            &base,
+            vec![PatchOperation::RemoveInstanceParameterOverride {
+                instance_id: "instance:left".into(),
+                name: "thickness".into(),
+            }],
+        );
+        let changed = with_patch(
+            &base,
+            vec![set_override("instance:left", "thickness", "9 mm")],
+        );
+        let result = semantic_three_way_merge(&base, &removed, &changed);
+        assert_eq!(
+            result.conflicts[0].reason,
+            Some(ConflictReason::RemoveModify)
+        );
+    }
+
+    #[test]
+    fn removing_an_instance_while_the_other_side_overrides_it_conflicts() {
+        let base = library_state();
+        let removed = with_patch(
+            &base,
+            vec![PatchOperation::RemoveInstance {
+                id: "instance:right".into(),
+            }],
+        );
+        let changed = with_patch(
+            &base,
+            vec![set_override("instance:right", "thickness", "8 mm")],
+        );
+        let result = semantic_three_way_merge(&base, &removed, &changed);
+        assert!(result.merged.is_none());
+        assert_eq!(result.conflicts[0].id, "instance:right");
+        assert_eq!(
+            result.conflicts[0].reason,
+            Some(ConflictReason::RemoveModify)
+        );
+    }
+
+    #[test]
+    fn override_patches_rebase_per_parameter() {
+        let old = library_state();
+        let patch = DesignPatch::new(vec![set_override("instance:left", "thickness", "8 mm")]);
+        let other_parameter = with_patch(
+            &old,
+            vec![set_override("instance:left", "hole_diameter", "8 mm")],
+        );
+        rebase_patch(&patch, &old, &other_parameter).expect("independent parameter");
+        let moved = with_patch(
+            &old,
+            vec![PatchOperation::SetInstancePlacement {
+                instance_id: "instance:left".into(),
+                translation_m: [0.2, 0.0, 0.0],
+                rotation: RigidTransform::identity_rotation(),
+            }],
+        );
+        rebase_patch(&patch, &old, &moved).expect("placement is a separate target");
+        let same = with_patch(
+            &old,
+            vec![set_override("instance:left", "thickness", "10 mm")],
+        );
+        let conflicts = rebase_patch(&patch, &old, &same).expect_err("same parameter");
+        assert_eq!(
+            conflicts[0].id,
+            "instance:left/parameter_overrides/thickness"
         );
     }
 }

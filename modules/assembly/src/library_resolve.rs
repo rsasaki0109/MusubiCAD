@@ -128,6 +128,17 @@ impl LibraryResolver {
         Self::new(project_root, LibraryTable::from_json(&text)?)
     }
 
+    /// [`Self::load`] when `<project_root>/musubicad-lib-table.json` exists,
+    /// otherwise `None` (library components then fail per instance). The
+    /// caller still chooses the root; nothing searches parent directories.
+    pub fn load_if_present(project_root: &Path) -> Result<Option<Self>> {
+        if project_root.join(LIBRARY_TABLE_FILE).is_file() {
+            Self::load(project_root).map(Some)
+        } else {
+            Ok(None)
+        }
+    }
+
     pub fn project_root(&self) -> &Path {
         self.source.root()
     }

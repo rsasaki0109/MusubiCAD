@@ -98,21 +98,8 @@ impl AssemblyModel {
                     instance.id
                 )));
             }
-            if !instance.parameter_overrides.is_empty() {
-                let is_library = self
-                    .component(&instance.component)
-                    .is_some_and(|c| c.source_kind == crate::ComponentSourceKind::LibraryPart);
-                if !is_library {
-                    return Err(OpenCadError::validation(format!(
-                        "instance '{}' overrides parameters, but only instances of library \
-                         part components can",
-                        instance.id
-                    )));
-                }
-                crate::library::validate_parameter_overrides(&instance.parameter_overrides)
-                    .map_err(|e| e.with_context(format!("instance '{}'", instance.id)))?;
-            }
         }
+        validate_instance_parameter_overrides(self)?;
         let instance_ids: Vec<_> = self.instances.iter().map(|i| i.id.clone()).collect();
         crate::mate::validate_mates(&self.mates, &instance_ids, &self.connectors)?;
         validate_connectors(&self.connectors, &instance_ids)?;
@@ -136,6 +123,31 @@ impl AssemblyModel {
         }
         Ok(())
     }
+}
+
+/// Structural rules for per-instance parameter overrides (ADR-113 §4): only
+/// instances of `library_part` components may carry them, and each must be
+/// a well-formed name and explicit unit-bearing literal. Admission against
+/// the library entry happens at regeneration.
+pub fn validate_instance_parameter_overrides(model: &AssemblyModel) -> Result<()> {
+    for instance in &model.instances {
+        if instance.parameter_overrides.is_empty() {
+            continue;
+        }
+        let is_library = model
+            .component(&instance.component)
+            .is_some_and(|c| c.source_kind == crate::ComponentSourceKind::LibraryPart);
+        if !is_library {
+            return Err(OpenCadError::validation(format!(
+                "instance '{}' overrides parameters, but only instances of library part \
+                 components can",
+                instance.id
+            )));
+        }
+        crate::library::validate_parameter_overrides(&instance.parameter_overrides)
+            .map_err(|e| e.with_context(format!("instance '{}'", instance.id)))?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
