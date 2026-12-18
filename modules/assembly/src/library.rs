@@ -32,6 +32,8 @@ pub const MAX_LIBRARY_ENTRIES: usize = 4096;
 pub const MAX_TABLE_LIBRARIES: usize = 256;
 pub const MAX_EXPOSED_PARAMETERS: usize = 64;
 pub const MAX_ALLOWED_VALUES: usize = 256;
+/// Most parameter overrides one instance may carry.
+pub const MAX_PARAMETER_OVERRIDES: usize = MAX_EXPOSED_PARAMETERS;
 
 /// Unit kind of an exposed parameter. Every value must carry an explicit unit
 /// of this kind.
@@ -467,6 +469,33 @@ impl std::fmt::Display for LibraryRef {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}:{}", self.nickname, self.entry)
     }
+}
+
+/// Structural check of one instance's parameter overrides, without the
+/// library: names follow the library name rules and every value is an
+/// explicit length or angle literal. Admission against the entry's exposed
+/// parameters happens when the library is resolved.
+pub fn validate_parameter_overrides(
+    overrides: &std::collections::BTreeMap<String, String>,
+) -> Result<()> {
+    if overrides.len() > MAX_PARAMETER_OVERRIDES {
+        return Err(OpenCadError::validation(format!(
+            "an instance may override at most {MAX_PARAMETER_OVERRIDES} parameters"
+        )));
+    }
+    for (name, value) in overrides {
+        validate_name("overridden parameter", name)?;
+        let literal = value.len() <= 128
+            && (parse_unit_literal(value, ExposedUnitKind::Length).is_ok()
+                || parse_unit_literal(value, ExposedUnitKind::Angle).is_ok());
+        if !literal {
+            return Err(OpenCadError::validation(format!(
+                "override '{name}' = '{value}' must be an explicit length or angle value \
+                 such as '8 mm' or '30 deg'"
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// Lexical rules for every path stored in library files: the ADR-003 rules

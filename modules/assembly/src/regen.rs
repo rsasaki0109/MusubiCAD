@@ -643,14 +643,15 @@ fn regenerate_instance<K: GeometryKernel>(
             ))
         })?;
         let resolved = resolver.resolve(component)?;
-        (
-            resolved.path,
-            Some(LibraryLeafSource {
-                reference: resolved.reference,
-                revision: resolved.revision,
-            }),
-        )
+        (resolved.path.clone(), Some(resolved))
     } else {
+        if !instance.parameter_overrides.is_empty() {
+            return Err(OpenCadError::validation(format!(
+                "instance '{}' overrides parameters, but only instances of library part \
+                 components can",
+                instance.id
+            )));
+        }
         (
             validate_component_path(assembly_root, component.path_source()?)?,
             None,
@@ -688,6 +689,12 @@ fn regenerate_instance<K: GeometryKernel>(
                     child_path.display()
                 )));
             }
+            if let Some(entry) = &library {
+                entry.apply_parameter_overrides(
+                    &instance.parameter_overrides,
+                    &mut child.parameters,
+                )?;
+            }
             child
                 .part
                 .regenerate(
@@ -697,8 +704,21 @@ fn regenerate_instance<K: GeometryKernel>(
                     Some(&child.semantic_refs),
                 )
                 .map_err(|err| {
+                    let overrides = if instance.parameter_overrides.is_empty() {
+                        String::new()
+                    } else {
+                        format!(
+                            " with overrides {}",
+                            instance
+                                .parameter_overrides
+                                .iter()
+                                .map(|(name, value)| format!("{name}={value}"))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        )
+                    };
                     OpenCadError::Other(format!(
-                        "child part '{}' regen failed: {err}",
+                        "child part '{}' regen failed{overrides}: {err}",
                         component.id
                     ))
                 })?;
@@ -716,7 +736,11 @@ fn regenerate_instance<K: GeometryKernel>(
                 component: component.id.clone(),
                 placement: RigidTransform::identity(),
                 body: body.clone(),
-                library: library.clone(),
+                library: library.as_ref().map(|entry| LibraryLeafSource {
+                    reference: entry.reference.clone(),
+                    revision: entry.revision.clone(),
+                    parameter_overrides: instance.parameter_overrides.clone(),
+                }),
             });
             body
         }

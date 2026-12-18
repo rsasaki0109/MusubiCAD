@@ -350,6 +350,7 @@ mod tests {
     fn distance_residual_at_target() -> opencad_core::Result<()> {
         let left = Instance {
             articulation: None,
+            parameter_overrides: Default::default(),
             id: InstanceId::new("instance:left")?,
             component: ComponentId::new("component:bracket")?,
             placement: Placement::identity(),

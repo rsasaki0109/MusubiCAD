@@ -162,6 +162,7 @@ mod tests {
             instances: vec![
                 Instance {
                     articulation: None,
+                    parameter_overrides: Default::default(),
                     id: InstanceId::new("instance:left")?,
                     component: ComponentId::new("component:bracket")?,
                     placement: Placement::identity(),

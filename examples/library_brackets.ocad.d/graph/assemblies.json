@@ -75,7 +75,10 @@
           }
         },
         "fixed": false,
-        "name": "Right Bracket"
+        "name": "Right Bracket",
+        "parameter_overrides": {
+          "thickness": "12 mm"
+        }
       }
     ],
     "mates": [

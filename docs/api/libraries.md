@@ -196,6 +196,42 @@ A component names a library entry instead of a path:
 - A resolver is a snapshot for one regeneration: each library is pinned and
   verified once, so all instances see the same revision.
 
+## Per-instance parameter overrides
+
+An instance of a library component can set the entry's exposed parameters:
+
+```json
+{
+  "id": "instance:right",
+  "component": "component:bracket",
+  "placement": { "...": "..." },
+  "fixed": false,
+  "name": "Right Bracket",
+  "parameter_overrides": { "thickness": "12 mm" }
+}
+```
+
+- `Instance.parameter_overrides` is a name → value map, serialized sorted by
+  name and only when non-empty. Only instances of `library_part` components
+  may carry it (`AssemblyModel::validate`).
+- Structural rules (`validate_parameter_overrides`), checked with the
+  document: at most 64 overrides, names match `[a-z0-9_]{1,64}`, and each
+  value is an explicit, finite length or angle literal (`mm`, `cm`, `m`,
+  `in`, `deg`, `rad`). Bare numbers, expressions and references to parent
+  parameters are refused, so a malformed override makes the document invalid.
+- Library rules (`ResolvedLibraryEntry::apply_parameter_overrides`), checked
+  at regeneration: the name must be one of the entry's
+  `exposed_parameters` and a parameter of the entry document, and the value
+  must have the exposed unit kind and lie in its `allowed` set or `min`/`max`
+  range (with a 1e-9 relative tolerance). A failure is reported for that
+  instance only and names the override; other instances still regenerate.
+- Overrides are applied to the loaded copy of the entry's parameters, then
+  the part regenerates through the normal path. Library files never change.
+- Each instance regenerates its own body, so instances with different
+  overrides never share geometry. `ScopedLeaf.library` records
+  `(nickname:entry, revision, parameter_overrides)`, which identifies the
+  geometry for any cache or BOM grouping built on top (P18-007).
+
 The `musubicad regen` and export commands load the table from the assembly
 document's own root when `musubicad-lib-table.json` is there. BOM, URDF,
 parent-context constraints, articulation and articulated source snapshots

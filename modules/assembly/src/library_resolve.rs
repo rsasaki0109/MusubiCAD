@@ -18,26 +18,80 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use opencad_core::{DocumentId, OpenCadError, Result};
+use opencad_graph::ParamGraph;
 
 use crate::component::{Component, ComponentSourceKind};
-use crate::library::{LibraryRef, LibraryRevision, LibraryTable, LIBRARY_TABLE_FILE};
+use crate::library::{
+    ExposedParameter, LibraryRef, LibraryRevision, LibraryTable, LIBRARY_TABLE_FILE,
+};
 use crate::library_pin::{resolve_pinned_library, FsLibrarySource, PinnedLibrary};
 
 /// Where a regenerated leaf came from when its component is a library part.
+///
+/// `(reference, revision, parameter_overrides)` identifies the leaf's
+/// geometry: two leaves that differ in any of them are different parts, for
+/// any cache or BOM grouping built on top of regeneration.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LibraryLeafSource {
     pub reference: LibraryRef,
     pub revision: LibraryRevision,
+    /// The instance's overrides, sorted by name.
+    pub parameter_overrides: BTreeMap<String, String>,
 }
 
 /// A library entry resolved to a verified document directory.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResolvedLibraryEntry {
     pub reference: LibraryRef,
     pub revision: LibraryRevision,
     pub document: DocumentId,
     /// Canonical path of the expanded entry directory.
     pub path: PathBuf,
+    /// The entry's public interface; only these may be overridden.
+    pub exposed_parameters: Vec<ExposedParameter>,
+}
+
+impl ResolvedLibraryEntry {
+    /// Apply an instance's overrides to a loaded copy of the entry's
+    /// parameters. Each name must be exposed by the entry and present in the
+    /// document; each value must be an explicit literal admitted by the
+    /// exposed unit kind and allowed set or range. The library files are
+    /// never changed; only `parameters` (the caller's copy) is.
+    pub fn apply_parameter_overrides(
+        &self,
+        overrides: &BTreeMap<String, String>,
+        parameters: &mut ParamGraph,
+    ) -> Result<()> {
+        crate::library::validate_parameter_overrides(overrides)?;
+        for (name, value) in overrides {
+            let context = |e: OpenCadError| {
+                OpenCadError::validation(format!(
+                    "override '{name}' = '{value}' on library entry '{}': {e}",
+                    self.reference
+                ))
+            };
+            let exposed = self
+                .exposed_parameters
+                .iter()
+                .find(|p| p.name == *name)
+                .ok_or_else(|| {
+                    context(OpenCadError::validation(
+                        "the entry does not expose this parameter",
+                    ))
+                })?;
+            exposed.admits(value).map_err(context)?;
+            let id = parameters
+                .find_by_name(name)
+                .map(|p| p.id.clone())
+                .ok_or_else(|| {
+                    context(OpenCadError::validation(
+                        "the entry document has no parameter with this name",
+                    ))
+                })?;
+            parameters.set_expr(&id, value.trim()).map_err(context)?;
+        }
+        Ok(())
+    }
 }
 
 /// Resolves library components against one project's pinned library table.
@@ -128,6 +182,7 @@ impl LibraryResolver {
             revision: library.revision.clone(),
             document: entry.document.clone(),
             path,
+            exposed_parameters: entry.exposed_parameters.clone(),
         };
         self.verified
             .borrow_mut()
@@ -159,8 +214,8 @@ mod tests {
         ResolvedChild,
     };
     use opencad_core::{sha256_hex, ComponentId, InstanceId};
-    use opencad_feature::{bracket_base_plate, FeatureRegistry};
-    use opencad_geometry::{MockGeometryKernel, RigidTransform};
+    use opencad_feature::{bracket_with_hole, FeatureRegistry};
+    use opencad_geometry::{GeometryKernel, MockGeometryKernel, RigidTransform};
 
     const SPACER_DOC: &str = "doc:spacer";
 
@@ -189,7 +244,11 @@ mod tests {
             &lib.join("library.ocad-lib.json"),
             &format!(
                 r#"{{"schema":"musubicad.library/1","name":"basic","entries":[
-                {{"entry":"spacer","path":"spacer.ocad.d","document":"{SPACER_DOC}"}}]}}"#
+                {{"entry":"spacer","path":"spacer.ocad.d","document":"{SPACER_DOC}",
+                  "exposed_parameters":[
+                    {{"name":"thickness","unit":"length","min":"4 mm","max":"12 mm"}},
+                    {{"name":"hole_diameter","unit":"length","allowed":["8 mm","10 mm"]}},
+                    {{"name":"ghost","unit":"length","min":"1 mm","max":"2 mm"}}]}}]}}"#
             ),
         );
         write_entry(
@@ -261,8 +320,8 @@ mod tests {
     fn part(doc: &str) -> ResolvedChild {
         ResolvedChild::Part(Box::new(ChildPart {
             doc_id: DocumentId::new(doc).expect("id"),
-            parameters: opencad_graph::ParamGraph::new(),
-            part: bracket_base_plate().expect("model"),
+            parameters: opencad_graph::bracket_parameters(),
+            part: bracket_with_hole().expect("model"),
             semantic_refs: Vec::new(),
         }))
     }
@@ -486,6 +545,182 @@ mod tests {
         })
         .expect_err("duplicate");
         assert!(error.to_string().contains("same child document"), "{error}");
+    }
+
+    fn with_overrides(mut instance: Instance, overrides: &[(&str, &str)]) -> Instance {
+        instance.parameter_overrides = overrides
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        instance
+    }
+
+    fn leaf_volume(report: &crate::regen::AssemblyRegenReport, instance: &str) -> f64 {
+        let leaf = report
+            .scene
+            .leaves
+            .iter()
+            .find(|l| l.instance_path[0].as_str() == instance)
+            .expect("leaf");
+        MockGeometryKernel::new()
+            .mass_properties(&leaf.body, 1000.0)
+            .expect("mass")
+            .volume_m3
+    }
+
+    #[test]
+    fn overrides_give_each_instance_its_own_geometry() {
+        let (dir, table) = project();
+        let resolver = LibraryResolver::new(dir.path(), table).expect("resolver");
+        let model = assembly(
+            vec![library_component("component:spacer", "spacer", SPACER_DOC)],
+            vec![
+                instance("component:spacer", "instance:default", 0.0),
+                with_overrides(
+                    instance("component:spacer", "instance:thick", 0.1),
+                    &[("thickness", "12 mm")],
+                ),
+                with_overrides(
+                    instance("component:spacer", "instance:thick_again", 0.2),
+                    &[("thickness", "1.2 cm")],
+                ),
+            ],
+        );
+        model
+            .validate(&DocumentId::new("doc:spacer_stack").expect("id"))
+            .expect("valid");
+        let report = regen(dir.path(), &model, Some(&resolver), &mut |_: &Path| {
+            Ok(part(SPACER_DOC))
+        })
+        .expect("regen");
+        assert_eq!(report.successful_instances, 3, "{:?}", failures(&report));
+
+        let default = leaf_volume(&report, "instance:default");
+        let thick = leaf_volume(&report, "instance:thick");
+        // The Mock kernel's volume is only a proxy; exact volumes are checked
+        // with OCCT in the CLI tests. Here the overridden instance must differ.
+        assert!(
+            (thick - default).abs() > 1e-9,
+            "default {default} m^3, thick {thick} m^3"
+        );
+        assert_eq!(
+            report.scene.leaves[2]
+                .library
+                .as_ref()
+                .expect("library")
+                .parameter_overrides["thickness"],
+            "1.2 cm"
+        );
+
+        let sources: Vec<_> = report
+            .scene
+            .leaves
+            .iter()
+            .map(|l| l.library.clone().expect("library leaf"))
+            .collect();
+        assert!(sources[0].parameter_overrides.is_empty());
+        assert_eq!(sources[1].parameter_overrides["thickness"], "12 mm");
+        assert_ne!(
+            sources[0], sources[1],
+            "different overrides, different source"
+        );
+    }
+
+    #[test]
+    fn invalid_overrides_fail_only_their_instance() {
+        let (dir, table) = project();
+        let resolver = LibraryResolver::new(dir.path(), table).expect("resolver");
+        for (name, value, needle) in [
+            ("thickness", "20 mm", "outside"),
+            ("thickness", "8 deg", "Length unit"),
+            ("hole_diameter", "9 mm", "does not allow"),
+            ("width", "90 mm", "does not expose"),
+            ("ghost", "1.5 mm", "no parameter with this name"),
+        ] {
+            let model = assembly(
+                vec![library_component("component:spacer", "spacer", SPACER_DOC)],
+                vec![
+                    instance("component:spacer", "instance:ok", 0.0),
+                    with_overrides(
+                        instance("component:spacer", "instance:bad", 0.1),
+                        &[(name, value)],
+                    ),
+                ],
+            );
+            let before = model.clone();
+            let report = regen(dir.path(), &model, Some(&resolver), &mut |_: &Path| {
+                Ok(part(SPACER_DOC))
+            })
+            .expect("regen");
+            assert_eq!(report.successful_instances, 1, "{name}={value}");
+            let message = &failures(&report)[0];
+            assert!(
+                message.contains(needle) && message.contains(name),
+                "{name}={value}: {message}"
+            );
+            assert_eq!(model, before);
+        }
+    }
+
+    #[test]
+    fn non_literal_overrides_make_the_document_invalid() {
+        let (dir, table) = project();
+        let resolver = LibraryResolver::new(dir.path(), table).expect("resolver");
+        for value in ["8", "width * 2", "inf mm", "NaN mm"] {
+            let model = assembly(
+                vec![library_component("component:spacer", "spacer", SPACER_DOC)],
+                vec![with_overrides(
+                    instance("component:spacer", "instance:bad", 0.0),
+                    &[("thickness", value)],
+                )],
+            );
+            let error = regen(dir.path(), &model, Some(&resolver), &mut |_: &Path| {
+                Ok(part(SPACER_DOC))
+            })
+            .expect_err(value);
+            assert!(error.to_string().contains("explicit"), "{value}: {error}");
+        }
+    }
+
+    #[test]
+    fn overrides_are_only_valid_on_library_part_instances() {
+        let doc = DocumentId::new("doc:spacer_stack").expect("id");
+        let path_component = Component::new(
+            ComponentId::new("component:plate").expect("id"),
+            "parts/plate.ocad.d",
+            DocumentId::new("doc:plate").expect("id"),
+        );
+        let model = assembly(
+            vec![path_component],
+            vec![with_overrides(
+                instance("component:plate", "instance:a", 0.0),
+                &[("thickness", "8 mm")],
+            )],
+        );
+        let error = model.validate(&doc).expect_err("path instance");
+        assert!(error.to_string().contains("library part"), "{error}");
+
+        let model = assembly(
+            vec![library_component("component:spacer", "spacer", SPACER_DOC)],
+            vec![with_overrides(
+                instance("component:spacer", "instance:a", 0.0),
+                &[("Bad Name", "8 mm")],
+            )],
+        );
+        assert!(model.validate(&doc).is_err());
+
+        // Serialized only when present, sorted by name.
+        let plain =
+            serde_json::to_string(&instance("component:spacer", "instance:a", 0.0)).expect("json");
+        assert!(!plain.contains("parameter_overrides"));
+        let json = serde_json::to_string(&with_overrides(
+            instance("component:spacer", "instance:a", 0.0),
+            &[("thickness", "8 mm"), ("hole_diameter", "8 mm")],
+        ))
+        .expect("json");
+        assert!(
+            json.contains(r#""parameter_overrides":{"hole_diameter":"8 mm","thickness":"8 mm"}"#)
+        );
     }
 
     #[test]

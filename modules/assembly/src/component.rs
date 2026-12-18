@@ -253,6 +253,15 @@ mod tests {
             component["then"]["required"],
             serde_json::json!(["library"])
         );
+        let overrides = &schema["$defs"]["instance"]["properties"]["parameter_overrides"];
+        assert_eq!(
+            overrides["maxProperties"],
+            serde_json::json!(crate::library::MAX_PARAMETER_OVERRIDES)
+        );
+        assert_eq!(
+            overrides["propertyNames"]["pattern"],
+            serde_json::json!("^[a-z0-9_]{1,64}$")
+        );
     }
 
     /// A reader that predates ADR-113 has no `library_part` variant, so it
