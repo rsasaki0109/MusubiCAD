@@ -26,6 +26,7 @@ pub mod dof;
 pub mod instance;
 pub mod joint;
 pub mod kinematics;
+pub mod library;
 pub mod mate;
 pub mod model;
 pub mod models;
@@ -43,6 +44,10 @@ pub use dof::AssemblyDofModel;
 pub use instance::{Instance, Placement};
 pub use joint::{validate_joints, AssemblyJoint, JointMotion};
 pub use kinematics::{kinematic_tree, JointKind, KinematicJoint, KinematicLink, KinematicTree};
+pub use library::{
+    ExposedParameter, ExposedUnitKind, LibraryEntry, LibraryManifest, LibraryRef, LibraryRevision,
+    LibraryTable, LibraryTableEntry,
+};
 pub use mate::{validate_mates, Mate, MateEntity, MateKind};
 pub use model::AssemblyModel;
 pub use models::{robot_arm, robot_arm_assembly_model, six_axis_arm, six_axis_arm_model};

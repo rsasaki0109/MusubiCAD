@@ -3086,6 +3086,7 @@ dependencies = [
  "opencad-graph",
  "opencad-solver",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
