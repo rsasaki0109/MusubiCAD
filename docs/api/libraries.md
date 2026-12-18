@@ -92,6 +92,7 @@ All reads go through the `LibrarySource` trait:
 pub trait LibrarySource {
     fn read_manifest(&self, library_path: &str) -> Result<String>;
     fn read_entry_checksums(&self, library_path: &str, entry_path: &str) -> Result<String>;
+    fn list_entry_files(&self, library_path: &str, entry_path: &str) -> Result<Vec<String>>;
 }
 ```
 
@@ -100,13 +101,17 @@ caller always passes the project root explicitly; nothing searches parent
 directories and nothing goes over the network. Every read goes through two
 checks:
 
-1. ADR-003 lexical checks on the path.
+1. ADR-003 lexical checks on the path. Library paths must also use `/` as
+   the separator; `\` is refused so pins and resolution are the same on
+   every platform.
 2. Canonicalization, after which the path must stay inside the project root
    (for a library directory) or inside its library (for a manifest or entry).
    Symbolic-link escapes are refused.
 
 Entries must be expanded `.ocad.d` directories. Packed `.ocad` entries are
-refused for now.
+refused for now. `list_entry_files` walks an entry without following links. It
+refuses symbolic links, special files, non-UTF-8 names and nested `.ocad.d`
+documents inside an entry.
 
 ### Computing and checking a pin
 
@@ -130,13 +135,18 @@ entry <entry> <path>                 # entries sorted by name
 ```
 
 Each entry's `checksums.json` must use `"algorithm": "sha256"`, list at least
-one file, and give 64-hex hashes. It is parsed and re-emitted in the line form
+one file, and give 64-hex hashes. Its file keys pass the same path checks
+(no `\`, no `..`, no absolute paths) and may not name `checksums.json`
+itself. The keys must equal the set of files in the entry directory exactly:
+an unlisted file or a listed file that does not exist is refused. It is parsed and re-emitted in the line form
 above, so JSON whitespace and CRLF line endings do not change the pin. A
 changed checksum, entry, path or manifest field does.
 
 ### What a pin guarantees
 
-The pin covers checksum manifests, not document bytes. A document file edited
+The pin covers checksum manifests, not document bytes. Because every file in
+an entry must be listed in its `checksums.json`, no file can be added to an
+entry without changing the pin. A document file edited
 without updating its `checksums.json` is refused later, when P18-004 loads the
 entry and the existing `.ocad` reader verifies the files against their
 checksums. An edited `checksums.json` changes the pin and is refused at

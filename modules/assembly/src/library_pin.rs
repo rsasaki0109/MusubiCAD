@@ -28,19 +28,24 @@
 //! not change the pin, while any change to a recorded file checksum does.
 //!
 //! The pin covers the checksum manifests, not the document bytes directly.
-//! Loading an entry document (MCAD-P18-004) verifies the files against their
-//! checksums with the existing `.ocad` reader. Together the two checks refuse
-//! both an edited checksum manifest and an edited document file.
+//! Each entry's `checksums.json` must list exactly the files present in the
+//! entry directory (other than itself), so no file can sit in an entry
+//! unverified. Symbolic links, special files and nested `.ocad.d` documents
+//! inside an entry are refused. Loading an entry document (MCAD-P18-004)
+//! verifies the files against their checksums with the existing `.ocad`
+//! reader. Together the two checks refuse both an edited checksum manifest
+//! and an edited, added or removed document file.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use opencad_core::{sha256_hex, OpenCadError, Result};
 use serde::Deserialize;
 
-use crate::component::Component;
-use crate::library::{LibraryManifest, LibraryRevision, LibraryTable, LIBRARY_MANIFEST_FILE};
+use crate::library::{
+    validate_library_path, LibraryManifest, LibraryRevision, LibraryTable, LIBRARY_MANIFEST_FILE,
+};
 
 /// Pin format tag; part of the hashed text.
 pub const LIBRARY_PIN_FORMAT: &str = "musubicad.library-pin/1";
@@ -55,6 +60,10 @@ pub trait LibrarySource {
     fn read_manifest(&self, library_path: &str) -> Result<String>;
     /// Raw bytes of `<library_path>/<entry_path>/checksums.json`.
     fn read_entry_checksums(&self, library_path: &str, entry_path: &str) -> Result<String>;
+    /// Every file inside `<library_path>/<entry_path>`, as `/`-separated paths
+    /// relative to the entry, excluding the top-level `checksums.json`.
+    /// Implementations refuse entries holding links or nested documents.
+    fn list_entry_files(&self, library_path: &str, entry_path: &str) -> Result<Vec<String>>;
 }
 
 /// A library whose on-disk content matches its table pin.
@@ -91,8 +100,9 @@ fn parse_entry_checksums(entry: &str, text: &str) -> Result<BTreeMap<String, Str
         )));
     }
     for (file, hash) in &parsed.files {
-        let file_ok =
-            !file.is_empty() && !file.chars().any(|c| c.is_whitespace() || c.is_control());
+        let file_ok = !file.chars().any(|c| c.is_whitespace() || c.is_control())
+            && file != ENTRY_CHECKSUMS_FILE
+            && validate_library_path(file).is_ok();
         let hash_ok =
             hash.len() == 64 && hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
         if !file_ok || !hash_ok {
@@ -109,7 +119,7 @@ pub fn compute_library_revision(
     source: &dyn LibrarySource,
     library_path: &str,
 ) -> Result<(LibraryManifest, LibraryRevision)> {
-    Component::validate_source_path(library_path)?;
+    validate_library_path(library_path)?;
     let manifest = LibraryManifest::from_json(&source.read_manifest(library_path)?)?;
     let canonical = manifest.to_canonical_json()?;
     let mut text = format!(
@@ -123,6 +133,23 @@ pub fn compute_library_revision(
             &entry.entry,
             &source.read_entry_checksums(library_path, &entry.path)?,
         )?;
+        let on_disk: BTreeSet<String> = source
+            .list_entry_files(library_path, &entry.path)?
+            .into_iter()
+            .collect();
+        if let Some(file) = on_disk.iter().find(|f| !checksums.contains_key(*f)) {
+            return Err(OpenCadError::validation(format!(
+                "library entry '{}': file '{file}' is not listed in checksums.json, \
+                 so it would not be verified",
+                entry.entry
+            )));
+        }
+        if let Some(file) = checksums.keys().find(|f| !on_disk.contains(*f)) {
+            return Err(OpenCadError::validation(format!(
+                "library entry '{}': checksums.json lists '{file}', which does not exist",
+                entry.entry
+            )));
+        }
         text.push_str(&format!("entry {} {}\n", entry.entry, entry.path));
         for (file, hash) in checksums {
             text.push_str(&format!("{file} {hash}\n"));
@@ -187,7 +214,7 @@ impl FsLibrarySource {
 
     /// Canonical path of `relative` under `base`, refusing escapes.
     fn contained(&self, base: &Path, relative: &str, what: &str) -> Result<PathBuf> {
-        Component::validate_source_path(relative)?;
+        validate_library_path(relative)?;
         let joined = base.join(relative);
         let canonical = fs::canonicalize(&joined).map_err(|err| {
             OpenCadError::not_found(format!("{what} '{}' not found: {err}", joined.display()))
@@ -211,6 +238,18 @@ impl FsLibrarySource {
         Ok(dir)
     }
 
+    fn entry_dir(&self, library_path: &str, entry_path: &str) -> Result<PathBuf> {
+        let dir = self.library_dir(library_path)?;
+        let entry = self.contained(&dir, entry_path, "library entry")?;
+        if !entry.is_dir() {
+            return Err(OpenCadError::validation(format!(
+                "library entry '{entry_path}' must be an expanded .ocad.d directory; \
+                 packed .ocad entries are not supported yet"
+            )));
+        }
+        Ok(entry)
+    }
+
     fn read_text(path: &Path) -> Result<String> {
         fs::read_to_string(path).map_err(|err| {
             OpenCadError::not_found(format!("cannot read '{}': {err}", path.display()))
@@ -226,17 +265,78 @@ impl LibrarySource for FsLibrarySource {
     }
 
     fn read_entry_checksums(&self, library_path: &str, entry_path: &str) -> Result<String> {
-        let dir = self.library_dir(library_path)?;
-        let entry = self.contained(&dir, entry_path, "library entry")?;
-        if !entry.is_dir() {
-            return Err(OpenCadError::validation(format!(
-                "library entry '{entry_path}' must be an expanded .ocad.d directory; \
-                 packed .ocad entries are not supported yet"
-            )));
-        }
+        let entry = self.entry_dir(library_path, entry_path)?;
         let checksums = self.contained(&entry, ENTRY_CHECKSUMS_FILE, "entry checksums")?;
         Self::read_text(&checksums)
     }
+
+    fn list_entry_files(&self, library_path: &str, entry_path: &str) -> Result<Vec<String>> {
+        let entry = self.entry_dir(library_path, entry_path)?;
+        let mut files = Vec::new();
+        collect_entry_files(&entry, &entry, entry_path, &mut files)?;
+        files.retain(|f| f != ENTRY_CHECKSUMS_FILE);
+        files.sort();
+        Ok(files)
+    }
+}
+
+/// Walk `dir` (inside `root`) without following links, collecting regular
+/// files as `/`-separated paths relative to `root`.
+fn collect_entry_files(
+    root: &Path,
+    dir: &Path,
+    entry_path: &str,
+    out: &mut Vec<String>,
+) -> Result<()> {
+    let read = fs::read_dir(dir).map_err(|err| {
+        OpenCadError::not_found(format!("cannot list '{}': {err}", dir.display()))
+    })?;
+    for item in read {
+        let item = item.map_err(|err| {
+            OpenCadError::not_found(format!("cannot list '{}': {err}", dir.display()))
+        })?;
+        let path = item.path();
+        let relative = path
+            .strip_prefix(root)
+            .ok()
+            .and_then(|p| {
+                p.components()
+                    .map(|c| c.as_os_str().to_str())
+                    .collect::<Option<Vec<_>>>()
+            })
+            .map(|parts| parts.join("/"))
+            .ok_or_else(|| {
+                OpenCadError::validation(format!(
+                    "library entry '{entry_path}' contains a file name that is not UTF-8: '{}'",
+                    path.display()
+                ))
+            })?;
+        let meta = fs::symlink_metadata(&path).map_err(|err| {
+            OpenCadError::not_found(format!("cannot inspect '{}': {err}", path.display()))
+        })?;
+        let kind = meta.file_type();
+        if kind.is_symlink() {
+            return Err(OpenCadError::validation(format!(
+                "library entry '{entry_path}' contains the symbolic link '{relative}'; \
+                 links inside library entries are not allowed"
+            )));
+        } else if kind.is_dir() {
+            if relative.ends_with(".ocad.d") {
+                return Err(OpenCadError::validation(format!(
+                    "library entry '{entry_path}' contains the nested document '{relative}'; \
+                     nested documents inside library entries are not supported"
+                )));
+            }
+            collect_entry_files(root, &path, entry_path, out)?;
+        } else if kind.is_file() {
+            out.push(relative);
+        } else {
+            return Err(OpenCadError::validation(format!(
+                "library entry '{entry_path}' contains '{relative}', which is not a regular file"
+            )));
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -266,6 +366,9 @@ mod tests {
                 ("libs/f/library.ocad-lib.json", MANIFEST),
                 ("libs/f/nuts/hex_nut.ocad.d/checksums.json", NUT_SUMS),
                 ("libs/f/washer.ocad.d/checksums.json", WASHER_SUMS),
+                ("libs/f/nuts/hex_nut.ocad.d/document.ocad.json", "{}"),
+                ("libs/f/nuts/hex_nut.ocad.d/graph/features.json", "{}"),
+                ("libs/f/washer.ocad.d/document.ocad.json", "{}"),
             ]
             .into_iter()
             .map(|(k, v)| (k.to_string(), v.to_string()))
@@ -292,6 +395,16 @@ mod tests {
             self.get(format!(
                 "{library_path}/{entry_path}/{ENTRY_CHECKSUMS_FILE}"
             ))
+        }
+        fn list_entry_files(&self, library_path: &str, entry_path: &str) -> Result<Vec<String>> {
+            let prefix = format!("{library_path}/{entry_path}/");
+            Ok(self
+                .files
+                .keys()
+                .filter_map(|k| k.strip_prefix(&prefix))
+                .filter(|f| *f != ENTRY_CHECKSUMS_FILE)
+                .map(str::to_string)
+                .collect())
         }
     }
 
@@ -434,6 +547,13 @@ mod tests {
             &lib.join("washer.ocad.d").join(ENTRY_CHECKSUMS_FILE),
             WASHER_SUMS,
         );
+        for file in [
+            "nuts/hex_nut.ocad.d/document.ocad.json",
+            "nuts/hex_nut.ocad.d/graph/features.json",
+            "washer.ocad.d/document.ocad.json",
+        ] {
+            write(&lib.join(file), "{}");
+        }
         dir
     }
 
@@ -502,6 +622,114 @@ mod tests {
         assert!(message.contains("outside"), "{message}");
     }
 
+    fn copy_dir(from: &Path, to: &Path) {
+        fs::create_dir_all(to).expect("mkdir");
+        for item in fs::read_dir(from).expect("read_dir") {
+            let path = item.expect("item").path();
+            let target = to.join(path.file_name().expect("name"));
+            if path.is_dir() {
+                copy_dir(&path, &target);
+            } else {
+                fs::copy(&path, &target).expect("copy");
+            }
+        }
+    }
+
+    #[test]
+    fn checksums_must_list_exactly_the_entry_files() {
+        let mut extra = MemorySource::new();
+        extra
+            .files
+            .insert("libs/f/washer.ocad.d/graph/evil.json".into(), "{}".into());
+        let message = compute_library_revision(&extra, "libs/f")
+            .expect_err("unlisted")
+            .to_string();
+        assert!(
+            message.contains("graph/evil.json") && message.contains("not listed"),
+            "{message}"
+        );
+
+        let mut missing = MemorySource::new();
+        missing
+            .files
+            .remove("libs/f/nuts/hex_nut.ocad.d/graph/features.json");
+        let message = compute_library_revision(&missing, "libs/f")
+            .expect_err("missing")
+            .to_string();
+        assert!(
+            message.contains("graph/features.json") && message.contains("does not exist"),
+            "{message}"
+        );
+
+        let dir = project();
+        write(&dir.path().join("libs/f/washer.ocad.d/notes.txt"), "x");
+        let source = FsLibrarySource::new(dir.path()).expect("source");
+        let message = compute_library_revision(&source, "libs/f")
+            .expect_err("unlisted on disk")
+            .to_string();
+        assert!(message.contains("notes.txt"), "{message}");
+    }
+
+    #[test]
+    fn backslash_and_escaping_paths_are_refused_everywhere() {
+        // Library path.
+        assert!(compute_library_revision(&MemorySource::new(), "libs\\f").is_err());
+        // Entry path in the manifest.
+        let mut source = MemorySource::new();
+        source.files.insert(
+            "libs/f/library.ocad-lib.json".into(),
+            MANIFEST.replace("nuts/hex_nut.ocad.d", "nuts\\\\hex_nut.ocad.d"),
+        );
+        assert!(compute_library_revision(&source, "libs/f").is_err());
+        // Library path in the table.
+        assert!(LibraryTable::from_json(&format!(
+            r#"{{"schema":"{LIBRARY_TABLE_SCHEMA}","libraries":[{{"nickname":"f","path":"libs\\f","revision":"{GOLDEN}"}}]}}"#
+        ))
+        .and_then(|t| t.validate())
+        .is_err());
+        // Checksum keys.
+        let hash = "1".repeat(64);
+        for key in ["graph\\\\x.json", "../x.json", "/x.json", "checksums.json"] {
+            let mut source = MemorySource::new();
+            source.files.insert(
+                "libs/f/washer.ocad.d/checksums.json".into(),
+                format!(r#"{{"algorithm":"sha256","files":{{"{key}":"{hash}"}}}}"#),
+            );
+            let message = compute_library_revision(&source, "libs/f")
+                .expect_err(key)
+                .to_string();
+            assert!(message.contains("malformed"), "{key}: {message}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn filesystem_entries_refuse_links_and_nested_documents() {
+        let dir = project();
+        let washer = dir.path().join("libs/f/washer.ocad.d");
+        std::os::unix::fs::symlink(washer.join("document.ocad.json"), washer.join("alias.json"))
+            .expect("symlink");
+        let source = FsLibrarySource::new(dir.path()).expect("source");
+        let message = source
+            .list_entry_files("libs/f", "washer.ocad.d")
+            .expect_err("link")
+            .to_string();
+        assert!(message.contains("symbolic link"), "{message}");
+
+        let dir = project();
+        write(
+            &dir.path()
+                .join("libs/f/washer.ocad.d/parts/child.ocad.d/document.ocad.json"),
+            "{}",
+        );
+        let source = FsLibrarySource::new(dir.path()).expect("source");
+        let message = source
+            .list_entry_files("libs/f", "washer.ocad.d")
+            .expect_err("nested")
+            .to_string();
+        assert!(message.contains("nested"), "{message}");
+    }
+
     #[test]
     fn a_real_example_document_can_be_a_library_entry() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -509,11 +737,7 @@ mod tests {
         let example =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/bearing_carrier.ocad.d");
         let target = lib.join("bearing_carrier.ocad.d");
-        fs::create_dir_all(&target).expect("mkdir");
-        write(
-            &target.join(ENTRY_CHECKSUMS_FILE),
-            &fs::read_to_string(example.join(ENTRY_CHECKSUMS_FILE)).expect("example checksums"),
-        );
+        copy_dir(&example, &target);
         write(
             &lib.join(LIBRARY_MANIFEST_FILE),
             r#"{"schema":"musubicad.library/1","name":"parts","entries":[
