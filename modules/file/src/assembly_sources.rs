@@ -46,7 +46,7 @@ pub fn snapshot_assembly_sources(
             };
             for component in &model.components {
                 let child_path =
-                    opencad_assembly::validate_component_path(root, &component.source_path)?;
+                    opencad_assembly::validate_component_path(root, component.path_source()?)?;
                 let child = read_ocad(&child_path)?;
                 if child.metadata.id != component.source_doc
                     || (child.assembly.is_some())

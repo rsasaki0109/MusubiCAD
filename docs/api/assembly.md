@@ -7,7 +7,9 @@ source of truth; `AssemblyScene` and its bodies are disposable results.
 ## Child document contract
 
 `Component` records a relative `source_path`, expected `source_doc:
-DocumentId`, and `source_kind` (`part` or `assembly`).
+DocumentId`, and `source_kind` (`part` or `assembly`). A `library_part`
+component names a project library entry instead of a path; see
+[libraries.md](libraries.md#library-components-in-regeneration-opencad_assemblylibrary_resolve).
 `Component::validate_source_path` rejects empty, absolute, drive-prefixed, and
 parent-traversing paths. `validate_component_path` additionally canonicalizes
 an existing path and requires it to stay below the canonical assembly root,

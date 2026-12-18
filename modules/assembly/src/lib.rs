@@ -28,6 +28,7 @@ pub mod joint;
 pub mod kinematics;
 pub mod library;
 pub mod library_pin;
+pub mod library_resolve;
 pub mod mate;
 pub mod model;
 pub mod models;
@@ -52,6 +53,7 @@ pub use library::{
 pub use library_pin::{
     compute_library_revision, resolve_pinned_library, FsLibrarySource, LibrarySource, PinnedLibrary,
 };
+pub use library_resolve::{LibraryLeafSource, LibraryResolver, ResolvedLibraryEntry};
 pub use mate::{validate_mates, Mate, MateEntity, MateKind};
 pub use model::AssemblyModel;
 pub use models::{robot_arm, robot_arm_assembly_model, six_axis_arm, six_axis_arm_model};
@@ -66,10 +68,10 @@ pub use reach::{
 };
 pub use regen::{
     detect_interferences, detect_interferences_with_tolerance, regenerate_assembly,
-    resolve_component_path, tessellate_assembly_instances, tessellate_assembly_scene,
-    validate_component_path, AssemblyInterference, AssemblyInterferenceTolerance,
-    AssemblyRegenReport, AssemblyScene, ChildPart, InstanceMesh, InstanceRegenResult,
-    InstanceRegenStatus, ResolvedChild, ScopedLeaf, DEFAULT_INTERFERENCE_BOUNDS_TOLERANCE_M,
-    DEFAULT_INTERFERENCE_VOLUME_TOLERANCE_M3,
+    regenerate_assembly_with_libraries, resolve_component_path, tessellate_assembly_instances,
+    tessellate_assembly_scene, validate_component_path, AssemblyInterference,
+    AssemblyInterferenceTolerance, AssemblyRegenReport, AssemblyScene, ChildPart, InstanceMesh,
+    InstanceRegenResult, InstanceRegenStatus, ResolvedChild, ScopedLeaf,
+    DEFAULT_INTERFERENCE_BOUNDS_TOLERANCE_M, DEFAULT_INTERFERENCE_VOLUME_TOLERANCE_M3,
 };
 pub use solve::{solve_assembly_mates, AssemblySolveReport};

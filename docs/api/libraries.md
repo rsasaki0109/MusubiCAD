@@ -147,7 +147,57 @@ changed checksum, entry, path or manifest field does.
 The pin covers checksum manifests, not document bytes. Because every file in
 an entry must be listed in its `checksums.json`, no file can be added to an
 entry without changing the pin. A document file edited
-without updating its `checksums.json` is refused later, when P18-004 loads the
-entry and the existing `.ocad` reader verifies the files against their
-checksums. An edited `checksums.json` changes the pin and is refused at
-resolution.
+without updating its `checksums.json` is refused when the entry is resolved
+for regeneration: the resolver hashes every entry file against its checksum
+before anything is loaded (see below). An edited `checksums.json` changes the
+pin and is refused at resolution.
+
+## Library components in regeneration (`opencad_assembly::library_resolve`)
+
+A component names a library entry instead of a path:
+
+```json
+{
+  "id": "component:bracket",
+  "source_path": "",
+  "source_doc": "doc:bracket_001",
+  "source_kind": "library_part",
+  "library": { "nickname": "basic", "entry": "bracket" }
+}
+```
+
+- `Component::library_part(id, LibraryRef, source_doc)` builds one.
+  `Component::validate` requires `library` and an empty `source_path` for
+  `library_part`, and refuses `library` on every other kind. Path components
+  serialize exactly as before.
+- Readers that predate ADR-113 have no `library_part` variant, so they refuse
+  the document instead of loading it without its library.
+- `LibraryResolver::new(project_root, table)` or
+  `LibraryResolver::load(project_root)` (reads
+  `<project_root>/musubicad-lib-table.json`) holds the explicit project root.
+  Nothing searches parent directories.
+- `regenerate_assembly_with_libraries(..., Some(&resolver))` resolves each
+  library component by nickname → pinned table entry → manifest entry →
+  contained entry directory. It then checks:
+  1. the manifest entry's `document` equals the component's `source_doc`;
+  2. every entry file matches `checksums.json`, before anything is loaded;
+  3. the loaded document id equals `source_doc` and the document is a part.
+  Only then is the path handed to the caller's `load_child`.
+- Library entries must be part documents, so a library component can never
+  recurse into an assembly and form a cycle. Two components that resolve to
+  the same entry, or a library and a path component that name the same
+  directory, are refused like duplicate path components.
+- Every failure (no table, stale pin, unknown entry, identity mismatch,
+  tampered file) is reported for that instance as `InstanceRegenStatus::Failed`
+  and never mutates the model. `regenerate_assembly` (no table) reports
+  library components as failed.
+- Each leaf of a library component records `ScopedLeaf.library`: the
+  `nickname:entry` and pinned `LibraryRevision` it was built from.
+- A resolver is a snapshot for one regeneration: each library is pinned and
+  verified once, so all instances see the same revision.
+
+The `musubicad regen` and export commands load the table from the assembly
+document's own root when `musubicad-lib-table.json` is there. BOM, URDF,
+parent-context constraints, articulation and articulated source snapshots
+refuse library components with a clear error until their own tasks support
+them (P18-007 for the BOM).

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use opencad_assembly::{
     validate_connectors, validate_joints, validate_mates, validate_patterns, AssemblyModel,
-    Component, Connector, Instance, Mate, MateEntity, MateKind,
+    Connector, Instance, Mate, MateEntity, MateKind,
 };
 use opencad_core::{InstanceId, OpenCadError, Result};
 use opencad_geometry::RigidTransform;
@@ -282,7 +282,11 @@ pub fn apply_assembly_patch(
                     .iter_mut()
                     .find(|c| c.id == component_id)
                     .ok_or_else(|| OpenCadError::validation("unknown articulation component"))?;
-                if component.source_kind == opencad_assembly::ComponentSourceKind::Part {
+                if matches!(
+                    component.source_kind,
+                    opencad_assembly::ComponentSourceKind::Part
+                        | opencad_assembly::ComponentSourceKind::LibraryPart
+                ) {
                     return Err(OpenCadError::validation(
                         "cannot articulate a part component",
                     ));
@@ -360,7 +364,7 @@ pub fn apply_assembly_patch(
                 let id = component.id.as_str();
                 let exists = model.components.iter().any(|item| item.id == component.id);
                 check_new_id(id, "component", exists, &removed, "component")?;
-                Component::validate_source_path(&component.source_path)?;
+                component.validate()?;
                 model.components.push(component.clone());
             }
             PatchOperation::RemoveComponent { id } => {

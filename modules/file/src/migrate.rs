@@ -97,6 +97,9 @@ use crate::document::OcadDocument;
 // ADR-061 additive migration: absent context_constraints remains empty. A
 // flexible_assembly discriminator is mandatory for constrained components;
 // readers predating P13-012 refuse instead of dropping the constraints.
+// ADR-113 additive migration: `library_part` components and their `library`
+// reference are new; existing components serialize unchanged (no `library`
+// key), and readers predating MCAD-P18-004 refuse the new discriminator.
 pub fn migrate_to_current(mut doc: OcadDocument) -> Result<OcadDocument> {
     if let Some(assembly) = doc.assembly.take() {
         doc.assembly = Some(assembly.sorted_deterministic());

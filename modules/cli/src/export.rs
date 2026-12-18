@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use opencad_assembly::{regenerate_assembly, tessellate_assembly_scene, ChildPart, ResolvedChild};
+use opencad_assembly::{tessellate_assembly_scene, ChildPart, ResolvedChild};
 use opencad_core::DocumentKind;
 use opencad_core::{OpenCadError, Result};
 use opencad_drawing::{render_sheet_svg_with_layouts, validate_svg};
@@ -124,13 +124,16 @@ pub(crate) fn assembly_instance_meshes_for_view(
     #[cfg(feature = "occt")]
     {
         let kernel = OcctGeometryKernel::new();
-        let report = regenerate_assembly(
+        let root = assembly_root(input);
+        let libraries = crate::regen::project_libraries(&root)?;
+        let report = opencad_assembly::regenerate_assembly_with_libraries(
             assembly,
             &doc.metadata.id,
-            &assembly_root(input),
+            &root,
             &kernel,
             &FeatureRegistry::with_defaults(),
             &mut load_child_document,
+            libraries.as_ref(),
         )?;
         let meshes = opencad_assembly::tessellate_assembly_instances(
             &kernel,
@@ -316,13 +319,16 @@ pub fn export_step(input: &str, output: &str) -> Result<ExportSummary> {
         let body =
             if let Some(assembly) = &doc.assembly {
                 let assembly_id = opencad_core::DocumentId::new(doc.metadata.id.as_str())?;
-                let report = regenerate_assembly(
+                let root = assembly_root(input);
+                let libraries = crate::regen::project_libraries(&root)?;
+                let report = opencad_assembly::regenerate_assembly_with_libraries(
                     assembly,
                     &assembly_id,
-                    &assembly_root(input),
+                    &root,
                     &kernel,
                     &registry,
                     &mut load_child_document,
+                    libraries.as_ref(),
                 )?;
                 report.scene.compound_body.ok_or_else(|| {
                     OpenCadError::validation("assembly has no placed solid to export")
@@ -390,13 +396,15 @@ fn export_assembly_mesh(
     #[cfg(feature = "occt")]
     {
         let kernel = OcctGeometryKernel::new();
-        let report = regenerate_assembly(
+        let libraries = crate::regen::project_libraries(&assembly_root)?;
+        let report = opencad_assembly::regenerate_assembly_with_libraries(
             assembly,
             &assembly_id,
             &assembly_root,
             &kernel,
             &registry,
             &mut load_child_document,
+            libraries.as_ref(),
         )?;
         tessellate_assembly_scene(&kernel, &report.scene, &TessellationSettings::default())
     }

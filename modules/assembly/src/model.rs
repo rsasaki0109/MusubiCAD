@@ -88,7 +88,7 @@ impl AssemblyModel {
                     component.id
                 )));
             }
-            Component::validate_source_path(&component.source_path)?;
+            component.validate()?;
         }
         let mut instance_ids = BTreeSet::new();
         for instance in &self.instances {

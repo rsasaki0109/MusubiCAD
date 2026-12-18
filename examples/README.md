@@ -122,6 +122,15 @@ cycles, sibling reuse, localized failure, retry, and the explicit `m`/`m³`
 interference policy documented in
 [`docs/api/assembly.md`](../docs/api/assembly.md).
 
+`library_brackets.ocad.d` is the same two-bracket assembly with its bracket
+taken from a project part library (ADR-113, MCAD-P18-004). Its root holds
+`musubicad-lib-table.json`, which pins the library `basic` at
+`libs/basic/library.ocad-lib.json`, and the component references
+`basic:bracket` instead of a path. `musubicad regen` resolves it through the
+pinned table and produces the same volume as `assembly_two_brackets.ocad.d`.
+Editing any file under `libs/basic/` without re-pinning makes the bracket
+instances fail instead of regenerating stale content.
+
 Assemblies evaluate design assertions like parts do (MCAD-P10-001).
 [`examples/agent/assembly_clearance_assertion_patch.json`](agent/assembly_clearance_assertion_patch.json)
 adds two required assertions to the two-bracket assembly: zero interference

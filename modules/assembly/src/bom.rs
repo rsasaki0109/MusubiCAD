@@ -172,7 +172,10 @@ fn walk(
                 .ok_or_else(|| invalid(format!("missing source '{child_key}'")))?;
             if child.doc_id != component.source_doc
                 || (child.assembly.is_some()
-                    != (component.source_kind != ComponentSourceKind::Part))
+                    != !matches!(
+                        component.source_kind,
+                        ComponentSourceKind::Part | ComponentSourceKind::LibraryPart
+                    ))
             {
                 return Err(invalid(format!(
                     "component '{}' source identity/kind mismatch",

@@ -198,7 +198,7 @@ pub(crate) fn solve_parent_context(
         let component = model
             .component(&instance.component)
             .ok_or_else(|| error("unknown component"))?;
-        let path = crate::validate_component_path(root, &component.source_path)?;
+        let path = crate::validate_component_path(root, component.path_source()?)?;
         let ResolvedChild::Versioned { revision, child } = load(&path)? else {
             return Err(error("versioned child required"));
         };
