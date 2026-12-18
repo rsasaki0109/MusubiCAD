@@ -218,6 +218,8 @@ pub fn handle_agent_request_with_plugins(
         "opencad.regen" => handle_regen(request),
         "opencad.export" => handle_export(request),
         "opencad.bom_document" => handle_bom(request),
+        "opencad.lib_list" | "opencad.lib_show" | "opencad.lib_search" | "opencad.lib_verify"
+        | "opencad.lib_pin" => handle_lib(request),
         "opencad.inspect_dxf" => handle_inspect_dxf(request),
         "opencad.import_dxf" => handle_import_dxf(request),
         "opencad.import_stl" => handle_import_stl(request),
@@ -964,6 +966,80 @@ fn handle_bom(request: &JsonRpcRequest) -> JsonRpcResponse {
             JsonRpcError::application_error(err.to_string()),
         ),
     }
+}
+
+/// `opencad.lib_*` (ADR-113, MCAD-P18-008): the same operations and
+/// arguments as `musubicad lib`, with an explicit `project_root`.
+fn handle_lib(request: &JsonRpcRequest) -> JsonRpcResponse {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Params {
+        project_root: String,
+        #[serde(default)]
+        reference: Option<String>,
+        #[serde(default)]
+        query: Option<String>,
+        #[serde(default)]
+        nickname: Option<String>,
+    }
+    let invalid = |message: String| {
+        JsonRpcResponse::error(request.id.clone(), JsonRpcError::invalid_params(message))
+    };
+    let params = match serde_json::from_value::<Params>(request.params.clone()) {
+        Ok(params) => params,
+        Err(err) => return invalid(err.to_string()),
+    };
+    let root = std::path::Path::new(&params.project_root);
+    let required = |value: &Option<String>, name: &str| {
+        value
+            .clone()
+            .ok_or_else(|| format!("{} requires '{name}'", request.method))
+    };
+    let allowed: &[&str] = match request.method.as_str() {
+        "opencad.lib_show" => &["reference"],
+        "opencad.lib_search" => &["query"],
+        "opencad.lib_verify" | "opencad.lib_pin" => &["nickname"],
+        _ => &[],
+    };
+    for (name, value) in [
+        ("reference", &params.reference),
+        ("query", &params.query),
+        ("nickname", &params.nickname),
+    ] {
+        if value.is_some() && !allowed.contains(&name) {
+            return invalid(format!("{} does not take '{name}'", request.method));
+        }
+    }
+    use crate::library_cmd as lib;
+    let result = match request.method.as_str() {
+        "opencad.lib_list" => lib::list_libraries(root).and_then(to_json),
+        "opencad.lib_show" => match required(&params.reference, "reference") {
+            Ok(reference) => lib::show_entry(root, &reference).and_then(to_json),
+            Err(message) => return invalid(message),
+        },
+        "opencad.lib_search" => match required(&params.query, "query") {
+            Ok(query) => lib::search_libraries(root, &query).and_then(to_json),
+            Err(message) => return invalid(message),
+        },
+        "opencad.lib_verify" => {
+            lib::verify_libraries(root, params.nickname.as_deref()).and_then(to_json)
+        }
+        _ => match required(&params.nickname, "nickname") {
+            Ok(nickname) => lib::pin_library(root, &nickname).and_then(to_json),
+            Err(message) => return invalid(message),
+        },
+    };
+    match result {
+        Ok(value) => JsonRpcResponse::success(request.id.clone(), value),
+        Err(err) => JsonRpcResponse::error(
+            request.id.clone(),
+            JsonRpcError::application_error(err.to_string()),
+        ),
+    }
+}
+
+fn to_json(value: impl serde::Serialize) -> opencad_core::Result<serde_json::Value> {
+    serde_json::to_value(value).map_err(Into::into)
 }
 
 fn handle_export(request: &JsonRpcRequest) -> JsonRpcResponse {

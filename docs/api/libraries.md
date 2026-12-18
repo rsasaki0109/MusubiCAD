@@ -258,8 +258,7 @@ Library components and overrides are edited only through DesignPatch:
 
 Re-pinning a library is not a DesignPatch operation. The pin lives in the
 project's `musubicad-lib-table.json`, outside the `.ocad` document that
-DesignPatch edits; it will be changed by the `musubicad lib` commands
-(MCAD-P18-008).
+DesignPatch edits; `musubicad lib pin` changes it (see below).
 
 The `musubicad regen` and export commands load the table from the assembly
 document's own root when `musubicad-lib-table.json` is there, and so does
@@ -303,3 +302,56 @@ The CSV keeps its first four columns and appends `library`
 `parameter_overrides` (`name=value` pairs, sorted by name and joined by `; `).
 These columns are empty quoted strings for path parts. Goldens for the
 `library_brackets` example are in `modules/cli/tests/golden/library-brackets-bom.{json,csv}`.
+
+## `musubicad lib`: list, show, search, verify, pin
+
+Each operation takes an explicit project root, the directory that holds
+`musubicad-lib-table.json` (`--project-root DIR`, default `.`). Nothing
+searches parent directories and nothing goes over the network. Every command
+prints JSON, and the Agent API and MCP tools return the same JSON.
+
+| CLI | Agent API | MCP tool | Writes |
+|---|---|---|---|
+| `lib list` | `opencad.lib_list { project_root }` | `lib_list` | no |
+| `lib show nickname:entry` | `opencad.lib_show { project_root, reference }` | `lib_show` | no |
+| `lib search <text>` | `opencad.lib_search { project_root, query }` | `lib_search` | no |
+| `lib verify [nickname]` | `opencad.lib_verify { project_root, nickname? }` | `lib_verify` | no |
+| `lib pin <nickname>` | `opencad.lib_pin { project_root, nickname }` | `lib_pin` | the table only |
+
+The Agent API refuses an argument that a method does not take.
+
+- **list** reports each table library with its pinned `revision`, the
+  `current_revision` computed from the files on disk, `pin_ok`, the manifest
+  name and description, and the sorted entry names. A library that cannot be
+  read is still listed, with `error`.
+- **show** returns one manifest entry (document, description, tags, exposed
+  parameters with units and allowed values or ranges) and its library's pin
+  status.
+- **search** matches the text, case-insensitively, against each
+  `nickname:entry` reference, the library name and description, and each
+  entry's description and tags. Hits are sorted by reference. A library that
+  cannot be read fails the search; `lib list` shows why.
+- **verify** checks each pin, hashes every entry file against its
+  `checksums.json`, then regenerates every entry once at its defaults and once
+  for each allowed value or range bound of each exposed parameter, one
+  parameter at a time, in name order. A case passes when regeneration succeeds
+  and the solid's volume is at least 1 mm³ (`1e-9 m^3`). The report has
+  `passed` and, for each case, `parameter_overrides`, `volume_m3` or `error`.
+  The CLI exits non-zero when `passed` is false; the Agent API returns the
+  report either way. A stale pin is reported with the command that re-pins
+  it.
+- **pin** recomputes the revision of one library from its files. Before
+  writing, it resolves every entry against the new revision, so a pin is
+  refused if any entry file does not match its checksums. The table is
+  rewritten in canonical form by atomic replacement, and only when the
+  revision changed (`changed: false` otherwise). A re-pin is a one-line Git
+  diff in `musubicad-lib-table.json`.
+
+Re-pin only after reviewing the library change. `lib verify` before and
+after `lib pin` is the intended workflow:
+
+```bash
+musubicad lib verify --project-root my_robot.ocad.d   # reports the stale pin
+musubicad lib pin basic --project-root my_robot.ocad.d
+musubicad lib verify --project-root my_robot.ocad.d   # passed: true
+```

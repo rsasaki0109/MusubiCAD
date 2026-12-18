@@ -11,6 +11,7 @@ mod git_driver;
 mod git_workflow;
 mod import;
 mod joint_animation;
+mod library_cmd;
 mod mcp;
 mod mesh;
 mod mesh_formats;

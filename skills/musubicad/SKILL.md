@@ -566,6 +566,10 @@ Example: `bom_nested_assembly` totals seven plates (2×3+1); eval
 Library parts resolve through the root's pinned library table; their rows
 carry `library` (entry, revision, description, overrides) and differ per
 override set. `library_brackets` gives two lines: default and `thickness=12 mm`.
+Find parts with `lib_search` / `lib_show` (`musubicad lib search|show`)
+before modelling one, and override only exposed parameters within the listed
+values. `lib_verify` regenerates every entry at its bounds; `lib_pin`
+re-pins a reviewed library change and writes only the project table.
 
 ### Explicit-unit DXF sketch import
 

@@ -51,6 +51,26 @@ struct Tool {
     schema: fn() -> Value,
 }
 
+/// `project_root` plus the given string arguments, for the `lib_*` tools.
+fn lib_schema(extra: &[(&str, &str, bool)]) -> Value {
+    let mut properties = Map::new();
+    properties.insert(
+        "project_root".into(),
+        json!({"type": "string", "description": "Directory that holds musubicad-lib-table.json"}),
+    );
+    let mut required = vec![json!("project_root")];
+    for (name, description, needed) in extra {
+        properties.insert(
+            (*name).into(),
+            json!({"type": "string", "description": description}),
+        );
+        if *needed {
+            required.push(json!(name));
+        }
+    }
+    json!({"type": "object", "properties": properties, "required": required, "additionalProperties": false})
+}
+
 fn path_schema() -> Value {
     json!({
         "type": "object",
@@ -125,6 +145,36 @@ fn tools() -> Vec<Tool> {
             description: "Regenerate every assembly source and count leaf part occurrences, including patterns and repeated subassemblies, with structured instance provenance. Optionally export a deterministic JSON/CSV table outside the source documents. Missing or failed children refuse output.",
             handler: Handler::Agent("opencad.bom_document"),
             schema: || json!({"type":"object","properties":{"path":{"type":"string"},"output":{"type":"string"}},"required":["path"],"additionalProperties":false}),
+        },
+        Tool {
+            name: "lib_list",
+            description: "List the part libraries pinned in a project's musubicad-lib-table.json, with each pin's status and entry names. Read-only.",
+            handler: Handler::Agent("opencad.lib_list"),
+            schema: || lib_schema(&[]),
+        },
+        Tool {
+            name: "lib_show",
+            description: "Show one library entry (reference nickname:entry): its document, description, tags and the exposed parameters an instance may override, with their units and allowed values or ranges. Read-only.",
+            handler: Handler::Agent("opencad.lib_show"),
+            schema: || lib_schema(&[("reference", "Library entry as nickname:entry", true)]),
+        },
+        Tool {
+            name: "lib_search",
+            description: "Search a project's libraries by entry name, tag or description (case-insensitive). Use it to choose a verified library part instead of modelling one. Read-only.",
+            handler: Handler::Agent("opencad.lib_search"),
+            schema: || lib_schema(&[("query", "Text to look for", true)]),
+        },
+        Tool {
+            name: "lib_verify",
+            description: "Check each library pin, hash every entry file, and regenerate every entry at its defaults and at each allowed value or range bound of its exposed parameters. Read-only; passed is false on any failure.",
+            handler: Handler::Agent("opencad.lib_verify"),
+            schema: || lib_schema(&[("nickname", "Limit the check to one library", false)]),
+        },
+        Tool {
+            name: "lib_pin",
+            description: "Re-pin one library in musubicad-lib-table.json to the revision of its files on disk, after a reviewed library change. Refuses if any entry file does not match its checksums. Writes only the project table, never a document.",
+            handler: Handler::Agent("opencad.lib_pin"),
+            schema: || lib_schema(&[("nickname", "Library nickname to re-pin", true)]),
         },
         Tool {
             name: "inspect_dxf",
@@ -820,7 +870,7 @@ mod tests {
     fn every_tool_is_listed_with_an_object_schema() {
         let listed = call("tools/list", json!({}));
         let tools = listed["result"]["tools"].as_array().expect("tools");
-        assert_eq!(tools.len(), 45);
+        assert_eq!(tools.len(), 50);
         assert!(tools.iter().any(|tool| tool["name"] == "bom_document"));
         for tool in tools {
             assert_eq!(tool["inputSchema"]["type"], "object", "{}", tool["name"]);

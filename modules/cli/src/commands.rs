@@ -37,6 +37,7 @@ pub fn run() -> Result<()> {
         Some("regen") => cmd_regen(args.next().as_deref(), &args.collect::<Vec<_>>()),
         Some("export") => cmd_export(args.next().as_deref(), args.next().as_deref()),
         Some("bom") => crate::bom::cmd_bom(args.collect()),
+        Some("lib") => crate::library_cmd::cmd_lib(args.collect()),
         Some("mesh") => cmd_mesh(args.next().as_deref(), args.collect()),
         Some("pick") => cmd_pick(args.next().as_deref(), args.collect()),
         Some("view") => cmd_view(args.next().as_deref()),
@@ -759,6 +760,7 @@ COMMANDS:
     regen       Regenerate features through the geometry kernel
     inspect-articulation-source  Inspect child joint ownership and source revision
     bom         Count verified assembly parts; optionally export JSON or CSV
+    lib         List, show, search, verify or pin project part libraries
     inspect-dxf Inspect DXF units and layer/entity counts
     import-dxf  Import selected planar DXF layers as a verified sketch
     import-stl  Import an explicit-unit connected closed STL solid
