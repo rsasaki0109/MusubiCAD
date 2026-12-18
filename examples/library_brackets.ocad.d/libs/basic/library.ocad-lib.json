@@ -10,6 +10,22 @@
       "description": "Bracket with a mounting hole",
       "tags": [
         "bracket"
+      ],
+      "exposed_parameters": [
+        {
+          "name": "hole_diameter",
+          "unit": "length",
+          "allowed": [
+            "8 mm",
+            "10 mm"
+          ]
+        },
+        {
+          "name": "thickness",
+          "unit": "length",
+          "min": "4 mm",
+          "max": "12 mm"
+        }
       ]
     }
   ]

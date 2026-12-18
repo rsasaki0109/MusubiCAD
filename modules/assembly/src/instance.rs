@@ -1,5 +1,7 @@
 //! Placed component instance.
 
+use std::collections::BTreeMap;
+
 use opencad_core::{ComponentId, InstanceId};
 use opencad_geometry::RigidTransform;
 use serde::{Deserialize, Serialize};
@@ -32,6 +34,11 @@ pub struct Instance {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub articulation: Option<crate::InstanceArticulation>,
+    /// Per-instance values for a library entry's exposed parameters
+    /// (ADR-113 §4): exposed name → explicit unit-bearing literal such as
+    /// `"8 mm"`. Only valid on instances of `library_part` components.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub parameter_overrides: BTreeMap<String, String>,
 }
 
 impl Instance {
@@ -48,6 +55,7 @@ impl Instance {
             fixed: false,
             name: name.into(),
             articulation: None,
+            parameter_overrides: BTreeMap::new(),
         }
     }
 }

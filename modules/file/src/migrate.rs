@@ -100,6 +100,9 @@ use crate::document::OcadDocument;
 // ADR-113 additive migration: `library_part` components and their `library`
 // reference are new; existing components serialize unchanged (no `library`
 // key), and readers predating MCAD-P18-004 refuse the new discriminator.
+// MCAD-P18-005: absent `parameter_overrides` is empty. Overrides are only
+// valid on library_part instances, so older readers refuse those documents
+// through the discriminator instead of silently dropping the overrides.
 pub fn migrate_to_current(mut doc: OcadDocument) -> Result<OcadDocument> {
     if let Some(assembly) = doc.assembly.take() {
         doc.assembly = Some(assembly.sorted_deterministic());

@@ -63,17 +63,58 @@ fn example_library_files_are_canonical_and_pinned() {
     );
 }
 
+/// The path twin with the bracket's `thickness` parameter set to `value`.
+fn path_twin_volume(dir: &Path, value: Option<&str>) -> f64 {
+    let root = dir.join(format!(
+        "twin_{}.ocad.d",
+        value.unwrap_or("default").replace(' ', "_")
+    ));
+    copy_dir(&examples().join("assembly_two_brackets.ocad.d"), &root);
+    if let Some(value) = value {
+        let parameters = root.join("parts/bracket.ocad.d/graph/parameters.json");
+        let mut json: Value =
+            serde_json::from_str(&fs::read_to_string(&parameters).expect("parameters"))
+                .expect("json");
+        json["parameters"]["param:thickness"]["expr"] = Value::from(value);
+        fs::write(&parameters, json.to_string()).expect("write");
+    }
+    regen_json(&root)["volume_m3"]
+        .as_f64()
+        .expect("twin volume")
+}
+
 #[test]
-fn example_library_assembly_regenerates_like_its_path_twin_with_occt() {
+fn example_override_regenerates_each_instance_independently_with_occt() {
     let library = regen_json(&examples().join("library_brackets.ocad.d"));
-    let path = regen_json(&examples().join("assembly_two_brackets.ocad.d"));
     assert_eq!(
         library["regenerated"],
         serde_json::json!(["instance:left", "instance:right"])
     );
-    let a = library["volume_m3"].as_f64().expect("library volume");
-    let b = path["volume_m3"].as_f64().expect("path volume");
-    assert!(a > 0.0 && (a - b).abs() <= 1e-12, "{a} vs {b}");
+    let actual = library["volume_m3"].as_f64().expect("library volume");
+
+    // Left keeps the 6 mm default; right overrides thickness to 12 mm. The
+    // total is one bracket of each, measured from two path twins.
+    let dir = tempfile::tempdir().expect("tempdir");
+    let default = path_twin_volume(dir.path(), None);
+    let thick = path_twin_volume(dir.path(), Some("12 mm"));
+    assert!(thick > default * 1.5, "{thick} vs {default}");
+    let expected = (default + thick) / 2.0;
+    assert!(
+        (actual - expected).abs() <= 1e-9 * expected,
+        "library {actual} m^3, expected {expected} m^3"
+    );
+}
+
+#[test]
+fn out_of_range_override_fails_only_its_instance() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path().join("library_brackets.ocad.d");
+    copy_dir(&examples().join("library_brackets.ocad.d"), &root);
+    let assemblies = root.join("graph/assemblies.json");
+    let text = fs::read_to_string(&assemblies).expect("assemblies");
+    fs::write(&assemblies, text.replace("\"12 mm\"", "\"20 mm\"")).expect("write");
+    let result = regen_json(&root);
+    assert_eq!(result["regenerated"], serde_json::json!(["instance:left"]));
 }
 
 #[test]

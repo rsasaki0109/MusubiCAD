@@ -84,6 +84,7 @@ pub fn expand_patterns(model: &AssemblyModel) -> Result<AssemblyModel> {
                 placement: Placement::new(transform),
                 fixed: false,
                 name: format!("{} {}", pattern.name_prefix, index),
+                parameter_overrides: Default::default(),
             });
         }
     }

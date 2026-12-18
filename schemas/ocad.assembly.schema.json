@@ -97,7 +97,14 @@
         "placement": { "$ref": "#/$defs/placement" },
         "fixed": { "type": "boolean" },
         "name": { "type": "string" },
-        "articulation": {"$ref":"#/$defs/instance_articulation"}
+        "articulation": {"$ref":"#/$defs/instance_articulation"},
+        "parameter_overrides": {
+          "description": "Per-instance values for a library_part entry's exposed parameters (ADR-113): name to explicit unit-bearing literal.",
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": { "pattern": "^[a-z0-9_]{1,64}$" },
+          "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 128 }
+        }
       },
       "additionalProperties": false
     },

@@ -126,8 +126,11 @@ interference policy documented in
 taken from a project part library (ADR-113, MCAD-P18-004). Its root holds
 `musubicad-lib-table.json`, which pins the library `basic` at
 `libs/basic/library.ocad-lib.json`, and the component references
-`basic:bracket` instead of a path. `musubicad regen` resolves it through the
-pinned table and produces the same volume as `assembly_two_brackets.ocad.d`.
+`basic:bracket` instead of a path. The library exposes `thickness` (4–12 mm)
+and `hole_diameter` (8 or 10 mm); the right instance overrides
+`thickness` to `12 mm` (MCAD-P18-005) while the left keeps the 6 mm default.
+`musubicad regen` resolves both through the pinned table, and the total volume
+equals one 6 mm and one 12 mm bracket.
 Editing any file under `libs/basic/` without re-pinning makes the bracket
 instances fail instead of regenerating stale content.
 

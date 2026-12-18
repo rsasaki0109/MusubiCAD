@@ -2,7 +2,7 @@
   "algorithm": "sha256",
   "files": {
     "document.ocad.json": "dbc6e7fe56a93b205e943eecb49a5425a159a176f88e2efc2eef0ab35e8c7e1b",
-    "graph/assemblies.json": "62360192fc170350041a505509d965bcda51128acaa268f339d440e5876f65e0",
+    "graph/assemblies.json": "37b06c394295d0fde2adb14607835d70cfb1f0b9edeeeebbdeb8f6d946ab3859",
     "graph/constraints.json": "6471ad7d98dc0235da614a438f37c47e96cc355347a57c77c3e44d4d4abb894b",
     "graph/drawings.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
     "graph/features.json": "af4211c092b02d01f032c343213cdffa07f2a2932fde6f65e5f1c7254ce43896",
