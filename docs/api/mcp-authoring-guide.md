@@ -734,6 +734,13 @@ part number, material, cost or exclusion rule is introduced. CSV uses quoted
 strings and a `quantity_count` column; JSON preserves full instance provenance.
 Counts and ordering are deterministic; names come from authored metadata.
 
+Library parts (ADR-113) are resolved through the root assembly's pinned
+`musubicad-lib-table.json`. Their rows carry a `library` object and are split
+by entry, revision and sorted parameter overrides, so a 10 mm and a 12 mm
+variant of one entry are separate lines. The CSV appends `library`,
+`library_revision`, `library_description` and `parameter_overrides` columns,
+which are empty for path parts. See `docs/api/libraries.md`.
+
 Missing/wrong-kind/identity references, cycles, excessive expansion or failed
 regeneration at **any** assembly level refuse the BOM. Root compounds alone can
 hide localized child failures, so the backend verifies each snapshotted assembly.

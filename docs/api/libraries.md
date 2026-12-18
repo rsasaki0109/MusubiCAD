@@ -262,7 +262,44 @@ DesignPatch edits; it will be changed by the `musubicad lib` commands
 (MCAD-P18-008).
 
 The `musubicad regen` and export commands load the table from the assembly
-document's own root when `musubicad-lib-table.json` is there. BOM, URDF,
-parent-context constraints, articulation and articulated source snapshots
-refuse library components with a clear error until their own tasks support
-them (P18-007 for the BOM).
+document's own root when `musubicad-lib-table.json` is there, and so does
+`musubicad bom` (see below). URDF, parent-context constraints, articulation
+and articulated source snapshots refuse library components with a clear error
+until their own tasks support them.
+
+## Library parts in the BOM
+
+`musubicad bom`, `opencad.bom_document` and the `bom_document` MCP tool
+(ADR-047) resolve library components through the root assembly's
+`musubicad-lib-table.json`. That one pinned snapshot is used for every
+assembly level, and every entry's files are verified before counting. A
+library part without a table, a tampered entry or a mismatched pin refuses
+the whole BOM and writes nothing.
+
+Library leaves form one line per `(nickname, entry, revision, sorted
+overrides)` (ADR-113 §6). Two instances with the same overrides share a line;
+the same entry with a different override, or none, is a separate line.
+`leaf_part_count` therefore counts distinct library configurations. A library
+row carries a `library` object (`opencad_assembly::BomLibraryLine`):
+
+```json
+"library": {
+  "nickname": "basic",
+  "entry": "bracket",
+  "revision": "sha256:87ea…",
+  "description": "Bracket with a mounting hole",
+  "parameter_overrides": { "thickness": "12 mm" }
+}
+```
+
+`parameter_overrides` is omitted when the line uses the library defaults.
+Path parts have no `library` key, so their JSON is unchanged. Rows are sorted
+by document, source path, then overrides. Override values are the authored
+explicit-unit literals, not normalized numbers, so `12 mm` and `0.012 m`
+would form separate lines.
+
+The CSV keeps its first four columns and appends `library`
+(`nickname:entry`), `library_revision`, `library_description` and
+`parameter_overrides` (`name=value` pairs, sorted by name and joined by `; `).
+These columns are empty quoted strings for path parts. Goldens for the
+`library_brackets` example are in `modules/cli/tests/golden/library-brackets-bom.{json,csv}`.

@@ -925,6 +925,9 @@ Returns `assembly_doc`, `declared_component_count`, `top_level_instance_count`,
 verified `source_doc`, `name`, `source_path`, dimensionless `quantity` and
 structured root-to-leaf `instance_paths`. Patterns/nested occurrences count;
 unused declarations do not. Different resolved files remain separate rows.
+Library parts add a `library` object (nickname, entry, revision, description,
+sorted `parameter_overrides`) and form one row per entry, revision and
+override set; see `docs/api/libraries.md`.
 Every assembly snapshot must regenerate completely; missing, mismatched, cyclic
 or failed children return an application error before output. Optional tables
 use atomic replacement; input graphs remain unchanged. See ADR-047 and the MCP

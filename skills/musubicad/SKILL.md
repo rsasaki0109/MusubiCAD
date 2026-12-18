@@ -563,6 +563,9 @@ output, preserving source and previous output. Correct sources with DesignPatch,
 verify and query again. No inferred material/cost or exclusion rule is supported.
 Example: `bom_nested_assembly` totals seven plates (2×3+1); eval
 `assembly_bom_add_subassembly` checks ten. See ADR-047 and the authoring guide.
+Library parts resolve through the root's pinned library table; their rows
+carry `library` (entry, revision, description, overrides) and differ per
+override set. `library_brackets` gives two lines: default and `thickness=12 mm`.
 
 ### Explicit-unit DXF sketch import
 

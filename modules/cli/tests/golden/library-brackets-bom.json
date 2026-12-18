@@ -1,0 +1,46 @@
+{
+  "assembly_doc": "doc:library_brackets",
+  "declared_component_count": 1,
+  "top_level_instance_count": 2,
+  "leaf_part_count": 2,
+  "leaf_instance_count": 2,
+  "rows": [
+    {
+      "source_doc": "doc:bracket_001",
+      "name": "Bracket with Mounting Hole",
+      "source_path": "libs/basic/bracket.ocad.d",
+      "quantity": 1,
+      "instance_paths": [
+        [
+          "instance:left"
+        ]
+      ],
+      "library": {
+        "nickname": "basic",
+        "entry": "bracket",
+        "revision": "sha256:87ea8565dd8ace9e078ab46595374324d258eaf1592937efbc62982641fe79f6",
+        "description": "Bracket with a mounting hole"
+      }
+    },
+    {
+      "source_doc": "doc:bracket_001",
+      "name": "Bracket with Mounting Hole",
+      "source_path": "libs/basic/bracket.ocad.d",
+      "quantity": 1,
+      "instance_paths": [
+        [
+          "instance:right"
+        ]
+      ],
+      "library": {
+        "nickname": "basic",
+        "entry": "bracket",
+        "revision": "sha256:87ea8565dd8ace9e078ab46595374324d258eaf1592937efbc62982641fe79f6",
+        "description": "Bracket with a mounting hole",
+        "parameter_overrides": {
+          "thickness": "12 mm"
+        }
+      }
+    }
+  ]
+}

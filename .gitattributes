@@ -14,3 +14,8 @@ tools/package-cli-release.ps1 text eol=lf
 # Imported and exported STL bytes are immutable, checksum-bound CAD assets.
 # ASCII STL must not be rewritten by Windows core.autocrlf checkout either.
 *.stl binary
+
+# BOM goldens are compared byte for byte: CSV keeps its RFC 4180 CRLF rows,
+# JSON stays LF, on every platform.
+modules/cli/tests/golden/*-bom.csv -text
+modules/cli/tests/golden/*-bom.json text eol=lf

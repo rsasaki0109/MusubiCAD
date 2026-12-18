@@ -4,9 +4,10 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use opencad_assembly::{
-    bom_expanded_model, build_bill_of_materials, regenerate_assembly, validate_component_path,
-    BillOfMaterials, BomSource, ChildPart, ComponentSourceKind, InstanceRegenStatus, ResolvedChild,
-    BOM_MAX_DEPTH, BOM_MAX_SOURCES,
+    bom_expanded_model, build_bill_of_materials, regenerate_assembly_with_libraries,
+    validate_component_path, BillOfMaterials, BomLibrarySource, BomSource, ChildPart,
+    ComponentSourceKind, InstanceRegenStatus, LibraryResolver, ResolvedChild, BOM_MAX_DEPTH,
+    BOM_MAX_SOURCES,
 };
 use opencad_core::{DocumentId, DocumentKind, OpenCadError, Result};
 use opencad_feature::FeatureRegistry;
@@ -52,14 +53,17 @@ fn query_bom_with_kernel(
             "BOM requires an assembly document",
         ));
     }
+    // One pinned library snapshot for every assembly level (ADR-113).
+    let libraries = crate::regen::project_libraries(&root_dir)?;
     let mut snapshots = Snapshots {
         root: root_dir,
         documents: BTreeMap::new(),
         catalog: BTreeMap::new(),
         paths: BTreeMap::new(),
         active: Vec::new(),
+        libraries,
     };
-    let root_key = snapshots.collect(&root_path, &root)?;
+    let root_key = snapshots.collect(&root_path, &root, None)?;
     let bom = build_bill_of_materials(&root_key, &snapshots.catalog)?;
 
     // Verify every assembly independently: a parent compound can conceal a nested
@@ -72,13 +76,14 @@ fn query_bom_with_kernel(
             .paths
             .get(key)
             .ok_or_else(|| OpenCadError::validation("BOM snapshot path missing"))?;
-        let report = regenerate_assembly(
+        let report = regenerate_assembly_with_libraries(
             model,
             &source.doc_id,
             &document_root(source_path),
             kernel,
             &FeatureRegistry::with_defaults(),
             &mut |p| snapshots.child(p),
+            snapshots.libraries.as_ref(),
         )?;
         if report.successful_instances != report.instance_count {
             let detail = report
@@ -137,9 +142,16 @@ struct Snapshots {
     catalog: BTreeMap<String, BomSource>,
     paths: BTreeMap<String, PathBuf>,
     active: Vec<(PathBuf, DocumentId)>,
+    libraries: Option<LibraryResolver>,
 }
 impl Snapshots {
-    fn collect(&mut self, path: &Path, doc: &OcadDocument) -> Result<String> {
+    /// `library` is the provenance when `path` was resolved as a library entry.
+    fn collect(
+        &mut self,
+        path: &Path,
+        doc: &OcadDocument,
+        library: Option<BomLibrarySource>,
+    ) -> Result<String> {
         if self.active.len() > BOM_MAX_DEPTH
             || self
                 .active
@@ -162,7 +174,12 @@ impl Snapshots {
         } else {
             relative
         };
-        if self.catalog.contains_key(&key) {
+        if let Some(existing) = self.catalog.get(&key) {
+            if existing.library != library {
+                return Err(OpenCadError::validation(format!(
+                    "BOM source '{key}' is referenced both as a library entry and otherwise"
+                )));
+            }
             return Ok(key);
         }
         if self.documents.len() >= BOM_MAX_SOURCES {
@@ -194,8 +211,30 @@ impl Snapshots {
                         .ok_or_else(|| {
                             OpenCadError::validation(format!("BOM unknown component '{id}'"))
                         })?;
-                    let child_path =
-                        validate_component_path(&document_root(path), component.path_source()?)?;
+                    let (child_path, child_library) =
+                        if component.source_kind == ComponentSourceKind::LibraryPart {
+                            let resolver = self.libraries.as_ref().ok_or_else(|| {
+                                OpenCadError::validation(format!(
+                                    "BOM component '{id}' is a library part, but the root \
+                                     assembly has no musubicad-lib-table.json"
+                                ))
+                            })?;
+                            let entry = resolver.resolve(component)?;
+                            let provenance = BomLibrarySource {
+                                reference: entry.reference,
+                                revision: entry.revision,
+                                description: entry.description,
+                            };
+                            (entry.path, Some(provenance))
+                        } else {
+                            (
+                                validate_component_path(
+                                    &document_root(path),
+                                    component.path_source()?,
+                                )?,
+                                None,
+                            )
+                        };
                     let child = match self.documents.get(&child_path) {
                         Some(d) => d.clone(),
                         None => read_ocad(&child_path)?,
@@ -213,7 +252,7 @@ impl Snapshots {
                             "BOM component '{id}' source identity/kind mismatch"
                         )));
                     }
-                    let child_key = self.collect(&child_path, &child)?;
+                    let child_key = self.collect(&child_path, &child, child_library)?;
                     if mappings.values().any(|k| k == &child_key) {
                         return Err(OpenCadError::validation(
                             "BOM duplicate component source path",
@@ -233,6 +272,7 @@ impl Snapshots {
                 name: doc.metadata.name.clone(),
                 assembly: doc.assembly.clone(),
                 component_sources: mappings,
+                library,
             },
         );
         Ok(key)
@@ -282,14 +322,36 @@ fn io_error(e: std::io::Error) -> OpenCadError {
 }
 fn bom_csv(bom: &BillOfMaterials) -> String {
     let quote = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
-    let mut csv = String::from("source_doc,name,source_path,quantity_count\r\n");
+    // Library columns (MCAD-P18-007) follow the original four and are empty
+    // for path parts. Overrides are `name=value` pairs, sorted, `; `-joined.
+    let mut csv = String::from(
+        "source_doc,name,source_path,quantity_count,library,library_revision,\
+         library_description,parameter_overrides\r\n",
+    );
     for r in &bom.rows {
+        let (library, revision, description, overrides) = match &r.library {
+            Some(l) => (
+                format!("{}:{}", l.nickname, l.entry),
+                l.revision.as_str().to_string(),
+                l.description.clone(),
+                l.parameter_overrides
+                    .iter()
+                    .map(|(name, value)| format!("{name}={value}"))
+                    .collect::<Vec<_>>()
+                    .join("; "),
+            ),
+            None => Default::default(),
+        };
         csv.push_str(&format!(
-            "{},{},{},{}\r\n",
+            "{},{},{},{},{},{},{},{}\r\n",
             quote(r.source_doc.as_str()),
             quote(&r.name),
             quote(&r.source_path),
-            r.quantity
+            r.quantity,
+            quote(&library),
+            quote(&revision),
+            quote(&description),
+            quote(&overrides)
         ));
     }
     csv
@@ -358,8 +420,9 @@ mod tests {
                 source_path: "parts/part.ocad.d".into(),
                 quantity: 2,
                 instance_paths: Vec::new(),
+                library: None,
             }],
         };
-        assert_eq!(bom_csv(&bom),"source_doc,name,source_path,quantity_count\r\n\"doc:part\",\"Part, \"\"A\"\"\nline\",\"parts/part.ocad.d\",2\r\n");
+        assert_eq!(bom_csv(&bom),"source_doc,name,source_path,quantity_count,library,library_revision,library_description,parameter_overrides\r\n\"doc:part\",\"Part, \"\"A\"\"\nline\",\"parts/part.ocad.d\",2,\"\",\"\",\"\",\"\"\r\n");
     }
 }
