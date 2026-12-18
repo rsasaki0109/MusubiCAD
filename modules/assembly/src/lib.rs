@@ -27,6 +27,7 @@ pub mod instance;
 pub mod joint;
 pub mod kinematics;
 pub mod library;
+pub mod library_pin;
 pub mod mate;
 pub mod model;
 pub mod models;
@@ -47,6 +48,9 @@ pub use kinematics::{kinematic_tree, JointKind, KinematicJoint, KinematicLink, K
 pub use library::{
     ExposedParameter, ExposedUnitKind, LibraryEntry, LibraryManifest, LibraryRef, LibraryRevision,
     LibraryTable, LibraryTableEntry,
+};
+pub use library_pin::{
+    compute_library_revision, resolve_pinned_library, FsLibrarySource, LibrarySource, PinnedLibrary,
 };
 pub use mate::{validate_mates, Mate, MateEntity, MateKind};
 pub use model::AssemblyModel;

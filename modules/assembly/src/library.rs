@@ -203,7 +203,7 @@ pub struct LibraryEntry {
 impl LibraryEntry {
     pub fn validate(&self) -> Result<()> {
         validate_name("library entry", &self.entry)?;
-        Component::validate_source_path(&self.path).map_err(|e| {
+        validate_library_path(&self.path).map_err(|e| {
             OpenCadError::validation(format!("library entry '{}': {e}", self.entry))
         })?;
         if self.exposed_parameters.len() > MAX_EXPOSED_PARAMETERS {
@@ -283,7 +283,7 @@ impl LibraryManifest {
                     self.name, entry.entry
                 )));
             }
-            if !paths.insert(entry.path.replace('\\', "/")) {
+            if !paths.insert(entry.path.as_str()) {
                 return Err(OpenCadError::validation(format!(
                     "library '{}' lists path '{}' twice",
                     self.name, entry.path
@@ -391,7 +391,7 @@ impl LibraryTable {
         let mut paths = BTreeSet::new();
         for library in &self.libraries {
             validate_name("library nickname", &library.nickname)?;
-            Component::validate_source_path(&library.path).map_err(|e| {
+            validate_library_path(&library.path).map_err(|e| {
                 OpenCadError::validation(format!("library '{}': {e}", library.nickname))
             })?;
             if !nicknames.insert(library.nickname.as_str()) {
@@ -467,6 +467,19 @@ impl std::fmt::Display for LibraryRef {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}:{}", self.nickname, self.entry)
     }
+}
+
+/// Lexical rules for every path stored in library files: the ADR-003 rules
+/// (relative, no `..`, root or drive components) plus `/` as the only
+/// separator. Backslashes are refused so the same file means the same path,
+/// and hashes into the same pin, on every operating system.
+pub fn validate_library_path(path: &str) -> Result<()> {
+    if path.contains('\\') {
+        return Err(OpenCadError::validation(format!(
+            "library path '{path}' must use '/' as its separator"
+        )));
+    }
+    Component::validate_source_path(path)
 }
 
 /// Library, entry, nickname and parameter names: `[a-z0-9_]+`, at most 64 bytes.
