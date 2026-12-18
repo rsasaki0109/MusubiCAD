@@ -49,6 +49,8 @@ pub struct ResolvedLibraryEntry {
     pub path: PathBuf,
     /// The entry's public interface; only these may be overridden.
     pub exposed_parameters: Vec<ExposedParameter>,
+    /// The manifest's human-readable entry description (BOM lines carry it).
+    pub description: String,
 }
 
 impl ResolvedLibraryEntry {
@@ -194,6 +196,7 @@ impl LibraryResolver {
             document: entry.document.clone(),
             path,
             exposed_parameters: entry.exposed_parameters.clone(),
+            description: entry.description.clone(),
         };
         self.verified
             .borrow_mut()

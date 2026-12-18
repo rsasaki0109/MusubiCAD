@@ -1,7 +1,11 @@
 //! Read-only, flattened bill of materials from verified source snapshots (ADR-047).
+//!
+//! Library parts (ADR-113, MCAD-P18-007) form one line per
+//! `(nickname, entry, revision, sorted overrides)`: the same entry with
+//! different overrides is a different part.
 use std::collections::BTreeMap;
 
-use crate::{expand_patterns, AssemblyModel, ComponentSourceKind};
+use crate::{expand_patterns, AssemblyModel, ComponentSourceKind, LibraryRef, LibraryRevision};
 use opencad_core::{DocumentId, InstanceId, OpenCadError, Result};
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +21,31 @@ pub struct BomSource {
     pub name: String,
     pub assembly: Option<AssemblyModel>,
     pub component_sources: BTreeMap<String, String>,
+    /// Set when the caller resolved this source as a pinned library entry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<BomLibrarySource>,
+}
+
+/// Library provenance of a verified catalog source.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BomLibrarySource {
+    pub reference: LibraryRef,
+    pub revision: LibraryRevision,
+    pub description: String,
+}
+
+/// Library identity of one BOM line.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BomLibraryLine {
+    pub nickname: String,
+    pub entry: String,
+    pub revision: LibraryRevision,
+    pub description: String,
+    /// Explicit-unit literals by parameter name; empty means library defaults.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub parameter_overrides: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -28,6 +57,9 @@ pub struct BomRow {
     pub quantity: usize,
     /// Root-to-leaf IDs retain their local namespaces.
     pub instance_paths: Vec<Vec<InstanceId>>,
+    /// Present for library parts; distinguishes revisions and overrides.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub library: Option<BomLibraryLine>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,10 +107,21 @@ pub fn build_bill_of_materials(
         .ok_or_else(|| invalid("root must be an assembly"))?;
     let top = bom_expanded_model(model, &root.doc_id)?;
     let mut state = BomState::default();
-    walk(root_key, catalog, &mut state, &mut Vec::new())?;
+    walk(
+        root_key,
+        catalog,
+        &mut state,
+        &mut Vec::new(),
+        &BTreeMap::new(),
+    )?;
     let mut rows: Vec<_> = state.rows.into_values().collect();
     rows.sort_by(|a, b| {
-        (a.source_doc.as_str(), &a.source_path).cmp(&(b.source_doc.as_str(), &b.source_path))
+        let overrides = |r: &BomRow| r.library.as_ref().map(|l| l.parameter_overrides.clone());
+        (a.source_doc.as_str(), &a.source_path, overrides(a)).cmp(&(
+            b.source_doc.as_str(),
+            &b.source_path,
+            overrides(b),
+        ))
     });
     for row in &mut rows {
         row.instance_paths.sort_by(|a, b| {
@@ -103,7 +146,8 @@ pub fn build_bill_of_materials(
 
 #[derive(Default)]
 struct BomState {
-    rows: BTreeMap<String, BomRow>,
+    /// Keyed by catalog key and the leaf's sorted parameter overrides.
+    rows: BTreeMap<(String, BTreeMap<String, String>), BomRow>,
     active: Vec<(String, DocumentId)>,
     visits: usize,
 }
@@ -113,6 +157,7 @@ fn walk(
     catalog: &BTreeMap<String, BomSource>,
     state: &mut BomState,
     path: &mut Vec<InstanceId>,
+    overrides: &BTreeMap<String, String>,
 ) -> Result<()> {
     if path.len() > BOM_MAX_DEPTH || state.visits >= BOM_MAX_OCCURRENCES {
         return Err(invalid("depth/occurrence budget exceeded"));
@@ -134,13 +179,28 @@ fn walk(
         if !source.component_sources.is_empty() {
             return Err(invalid("part source contains assembly mappings"));
         }
-        let row = state.rows.entry(key.into()).or_insert_with(|| BomRow {
-            source_doc: source.doc_id.clone(),
-            name: source.name.clone(),
-            source_path: key.into(),
-            quantity: 0,
-            instance_paths: Vec::new(),
-        });
+        if source.library.is_none() && !overrides.is_empty() {
+            return Err(invalid(format!(
+                "'{key}' is not a library part but has parameter overrides"
+            )));
+        }
+        let row = state
+            .rows
+            .entry((key.into(), overrides.clone()))
+            .or_insert_with(|| BomRow {
+                source_doc: source.doc_id.clone(),
+                name: source.name.clone(),
+                source_path: key.into(),
+                quantity: 0,
+                instance_paths: Vec::new(),
+                library: source.library.as_ref().map(|l| BomLibraryLine {
+                    nickname: l.reference.nickname.clone(),
+                    entry: l.reference.entry.clone(),
+                    revision: l.revision.clone(),
+                    description: l.description.clone(),
+                    parameter_overrides: overrides.clone(),
+                }),
+            });
         row.quantity = row
             .quantity
             .checked_add(1)
@@ -182,8 +242,30 @@ fn walk(
                     component.id
                 )));
             }
+            let is_library = component.source_kind == ComponentSourceKind::LibraryPart;
+            if is_library != child.library.is_some()
+                || (is_library
+                    && component.library.as_ref() != child.library.as_ref().map(|l| &l.reference))
+            {
+                return Err(invalid(format!(
+                    "component '{}' library provenance mismatch",
+                    component.id
+                )));
+            }
+            if !is_library && !instance.parameter_overrides.is_empty() {
+                return Err(invalid(format!(
+                    "instance '{}' overrides parameters of a non-library component",
+                    instance.id
+                )));
+            }
             path.push(instance.id.clone());
-            let result = walk(child_key, catalog, state, path);
+            let result = walk(
+                child_key,
+                catalog,
+                state,
+                path,
+                &instance.parameter_overrides,
+            );
             path.pop();
             result?;
         }
@@ -262,6 +344,7 @@ mod tests {
                         ("component:sub".into(), "sub.ocad".into()),
                         ("component:direct".into(), "parts/plate.ocad.d".into()),
                     ]),
+                    library: None,
                 },
             ),
             (
@@ -274,6 +357,7 @@ mod tests {
                         "component:plate".into(),
                         "parts/plate.ocad.d".into(),
                     )]),
+                    library: None,
                 },
             ),
             (
@@ -283,6 +367,7 @@ mod tests {
                     name: "Plate".into(),
                     assembly: None,
                     component_sources: BTreeMap::new(),
+                    library: None,
                 },
             ),
         ])
@@ -397,5 +482,174 @@ mod tests {
             .patterns[0]
             .count = usize::MAX;
         assert!(build_bill_of_materials(".", &catalog).is_err());
+    }
+
+    fn library_catalog() -> BTreeMap<String, BomSource> {
+        let reference = LibraryRef::parse("basic:bracket").expect("reference");
+        let mut root = AssemblyModel::new();
+        root.components.push(Component::library_part(
+            ComponentId::new("component:bracket").expect("id"),
+            reference.clone(),
+            id("doc:bracket"),
+        ));
+        for (name, thickness) in [
+            ("instance:a", Some("12 mm")),
+            ("instance:b", None),
+            ("instance:c", Some("12 mm")),
+            ("instance:d", Some("6 mm")),
+        ] {
+            let mut i = instance(name, "component:bracket");
+            if let Some(value) = thickness {
+                i.parameter_overrides
+                    .insert("thickness".into(), value.into());
+            }
+            root.instances.push(i);
+        }
+        BTreeMap::from([
+            (
+                ".".into(),
+                BomSource {
+                    doc_id: id("doc:root"),
+                    name: "Root".into(),
+                    assembly: Some(root),
+                    component_sources: BTreeMap::from([(
+                        "component:bracket".into(),
+                        "libs/basic/bracket.ocad.d".into(),
+                    )]),
+                    library: None,
+                },
+            ),
+            (
+                "libs/basic/bracket.ocad.d".into(),
+                BomSource {
+                    doc_id: id("doc:bracket"),
+                    name: "Bracket".into(),
+                    assembly: None,
+                    component_sources: BTreeMap::new(),
+                    library: Some(BomLibrarySource {
+                        reference,
+                        revision: LibraryRevision::new(format!("sha256:{}", "a".repeat(64)))
+                            .expect("revision"),
+                        description: "L bracket".into(),
+                    }),
+                },
+            ),
+        ])
+    }
+    #[test]
+    fn library_lines_group_by_sorted_overrides() {
+        let catalog = library_catalog();
+        let bom = build_bill_of_materials(".", &catalog).expect("BOM");
+        assert_eq!((bom.leaf_part_count, bom.leaf_instance_count), (3, 4));
+        let lines: Vec<_> = bom
+            .rows
+            .iter()
+            .map(|r| {
+                let library = r.library.as_ref().expect("library line");
+                assert_eq!(
+                    (
+                        library.nickname.as_str(),
+                        library.entry.as_str(),
+                        library.description.as_str()
+                    ),
+                    ("basic", "bracket", "L bracket")
+                );
+                (
+                    library.parameter_overrides.get("thickness").cloned(),
+                    r.quantity,
+                    r.instance_paths
+                        .iter()
+                        .map(|p| p[0].as_str().to_string())
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            lines,
+            vec![
+                (None, 1, vec!["instance:b".to_string()]),
+                (
+                    Some("12 mm".into()),
+                    2,
+                    vec!["instance:a".to_string(), "instance:c".to_string()]
+                ),
+                (Some("6 mm".into()), 1, vec!["instance:d".to_string()]),
+            ]
+        );
+        let json = serde_json::to_string(&bom).expect("json");
+        assert!(json.contains("\"parameter_overrides\":{\"thickness\":\"12 mm\"}"));
+        assert_eq!(
+            bom,
+            serde_json::from_str::<BillOfMaterials>(&json).expect("round trip")
+        );
+        let mut reversed = catalog.clone();
+        let model = reversed
+            .get_mut(".")
+            .and_then(|s| s.assembly.as_mut())
+            .expect("model");
+        model.instances.reverse();
+        assert_eq!(bom, build_bill_of_materials(".", &reversed).expect("BOM"));
+    }
+    #[test]
+    fn path_rows_keep_their_wire_form() {
+        let bom = build_bill_of_materials(".", &catalog()).expect("BOM");
+        let json = serde_json::to_string(&bom).expect("json");
+        assert!(!json.contains("library"), "{json}");
+        let old = json.replace(",\"library\":null", "");
+        assert_eq!(bom, serde_json::from_str(&old).expect("old form"));
+    }
+    #[test]
+    fn library_provenance_and_overrides_fail_closed() {
+        for failure in 0..3 {
+            let mut catalog = library_catalog();
+            match failure {
+                0 => {
+                    catalog
+                        .get_mut("libs/basic/bracket.ocad.d")
+                        .expect("entry")
+                        .library = None
+                }
+                1 => {
+                    catalog
+                        .get_mut("libs/basic/bracket.ocad.d")
+                        .expect("entry")
+                        .library
+                        .as_mut()
+                        .expect("library")
+                        .reference = LibraryRef::parse("other:bracket").expect("reference")
+                }
+                _ => {
+                    let root = catalog.get_mut(".").expect("root");
+                    let model = root.assembly.as_mut().expect("model");
+                    model.components.push(component(
+                        "component:plate",
+                        "parts/plate.ocad.d",
+                        "doc:plate",
+                        false,
+                    ));
+                    let mut plate = instance("instance:plate", "component:plate");
+                    plate
+                        .parameter_overrides
+                        .insert("thickness".into(), "6 mm".into());
+                    model.instances.push(plate);
+                    root.component_sources
+                        .insert("component:plate".into(), "parts/plate.ocad.d".into());
+                    catalog.insert(
+                        "parts/plate.ocad.d".into(),
+                        BomSource {
+                            doc_id: id("doc:plate"),
+                            name: "Plate".into(),
+                            assembly: None,
+                            component_sources: BTreeMap::new(),
+                            library: None,
+                        },
+                    );
+                }
+            }
+            assert!(
+                build_bill_of_materials(".", &catalog).is_err(),
+                "failure {failure}"
+            );
+        }
     }
 }

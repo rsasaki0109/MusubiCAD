@@ -168,8 +168,11 @@ fn native_nested_pattern_counts_units_transports_and_determinism() {
         csv.to_str().expect("path"),
     ]));
     let csv = std::fs::read_to_string(csv).expect("CSV");
-    assert!(csv.starts_with("source_doc,name,source_path,quantity_count\r\n"));
-    assert!(csv.ends_with(",7\r\n"));
+    assert!(csv.starts_with(
+        "source_doc,name,source_path,quantity_count,library,library_revision,\
+         library_description,parameter_overrides\r\n"
+    ));
+    assert!(csv.ends_with(",7,\"\",\"\",\"\",\"\"\r\n"), "{csv}");
     let regen = success(cli(&["regen", path.to_str().expect("path")]));
     let volume: f64 = regen
         .lines()

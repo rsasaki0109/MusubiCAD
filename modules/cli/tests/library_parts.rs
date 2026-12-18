@@ -235,3 +235,134 @@ fn override_patch_dry_runs_applies_and_regenerates_with_occt() {
         fs::read(root.join("graph/assemblies.json")).expect("assemblies")
     );
 }
+
+fn bom(path: &Path, output: &Path) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_musubicad"))
+        .args([
+            "bom",
+            path.to_str().expect("path"),
+            "--output",
+            output.to_str().expect("path"),
+        ])
+        .output()
+        .expect("CLI")
+}
+
+/// MCAD-P18-007: library lines are grouped by entry, revision and sorted
+/// overrides; JSON and CSV match the reviewed goldens byte for byte.
+#[test]
+fn library_bom_matches_goldens_and_groups_by_overrides() {
+    let golden = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let example = examples().join("library_brackets.ocad.d");
+    for extension in ["json", "csv"] {
+        let output = dir.path().join(format!("bom.{extension}"));
+        let run = bom(&example, &output);
+        assert!(
+            run.status.success(),
+            "{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        assert_eq!(
+            fs::read_to_string(&output).expect("output"),
+            fs::read_to_string(golden.join(format!("library-brackets-bom.{extension}")))
+                .expect("golden"),
+            "{extension} BOM differs from its golden"
+        );
+    }
+    let expected: Value = serde_json::from_str(
+        &fs::read_to_string(golden.join("library-brackets-bom.json")).expect("golden"),
+    )
+    .expect("json");
+    let response = agent(
+        "opencad.bom_document",
+        serde_json::json!({"path": example.to_str().expect("path")}),
+    );
+    assert_eq!(response["result"], expected, "{response}");
+
+    // A third 12 mm bracket joins the 12 mm line; the default line is unchanged.
+    let root = dir.path().join("library_brackets.ocad.d");
+    copy_dir(&example, &root);
+    let assemblies = root.join("graph/assemblies.json");
+    let mut json: Value =
+        serde_json::from_str(&fs::read_to_string(&assemblies).expect("assemblies")).expect("json");
+    let instances = json["assembly"]["instances"]
+        .as_array_mut()
+        .expect("instances");
+    let mut third = instances[1].clone();
+    third["id"] = Value::from("instance:third");
+    third["name"] = Value::from("Third Bracket");
+    third["placement"]["transform"]["translation_m"][0] = Value::from(0.1);
+    instances.push(third);
+    fs::write(
+        &assemblies,
+        serde_json::to_string_pretty(&json).expect("json"),
+    )
+    .expect("write");
+    let output = dir.path().join("grouped.json");
+    let run = bom(&root, &output);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let grouped: Value =
+        serde_json::from_str(&fs::read_to_string(&output).expect("output")).expect("json");
+    assert_eq!(grouped["leaf_part_count"], 2);
+    assert_eq!(grouped["leaf_instance_count"], 3);
+    let lines: Vec<_> = grouped["rows"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .map(|row| {
+            (
+                row["library"]["parameter_overrides"]["thickness"].clone(),
+                row["quantity"].clone(),
+                row["instance_paths"].clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        lines,
+        vec![
+            (
+                Value::Null,
+                Value::from(1),
+                serde_json::json!([["instance:left"]])
+            ),
+            (
+                Value::from("12 mm"),
+                Value::from(2),
+                serde_json::json!([["instance:right"], ["instance:third"]])
+            ),
+        ]
+    );
+}
+
+#[test]
+fn library_bom_refuses_tampered_or_unconfigured_libraries() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = dir.path().join("library_brackets.ocad.d");
+    copy_dir(&examples().join("library_brackets.ocad.d"), &root);
+    let features = root.join("libs/basic/bracket.ocad.d/graph/features.json");
+    let text = fs::read_to_string(&features).expect("features");
+    fs::write(&features, text.replace("0.", "1.")).expect("tamper");
+    let output = dir.path().join("bom.json");
+    let run = bom(&root, &output);
+    assert!(!run.status.success());
+    assert!(
+        String::from_utf8_lossy(&run.stderr).contains("checksum"),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    fs::write(&features, text).expect("restore");
+    fs::remove_file(root.join(LIBRARY_TABLE_FILE)).expect("remove table");
+    let run = bom(&root, &output);
+    assert!(!run.status.success());
+    assert!(
+        String::from_utf8_lossy(&run.stderr).contains("musubicad-lib-table.json"),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(!output.exists(), "a refused BOM writes nothing");
+}
