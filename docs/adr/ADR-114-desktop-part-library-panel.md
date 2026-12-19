@@ -1,6 +1,6 @@
 # ADR-114: Desktop part library panel
 
-Status: Proposed (design only; no command, UI control or schema change yet)
+Status: Accepted (implementation in progress: MCAD-P19-002 and P19-003 landed; P19-004 and P19-005 to follow)
 Date: 2026-12-19
 Roadmap: MCAD-P19-001 (this ADR); implementation tasks MCAD-P19-002 to P19-005
 

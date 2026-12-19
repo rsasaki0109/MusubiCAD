@@ -953,6 +953,18 @@ with their `instances[]` and `parameter_overrides`. A project without a
 library table gives empty lists and an `unavailable` reason; a part or
 drawing document is refused. Nothing is written.
 
+`opencad.plan_library_insert { path, insert }` and
+`opencad.apply_library_insert { path, insert, history? }` (ADR-114 §3,
+MCAD-P19-003) insert a library entry into an assembly. `insert` is
+`{ revision, reference, name, translation: [x, y, z], rotation?: [x, y, z],
+parameter_overrides? }` with explicit-unit literals (`"25 mm"`,
+`"180 deg"`); unknown fields are invalid params. The plan returns the
+DesignPatch, the reused or new component, the new instance ID, the stored
+placement, the instance's regenerated volume and bounds, and the BOM line it
+joins. Apply re-plans and commits through DesignPatch history; it returns the
+plan, the new revision and the history state. See
+[libraries.md](libraries.md#inserting-library-parts-plan_library_insert--apply_library_insert).
+
 ## DXF input: `opencad.inspect_dxf` / `opencad.import_dxf`
 
 Inspect parameters: `{ "dxf_path":"source.dxf" }`; returns declared version/unit

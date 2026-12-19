@@ -52,6 +52,8 @@ the same way. Supported protocol versions: `2025-11-25`, `2025-06-18`,
 | `bom_document` | `path`, optional `output` (`.json`/`.csv`, outside source models); library rows split by revision and overrides | optional output only | `opencad.bom_document` |
 | `query_document` | `path`, `query` | no | `opencad.query_document` |
 | `inspect_libraries` | `path` (assembly) | no | `opencad.inspect_libraries` |
+| `plan_library_insert` | `path`, `insert` (`revision`, `reference`, `name`, `translation`, optional `rotation`, `parameter_overrides`) | no | `opencad.plan_library_insert` |
+| `apply_library_insert` | `path`, `insert`, optional `history` | the assembly, through DesignPatch history | `opencad.apply_library_insert` |
 | `lib_list` | `project_root` | no | `opencad.lib_list` |
 | `lib_show` | `project_root`, `reference` (`nickname:entry`) | no | `opencad.lib_show` |
 | `lib_search` | `project_root`, `query` | no | `opencad.lib_search` |

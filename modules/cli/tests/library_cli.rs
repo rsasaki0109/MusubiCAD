@@ -287,3 +287,76 @@ fn inspect_libraries_reads_the_panel_state_through_agent_and_mcp() {
         .as_str()
         .is_some_and(|message| message.contains("not an assembly")));
 }
+
+#[test]
+fn library_insert_plans_through_mcp_and_applies_through_agent() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = copy_example(dir.path());
+    let path = root.to_str().expect("path");
+    let revision = agent("opencad.inspect_libraries", json!({"path": path}))["result"]["revision"]
+        .as_str()
+        .expect("revision")
+        .to_string();
+    let insert = json!({
+        "revision": revision,
+        "reference": "basic:bracket",
+        "name": "Third Bracket",
+        "translation": ["0 mm", "60 mm", "0 mm"],
+        "rotation": ["0 deg", "0 deg", "90 deg"],
+        "parameter_overrides": {"thickness": "12 mm"}
+    });
+    let before = fs::read(root.join("graph/assemblies.json")).expect("read");
+
+    let mcp = rpc(
+        "mcp",
+        json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+            "name": "plan_library_insert",
+            "arguments": {"path": path, "insert": insert}
+        }}),
+    );
+    assert_eq!(mcp["result"]["isError"], false, "{mcp}");
+    let text = mcp["result"]["content"][0]["text"].as_str().expect("text");
+    let plan: Value = serde_json::from_str(text).expect("json");
+    assert_eq!(plan["component_id"], "component:bracket");
+    assert_eq!(plan["reuses_component"], true);
+    assert_eq!(plan["bom_line"]["quantity_before"], 1);
+    assert_eq!(plan["bom_line"]["quantity_after"], 2);
+    assert_eq!(
+        fs::read(root.join("graph/assemblies.json")).expect("read"),
+        before
+    );
+
+    let refused = agent(
+        "opencad.plan_library_insert",
+        json!({"path": path, "insert": insert, "history": {}}),
+    );
+    assert_eq!(refused["error"]["code"], -32602, "{refused}");
+
+    let applied = agent(
+        "opencad.apply_library_insert",
+        json!({"path": path, "insert": insert}),
+    );
+    let result = &applied["result"];
+    assert_eq!(
+        result["plan"]["instance_id"], plan["instance_id"],
+        "{applied}"
+    );
+    assert_eq!(result["history"]["can_undo"], true);
+    let after = agent("opencad.inspect_libraries", json!({"path": path}));
+    assert_eq!(after["result"]["revision"], result["revision"]);
+    assert_eq!(
+        after["result"]["components"][0]["instances"]
+            .as_array()
+            .expect("instances")
+            .len(),
+        3
+    );
+
+    let stale = agent(
+        "opencad.apply_library_insert",
+        json!({"path": path, "insert": insert}),
+    );
+    assert!(stale["error"]["message"]
+        .as_str()
+        .is_some_and(|m| m.contains("changed since it was inspected")));
+}
