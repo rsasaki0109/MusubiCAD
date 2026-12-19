@@ -51,6 +51,11 @@ the same way. Supported protocol versions: `2025-11-25`, `2025-06-18`,
 | `explain_document` | `path` | no | `opencad.explain_document` |
 | `bom_document` | `path`, optional `output` (`.json`/`.csv`, outside source models); library rows split by revision and overrides | optional output only | `opencad.bom_document` |
 | `query_document` | `path`, `query` | no | `opencad.query_document` |
+| `lib_list` | `project_root` | no | `opencad.lib_list` |
+| `lib_show` | `project_root`, `reference` (`nickname:entry`) | no | `opencad.lib_show` |
+| `lib_search` | `project_root`, `query` | no | `opencad.lib_search` |
+| `lib_verify` | `project_root`, optional `nickname` | no | `opencad.lib_verify` |
+| `lib_pin` | `project_root`, `nickname` | `musubicad-lib-table.json` only | `opencad.lib_pin` |
 | `authoring_patch` | `path` | no | `opencad_ai::authoring_patch` |
 | `patch_dry_run` | `path`, `patch`, `verify` | no | `opencad.patch_dry_run_document` |
 | `review_patch` | `path`, `patch`, `output_dir` | review artifacts only | `musubicad review` |

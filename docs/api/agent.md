@@ -933,6 +933,17 @@ or failed children return an application error before output. Optional tables
 use atomic replacement; input graphs remain unchanged. See ADR-047 and the MCP
 BOM authoring guide for bounds, example and intentional limitations.
 
+## Part libraries: `opencad.lib_*`
+
+`opencad.lib_list`, `opencad.lib_show`, `opencad.lib_search`,
+`opencad.lib_verify` and `opencad.lib_pin` match `musubicad lib` (ADR-113).
+Every method requires `project_root`, the directory that holds
+`musubicad-lib-table.json`. `lib_show` takes `reference` (`nickname:entry`),
+`lib_search` takes `query`, `lib_verify` takes an optional `nickname`, and
+`lib_pin` takes `nickname`. An argument the method does not take is invalid
+params (`-32602`). Only `lib_pin` writes, and it writes only the project
+table. See [libraries.md](libraries.md#musubicad-lib-list-show-search-verify-pin).
+
 ## DXF input: `opencad.inspect_dxf` / `opencad.import_dxf`
 
 Inspect parameters: `{ "dxf_path":"source.dxf" }`; returns declared version/unit

@@ -741,6 +741,13 @@ variant of one entry are separate lines. The CSV appends `library`,
 `library_revision`, `library_description` and `parameter_overrides` columns,
 which are empty for path parts. See `docs/api/libraries.md`.
 
+Before modelling a standard part, call `lib_search` with the project root.
+Then call `lib_show` on a hit to read its exposed parameters. Add it as a
+`library_part` component and set overrides with
+`set_instance_parameter_override`, using only values that `lib_show` lists.
+`lib_verify` checks a library; `lib_pin` re-pins it after the user reviewed a
+library change.
+
 Missing/wrong-kind/identity references, cycles, excessive expansion or failed
 regeneration at **any** assembly level refuse the BOM. Root compounds alone can
 hide localized child failures, so the backend verifies each snapshotted assembly.
