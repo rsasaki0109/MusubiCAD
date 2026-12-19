@@ -1165,3 +1165,23 @@ DesignPatch, review and history gateways.
 | MCAD-P18-006 | Library DesignPatch operations | Override operations, diff, typed per-parameter merge conflicts, history; re-pinning moves to P18-008 (ADR-113 amendment) | Complete: PR #172 |
 | MCAD-P18-007 | Library-aware BOM | Lines grouped by revision and overrides; deterministic goldens | Complete: PR #173 |
 | MCAD-P18-008 | `lib` CLI, Agent API and MCP; fastener example | list/show/search/verify/pin; example assembly using two screw lengths | Complete: PR #174 (commands, Agent API, MCP), PR #175 (fastener example) |
+
+## Phase 19 — Desktop part libraries
+
+**Purpose:** make the Phase 18 part libraries usable from the desktop app
+([ADR-114](../adr/ADR-114-desktop-part-library-panel.md)). Users browse a
+project's libraries, insert library parts and edit per-instance overrides,
+with every change reviewed and applied through the same backend commands that
+agents and the CLI use.
+
+**Dependencies:** ADR-058 backend-only desktop editing; ADR-113 libraries and
+the Phase 18 commands; the existing desktop patch transaction, history and
+command parity audit.
+
+| ID | Title | Scope / acceptance | Status |
+|---|---|---|---|
+| MCAD-P19-001 | Define the desktop part library panel | ADR-114; design only | In review |
+| MCAD-P19-002 | Shared library queries and `inspect_libraries` | One implementation for CLI, Agent, MCP and Tauri; unchanged `lib` output | Planned |
+| MCAD-P19-003 | Insert library parts | `plan/apply_library_insert` with verified volume, component reuse, refusals and history | Planned |
+| MCAD-P19-004 | Edit library overrides | `plan/apply_library_override` with before/after evidence, BOM line move, refusals and history | Planned |
+| MCAD-P19-005 | Desktop Libraries panel | Catalogue, search, insert form and override editor; parity audit and desktop smoke | Planned |
