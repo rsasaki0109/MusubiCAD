@@ -944,6 +944,15 @@ Every method requires `project_root`, the directory that holds
 params (`-32602`). Only `lib_pin` writes, and it writes only the project
 table. See [libraries.md](libraries.md#musubicad-lib-list-show-search-verify-pin).
 
+`opencad.inspect_libraries { path }` (ADR-114, MCAD-P19-002) returns the
+read-only part library panel state of one assembly: its design-state
+`revision`, the `project_root` (the assembly's own root), the `libraries`
+of `lib_list`, every insertable `entries[]` item (`reference`, `pin_ok`,
+manifest `entry`), and the library `components[]` the assembly already uses
+with their `instances[]` and `parameter_overrides`. A project without a
+library table gives empty lists and an `unavailable` reason; a part or
+drawing document is refused. Nothing is written.
+
 ## DXF input: `opencad.inspect_dxf` / `opencad.import_dxf`
 
 Inspect parameters: `{ "dxf_path":"source.dxf" }`; returns declared version/unit

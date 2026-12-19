@@ -186,3 +186,14 @@ P17-008 extends disposable sketch editor rows with backend-owned
 The same inspection/plan/apply commands carry selected source constraints,
 actual remaining DOF and backend refusal diagnostics. No persisted field, new
 mutation command or solver policy is introduced.
+
+## Part library panel state (MCAD-P19-002)
+
+`inspect_libraries_cmd(path)` returns the read-only library panel state of an
+assembly: pinned libraries, insertable entries with exposed parameters, and
+the library components and instance overrides in use, with the assembly's
+design-state revision. It calls the same
+`opencad_desktop::libraries::inspect_libraries` as Agent
+`opencad.inspect_libraries` and MCP `inspect_libraries`. The UI panel and its
+parity entry arrive with MCAD-P19-005. See
+[libraries.md](libraries.md#library-panel-state-inspect_libraries).

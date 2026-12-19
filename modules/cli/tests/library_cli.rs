@@ -252,3 +252,38 @@ fn agent_and_mcp_carry_the_same_arguments() {
     let found: Value = serde_json::from_str(text).expect("json");
     assert_eq!(found, lib_json(&root, &["search", "bracket"]));
 }
+
+#[test]
+fn inspect_libraries_reads_the_panel_state_through_agent_and_mcp() {
+    let root = example();
+    let path = root.to_str().expect("path");
+    let panel = agent("opencad.inspect_libraries", json!({"path": path}));
+    let result = &panel["result"];
+    assert_eq!(result["libraries"], lib_json(&root, &["list"])["libraries"]);
+    assert_eq!(result["entries"][0]["reference"], "basic:bracket");
+    assert_eq!(result["components"][0]["reference"], "basic:bracket");
+    assert_eq!(
+        result["components"][0]["instances"][1]["parameter_overrides"],
+        json!({"thickness": "12 mm"})
+    );
+
+    let mcp = rpc(
+        "mcp",
+        json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+            "name": "inspect_libraries",
+            "arguments": {"path": path}
+        }}),
+    );
+    let text = mcp["result"]["content"][0]["text"].as_str().expect("text");
+    let via_mcp: Value = serde_json::from_str(text).expect("json");
+    assert_eq!(&via_mcp, result);
+
+    let part = root.join("../bracket.ocad.d");
+    let refused = agent(
+        "opencad.inspect_libraries",
+        json!({"path": part.to_str().expect("path")}),
+    );
+    assert!(refused["error"]["message"]
+        .as_str()
+        .is_some_and(|message| message.contains("not an assembly")));
+}

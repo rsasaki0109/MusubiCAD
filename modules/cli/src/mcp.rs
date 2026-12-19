@@ -147,6 +147,12 @@ fn tools() -> Vec<Tool> {
             schema: || json!({"type":"object","properties":{"path":{"type":"string"},"output":{"type":"string"}},"required":["path"],"additionalProperties":false}),
         },
         Tool {
+            name: "inspect_libraries",
+            description: "Read the part library panel state of an assembly: its project's pinned libraries, every insertable entry with exposed parameters, and the library components and instance overrides the assembly already uses, with the assembly's design-state revision. Refuses non-assembly documents; a project without a library table gives an empty catalogue with the reason. Read-only.",
+            handler: Handler::Agent("opencad.inspect_libraries"),
+            schema: path_schema,
+        },
+        Tool {
             name: "lib_list",
             description: "List the part libraries pinned in a project's musubicad-lib-table.json, with each pin's status and entry names. Read-only.",
             handler: Handler::Agent("opencad.lib_list"),
@@ -870,7 +876,7 @@ mod tests {
     fn every_tool_is_listed_with_an_object_schema() {
         let listed = call("tools/list", json!({}));
         let tools = listed["result"]["tools"].as_array().expect("tools");
-        assert_eq!(tools.len(), 50);
+        assert_eq!(tools.len(), 51);
         assert!(tools.iter().any(|tool| tool["name"] == "bom_document"));
         for tool in tools {
             assert_eq!(tool["inputSchema"]["type"], "object", "{}", tool["name"]);

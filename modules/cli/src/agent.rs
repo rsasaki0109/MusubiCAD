@@ -220,6 +220,7 @@ pub fn handle_agent_request_with_plugins(
         "opencad.bom_document" => handle_bom(request),
         "opencad.lib_list" | "opencad.lib_show" | "opencad.lib_search" | "opencad.lib_verify"
         | "opencad.lib_pin" => handle_lib(request),
+        "opencad.inspect_libraries" => handle_inspect_libraries(request),
         "opencad.inspect_dxf" => handle_inspect_dxf(request),
         "opencad.import_dxf" => handle_import_dxf(request),
         "opencad.import_stl" => handle_import_stl(request),
@@ -1010,7 +1011,7 @@ fn handle_lib(request: &JsonRpcRequest) -> JsonRpcResponse {
             return invalid(format!("{} does not take '{name}'", request.method));
         }
     }
-    use crate::library_cmd as lib;
+    use opencad_desktop::libraries as lib;
     let result = match request.method.as_str() {
         "opencad.lib_list" => lib::list_libraries(root).and_then(to_json),
         "opencad.lib_show" => match required(&params.reference, "reference") {
@@ -1273,6 +1274,29 @@ fn handle_assign_face_ref_document(request: &JsonRpcRequest) -> JsonRpcResponse 
                 JsonRpcError::application_error(err.to_string()),
             ),
         },
+        Err(err) => JsonRpcResponse::error(
+            request.id.clone(),
+            JsonRpcError::application_error(err.to_string()),
+        ),
+    }
+}
+
+/// `opencad.inspect_libraries` (ADR-114, MCAD-P19-002): the read-only part
+/// library panel state of one assembly, shared with the desktop app.
+fn handle_inspect_libraries(request: &JsonRpcRequest) -> JsonRpcResponse {
+    let params = match serde_json::from_value::<DocumentPathParams>(request.params.clone()) {
+        Ok(params) => params,
+        Err(err) => {
+            return JsonRpcResponse::error(
+                request.id.clone(),
+                JsonRpcError::invalid_params(err.to_string()),
+            );
+        }
+    };
+    match opencad_desktop::libraries::inspect_libraries(std::path::Path::new(&params.path))
+        .and_then(to_json)
+    {
+        Ok(value) => JsonRpcResponse::success(request.id.clone(), value),
         Err(err) => JsonRpcResponse::error(
             request.id.clone(),
             JsonRpcError::application_error(err.to_string()),

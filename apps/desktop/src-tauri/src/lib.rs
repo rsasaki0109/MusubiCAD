@@ -22,6 +22,14 @@ fn map_error(err: opencad_core::OpenCadError) -> String {
     err.to_string()
 }
 
+/// Part library panel state of an assembly (ADR-114, MCAD-P19-002).
+#[tauri::command]
+fn inspect_libraries_cmd(
+    path: String,
+) -> Result<opencad_desktop::libraries::LibraryPanelInspect, String> {
+    opencad_desktop::libraries::inspect_libraries(std::path::Path::new(&path)).map_err(map_error)
+}
+
 #[tauri::command]
 fn inspect_hole_creation_cmd(
     path: String,
@@ -385,6 +393,7 @@ fn run_gui() {
             list_templates,
             default_example_path,
             inspect_document_cmd,
+            inspect_libraries_cmd,
             preview_document_cmd,
             inspect_regeneration_cmd,
             inspect_parameter_intent_cmd,
