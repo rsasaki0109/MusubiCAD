@@ -165,6 +165,18 @@ fn tools() -> Vec<Tool> {
             schema: || library_insert_schema(true),
         },
         Tool {
+            name: "plan_library_override",
+            description: "Review editing one exposed-parameter override of a library instance in an assembly: current revision from inspect_libraries, instance ID, parameter name, and an explicit unit-bearing value, or null to return to the library default. Refuses non-library instances, unexposed parameters and values the entry does not admit; returns the DesignPatch, the instance's volume and bounds before and after, and the BOM lines it leaves and joins. An unchanged value is a no-op. Writes nothing.",
+            handler: Handler::Agent("opencad.plan_library_override"),
+            schema: || library_override_schema(false),
+        },
+        Tool {
+            name: "apply_library_override",
+            description: "Re-plan and apply a library override edit through DesignPatch history, writing the assembly only if it did not change during verification. A no-op writes nothing; stale revisions, refused values and regeneration failures refuse without writing.",
+            handler: Handler::Agent("opencad.apply_library_override"),
+            schema: || library_override_schema(true),
+        },
+        Tool {
             name: "lib_list",
             description: "List the part libraries pinned in a project's musubicad-lib-table.json, with each pin's status and entry names. Read-only.",
             handler: Handler::Agent("opencad.lib_list"),
@@ -495,6 +507,20 @@ fn library_insert_schema(with_history: bool) -> Value {
         properties["history"] = json!({"type":["object","null"]});
     }
     json!({"type":"object","properties":properties,"required":["path","insert"],"additionalProperties":false})
+}
+
+fn library_override_schema(with_history: bool) -> Value {
+    let edit = json!({"type":"object","properties":{
+        "revision":{"type":"string","description":"revision from inspect_libraries"},
+        "instance":{"type":"string","description":"Library instance ID"},
+        "name":{"type":"string","description":"Exposed parameter name"},
+        "value":{"type":["string","null"],"description":"Explicit literal such as \"12 mm\"; null removes the override"}
+    },"required":["revision","instance","name"],"additionalProperties":false});
+    let mut properties = json!({"path":{"type":"string"},"edit":edit});
+    if with_history {
+        properties["history"] = json!({"type":["object","null"]});
+    }
+    json!({"type":"object","properties":properties,"required":["path","edit"],"additionalProperties":false})
 }
 
 fn hole_create_schema() -> Value {
@@ -905,7 +931,7 @@ mod tests {
     fn every_tool_is_listed_with_an_object_schema() {
         let listed = call("tools/list", json!({}));
         let tools = listed["result"]["tools"].as_array().expect("tools");
-        assert_eq!(tools.len(), 53);
+        assert_eq!(tools.len(), 55);
         assert!(tools.iter().any(|tool| tool["name"] == "bom_document"));
         for tool in tools {
             assert_eq!(tool["inputSchema"]["type"], "object", "{}", tool["name"]);

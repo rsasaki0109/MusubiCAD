@@ -433,3 +433,36 @@ are refused. The call writes nothing.
 The `fastened_plate` screws are inserted this way with
 `rotation: ["180 deg", "0 deg", "0 deg"]`, so the head rests on the plate and
 the shank points down.
+
+## Editing overrides: `plan_library_override` / `apply_library_override`
+
+`opencad_desktop::library_override` edits one override of one library
+instance (ADR-114 §4, MCAD-P19-004): Tauri `plan_library_override_cmd` /
+`apply_library_override_cmd`, Agent `opencad.plan_library_override` /
+`opencad.apply_library_override`, and MCP tools of the same names.
+
+```json
+{ "revision": "<from inspect_libraries>", "instance": "instance:screw_1",
+  "name": "length", "value": "12 mm" }
+```
+
+- A literal `value` sets or replaces the override; `null` removes it, so the
+  instance uses the library default. This plans
+  `set_instance_parameter_override` or `remove_instance_parameter_override`.
+- Refused: a stale revision, a non-assembly document, an unknown instance, an
+  instance that is not a library part, a parameter the entry does not expose
+  (also for removal), and a value that is not an explicit literal or is not
+  admitted by the entry's allowed values or range.
+- Setting the current value, or removing an override that is not set, is a
+  no-op: `no_op: true`, an empty patch, equal `before` and `after`. Apply
+  writes nothing and adds no history entry.
+- Otherwise the assembly is regenerated with OCCT before and after. The edit
+  is refused if any instance newly fails, if the edited instance fails, or if
+  it is smaller than 1 mm³.
+- The plan reports the instance's overrides, `volume_m3` and world bounds
+  `before` and `after`, and two BOM lines with their quantities before and
+  after the edit: `bom_line_before`, the line the instance leaves, and
+  `bom_line_after`, the line it joins. A quantity of 0 means the line does
+  not exist on that side.
+- Apply re-plans from the file and commits through DesignPatch history. It
+  writes only if the assembly did not change during verification.

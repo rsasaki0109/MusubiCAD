@@ -8,6 +8,7 @@ pub mod inspect;
 pub mod intent;
 pub mod libraries;
 pub mod library_insert;
+pub mod library_override;
 pub mod parameters;
 pub mod patch;
 pub mod pick;

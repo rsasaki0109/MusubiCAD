@@ -27,7 +27,7 @@ use crate::libraries::assembly_project_root;
 
 /// Smallest solid an inserted instance may regenerate to: 1 mm³, the same
 /// floor as `lib verify`.
-const MIN_INSTANCE_VOLUME_M3: f64 = 1e-9;
+pub(crate) const MIN_INSTANCE_VOLUME_M3: f64 = 1e-9;
 
 /// Rotation entries within this of 0 or ±1 are stored exactly, so a quarter
 /// or half turn keeps a canonical matrix (`cos 180°` is not exactly -1).
@@ -63,7 +63,7 @@ pub struct LibraryBomLine {
     pub revision: String,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub parameter_overrides: BTreeMap<String, String>,
-    /// Occurrences on this line before the insert; 0 means a new line.
+    /// Occurrences on this line before the edit; 0 means a new line.
     pub quantity_before: usize,
     pub quantity_after: usize,
 }
@@ -99,11 +99,11 @@ pub struct LibraryInsertResult {
     pub history: DocumentHistoryState,
 }
 
-fn invalid(message: impl Into<String>) -> OpenCadError {
+pub(crate) fn invalid(message: impl Into<String>) -> OpenCadError {
     OpenCadError::validation(message.into())
 }
 
-fn document_revision(doc: &OcadDocument) -> Result<String> {
+pub(crate) fn document_revision(doc: &OcadDocument) -> Result<String> {
     opencad_ai::design_state_revision(&opencad_file::document_design_state(doc))
 }
 
@@ -169,7 +169,7 @@ fn free_id(model_json: &str, prefix: &str, stem: &str) -> String {
         .unwrap_or(first)
 }
 
-fn failed_instances(report: &AssemblyRegenReport) -> BTreeMap<String, String> {
+pub(crate) fn failed_instances(report: &AssemblyRegenReport) -> BTreeMap<String, String> {
     report
         .instances
         .iter()
@@ -182,7 +182,7 @@ fn failed_instances(report: &AssemblyRegenReport) -> BTreeMap<String, String> {
         .collect()
 }
 
-fn regenerate<K: GeometryKernel>(
+pub(crate) fn regenerate<K: GeometryKernel>(
     project_root: &Path,
     doc: &OcadDocument,
     model: &AssemblyModel,
@@ -202,7 +202,7 @@ fn regenerate<K: GeometryKernel>(
 
 /// Occurrences of `component` with exactly `overrides` in the assembly,
 /// patterns expanded.
-fn line_quantity(
+pub(crate) fn line_quantity(
     doc: &OcadDocument,
     model: &AssemblyModel,
     component: &str,

@@ -208,3 +208,14 @@ exposed-parameter overrides. They call the same
 reports the regenerated volume, bounds and BOM line; apply goes through
 DesignPatch history. The UI form arrives with MCAD-P19-005. See
 [libraries.md](libraries.md#inserting-library-parts-plan_library_insert--apply_library_insert).
+
+## Library override edit (MCAD-P19-004)
+
+`plan_library_override_cmd(path, edit)` reviews and
+`apply_library_override_cmd(path, edit, history)` commits a change to one
+exposed-parameter override of a library instance, or its removal. They call
+the same `opencad_desktop::library_override` functions as the Agent API and
+MCP. The plan reports the instance's volume, bounds and BOM line before and
+after; an unchanged value is a no-op. The UI editor arrives with
+MCAD-P19-005. See
+[libraries.md](libraries.md#editing-overrides-plan_library_override--apply_library_override).
