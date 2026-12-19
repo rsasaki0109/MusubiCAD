@@ -197,3 +197,14 @@ design-state revision. It calls the same
 `opencad.inspect_libraries` and MCP `inspect_libraries`. The UI panel and its
 parity entry arrive with MCAD-P19-005. See
 [libraries.md](libraries.md#library-panel-state-inspect_libraries).
+
+## Library part insert (MCAD-P19-003)
+
+`plan_library_insert_cmd(path, insert)` reviews and
+`apply_library_insert_cmd(path, insert, history)` commits one library part
+insert: explicit-unit translation, rotation about global X, Y and Z, and
+exposed-parameter overrides. They call the same
+`opencad_desktop::library_insert` functions as the Agent API and MCP. The plan
+reports the regenerated volume, bounds and BOM line; apply goes through
+DesignPatch history. The UI form arrives with MCAD-P19-005. See
+[libraries.md](libraries.md#inserting-library-parts-plan_library_insert--apply_library_insert).

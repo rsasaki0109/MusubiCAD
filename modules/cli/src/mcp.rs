@@ -153,6 +153,18 @@ fn tools() -> Vec<Tool> {
             schema: path_schema,
         },
         Tool {
+            name: "plan_library_insert",
+            description: "Review inserting a library entry into an assembly: current revision from inspect_libraries, reference nickname:entry, instance name, translation as three length literals and optional rotation as three angle literals about global X, Y, Z (applied X then Y then Z), and optional exposed-parameter overrides. Resolves the pinned entry, admits overrides, reuses or adds the component, assigns free IDs and regenerates; returns the DesignPatch, the new instance's volume and bounds, and the BOM line it joins. Writes nothing.",
+            handler: Handler::Agent("opencad.plan_library_insert"),
+            schema: || library_insert_schema(false),
+        },
+        Tool {
+            name: "apply_library_insert",
+            description: "Re-plan and apply a library insert through DesignPatch history, writing the assembly only if it did not change during verification. Stale revisions, unexposed or out-of-range overrides, tampered libraries and regeneration failures refuse without writing.",
+            handler: Handler::Agent("opencad.apply_library_insert"),
+            schema: || library_insert_schema(true),
+        },
+        Tool {
             name: "lib_list",
             description: "List the part libraries pinned in a project's musubicad-lib-table.json, with each pin's status and entry names. Read-only.",
             handler: Handler::Agent("opencad.lib_list"),
@@ -466,6 +478,23 @@ fn feature_edit_schema() -> Value {
 
 fn selection_edit_schema() -> Value {
     json!({"type":"object","properties":{"path":{"type":"string"},"edit":{"type":"object","required":["source_revision","scene_revision","target","field","expr"],"properties":{"source_revision":{"type":"string"},"scene_revision":{"type":"string"},"target":{"type":"object","description":"{kind:face_reference,ref_id} or {kind:sketch_entity,sketch_id,entity_id}, from selection_frame.bindings"},"field":{"type":"string"},"expr":{"type":"string"}},"additionalProperties":false},"history":{"type":"object"}},"required":["path","edit"],"additionalProperties":false})
+}
+
+fn library_insert_schema(with_history: bool) -> Value {
+    let literals = |description: &str| json!({"type":"array","items":{"type":"string"},"minItems":3,"maxItems":3,"description":description});
+    let insert = json!({"type":"object","properties":{
+        "revision":{"type":"string","description":"revision from inspect_libraries"},
+        "reference":{"type":"string","description":"Library entry as nickname:entry"},
+        "name":{"type":"string"},
+        "translation":literals("X, Y, Z lengths such as \"25 mm\""),
+        "rotation":literals("Angles about global X, Y, Z such as \"180 deg\", applied X then Y then Z"),
+        "parameter_overrides":{"type":"object","additionalProperties":{"type":"string"}}
+    },"required":["revision","reference","name","translation"],"additionalProperties":false});
+    let mut properties = json!({"path":{"type":"string"},"insert":insert});
+    if with_history {
+        properties["history"] = json!({"type":["object","null"]});
+    }
+    json!({"type":"object","properties":properties,"required":["path","insert"],"additionalProperties":false})
 }
 
 fn hole_create_schema() -> Value {
@@ -876,7 +905,7 @@ mod tests {
     fn every_tool_is_listed_with_an_object_schema() {
         let listed = call("tools/list", json!({}));
         let tools = listed["result"]["tools"].as_array().expect("tools");
-        assert_eq!(tools.len(), 51);
+        assert_eq!(tools.len(), 53);
         assert!(tools.iter().any(|tool| tool["name"] == "bom_document"));
         for tool in tools {
             assert_eq!(tool["inputSchema"]["type"], "object", "{}", tool["name"]);

@@ -221,6 +221,9 @@ pub fn handle_agent_request_with_plugins(
         "opencad.lib_list" | "opencad.lib_show" | "opencad.lib_search" | "opencad.lib_verify"
         | "opencad.lib_pin" => handle_lib(request),
         "opencad.inspect_libraries" => handle_inspect_libraries(request),
+        "opencad.plan_library_insert" | "opencad.apply_library_insert" => {
+            handle_library_insert(request)
+        }
         "opencad.inspect_dxf" => handle_inspect_dxf(request),
         "opencad.import_dxf" => handle_import_dxf(request),
         "opencad.import_stl" => handle_import_stl(request),
@@ -1296,6 +1299,49 @@ fn handle_inspect_libraries(request: &JsonRpcRequest) -> JsonRpcResponse {
     match opencad_desktop::libraries::inspect_libraries(std::path::Path::new(&params.path))
         .and_then(to_json)
     {
+        Ok(value) => JsonRpcResponse::success(request.id.clone(), value),
+        Err(err) => JsonRpcResponse::error(
+            request.id.clone(),
+            JsonRpcError::application_error(err.to_string()),
+        ),
+    }
+}
+
+/// `opencad.plan_library_insert` / `opencad.apply_library_insert` (ADR-114
+/// §3, MCAD-P19-003): the same verified insert as the desktop app.
+fn handle_library_insert(request: &JsonRpcRequest) -> JsonRpcResponse {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Params {
+        path: String,
+        insert: opencad_desktop::library_insert::LibraryInsert,
+        history: Option<opencad_file::DocumentHistory>,
+    }
+    let params = match serde_json::from_value::<Params>(request.params.clone()) {
+        Ok(params) => params,
+        Err(err) => {
+            return JsonRpcResponse::error(
+                request.id.clone(),
+                JsonRpcError::invalid_params(err.to_string()),
+            );
+        }
+    };
+    use opencad_desktop::library_insert::{
+        apply_document_library_insert, plan_document_library_insert,
+    };
+    let path = std::path::Path::new(&params.path);
+    let result = if request.method == "opencad.plan_library_insert" {
+        if params.history.is_some() {
+            return JsonRpcResponse::error(
+                request.id.clone(),
+                JsonRpcError::invalid_params("plan_library_insert does not take 'history'"),
+            );
+        }
+        plan_document_library_insert(path, &params.insert).and_then(to_json)
+    } else {
+        apply_document_library_insert(path, &params.insert, params.history).and_then(to_json)
+    };
+    match result {
         Ok(value) => JsonRpcResponse::success(request.id.clone(), value),
         Err(err) => JsonRpcResponse::error(
             request.id.clone(),

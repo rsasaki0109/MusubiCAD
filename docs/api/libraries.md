@@ -384,3 +384,52 @@ parent of an `.ocad` file). The result holds:
 A project without `musubicad-lib-table.json` returns empty lists and an
 `unavailable` reason, so the panel can say why. Part and drawing documents
 are refused. The call writes nothing.
+
+## Inserting library parts: `plan_library_insert` / `apply_library_insert`
+
+`opencad_desktop::library_insert` inserts one library entry into an assembly
+(ADR-114 §3, MCAD-P19-003): Tauri `plan_library_insert_cmd` /
+`apply_library_insert_cmd`, Agent `opencad.plan_library_insert` /
+`opencad.apply_library_insert`, and MCP tools of the same names. The intent:
+
+```json
+{
+  "revision": "<revision from inspect_libraries>",
+  "reference": "fasteners:iso4762_screw",
+  "name": "Screw 5",
+  "translation": ["90 mm", "10 mm", "9 mm"],
+  "rotation": ["180 deg", "0 deg", "0 deg"],
+  "parameter_overrides": { "length": "12 mm" }
+}
+```
+
+- Translation literals take `mm`, `cm`, `m` or `in`. Rotation literals take
+  `deg` or `rad` and turn about the global X, Y and Z axes, applied in that
+  order (extrinsic). The stored matrix is `Rz · Ry · Rx`. Entries within
+  `1e-12` of 0 or ±1 are stored exactly, so quarter and half turns stay
+  canonical. `rotation` defaults to no rotation.
+- The plan refuses a stale revision, an empty name, a non-assembly document,
+  an unknown entry, a library whose pin or entry checksums do not match, and
+  an override that is not an explicit literal, not exposed, or not admitted
+  by the entry's allowed values or range.
+- It reuses the assembly's component for the reference, or adds one. New
+  `component:` and `instance:` IDs are `<prefix>:<entry>`, or
+  `<prefix>:<entry>_N` with the smallest free N, checked against every ID in
+  the assembly model.
+- It regenerates the assembly before and after with OCCT. An insert that
+  newly breaks any instance, or whose new instance is smaller than 1 mm³
+  (`1e-9 m^3`), is refused.
+- The plan returns the DesignPatch (`add_component` when needed, then
+  `add_instance`), the placement, the new instance's `volume_m3` and world
+  bounds, and its `bom_line`: the reference, pinned revision, overrides, and
+  the quantity on that line before and after. A line counts the assembly's
+  own instances and pattern occurrences with the same component and
+  overrides; 0 before means a new line.
+- Apply re-plans from the file and commits through DesignPatch history. It
+  writes only if the assembly did not change during verification, and
+  returns the plan, the new revision and the history state, so undo works as
+  for every other desktop edit.
+
+The `fastened_plate` screws are inserted this way with
+`rotation: ["180 deg", "0 deg", "0 deg"]`, so the head rests on the plate and
+the shank points down.

@@ -312,7 +312,7 @@ fn assembly_root_for_path(path: &Path) -> PathBuf {
     }
 }
 
-fn load_child_document(path: &Path) -> Result<ResolvedChild> {
+pub(crate) fn load_child_document(path: &Path) -> Result<ResolvedChild> {
     let doc = read_ocad(path)?;
     let revision = opencad_ai::design_state_revision(&opencad_file::document_design_state(&doc))?;
     match doc.metadata.kind {

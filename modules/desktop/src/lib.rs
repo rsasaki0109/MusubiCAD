@@ -7,6 +7,7 @@ pub mod hole_creation;
 pub mod inspect;
 pub mod intent;
 pub mod libraries;
+pub mod library_insert;
 pub mod parameters;
 pub mod patch;
 pub mod pick;

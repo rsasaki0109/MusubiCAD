@@ -30,6 +30,33 @@ fn inspect_libraries_cmd(
     opencad_desktop::libraries::inspect_libraries(std::path::Path::new(&path)).map_err(map_error)
 }
 
+/// Review a library part insert (ADR-114 §3, MCAD-P19-003).
+#[tauri::command]
+fn plan_library_insert_cmd(
+    path: String,
+    insert: opencad_desktop::library_insert::LibraryInsert,
+) -> Result<opencad_desktop::library_insert::LibraryInsertPlan, String> {
+    opencad_desktop::library_insert::plan_document_library_insert(
+        std::path::Path::new(&path),
+        &insert,
+    )
+    .map_err(map_error)
+}
+
+#[tauri::command]
+fn apply_library_insert_cmd(
+    path: String,
+    insert: opencad_desktop::library_insert::LibraryInsert,
+    history: Option<DocumentHistory>,
+) -> Result<opencad_desktop::library_insert::LibraryInsertResult, String> {
+    opencad_desktop::library_insert::apply_document_library_insert(
+        std::path::Path::new(&path),
+        &insert,
+        history,
+    )
+    .map_err(map_error)
+}
+
 #[tauri::command]
 fn inspect_hole_creation_cmd(
     path: String,
@@ -394,6 +421,8 @@ fn run_gui() {
             default_example_path,
             inspect_document_cmd,
             inspect_libraries_cmd,
+            plan_library_insert_cmd,
+            apply_library_insert_cmd,
             preview_document_cmd,
             inspect_regeneration_cmd,
             inspect_parameter_intent_cmd,

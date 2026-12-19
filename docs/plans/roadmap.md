@@ -1181,7 +1181,7 @@ command parity audit.
 | ID | Title | Scope / acceptance | Status |
 |---|---|---|---|
 | MCAD-P19-001 | Define the desktop part library panel | ADR-114; design only | Complete: PR #177 |
-| MCAD-P19-002 | Shared library queries and `inspect_libraries` | One implementation for CLI, Agent, MCP and Tauri; unchanged `lib` output | In review |
-| MCAD-P19-003 | Insert library parts | `plan/apply_library_insert` with verified volume, component reuse, refusals and history | Planned |
+| MCAD-P19-002 | Shared library queries and `inspect_libraries` | One implementation for CLI, Agent, MCP and Tauri; unchanged `lib` output | Complete: PR #178 |
+| MCAD-P19-003 | Insert library parts | `plan/apply_library_insert` with verified volume, component reuse, refusals and history | In review |
 | MCAD-P19-004 | Edit library overrides | `plan/apply_library_override` with before/after evidence, BOM line move, refusals and history | Planned |
 | MCAD-P19-005 | Desktop Libraries panel | Catalogue, search, insert form and override editor; parity audit and desktop smoke | Planned |
