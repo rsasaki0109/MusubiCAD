@@ -1,0 +1,114 @@
+{
+  "feature_graph": {
+    "order": [
+      "feature:sketch_head",
+      "feature:extrude_head",
+      "feature:sketch_shank",
+      "feature:shank_join"
+    ],
+    "features": {
+      "feature:sketch_head": {
+        "id": "feature:sketch_head",
+        "name": "Head Sketch",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:extrude_head": {
+        "id": "feature:extrude_head",
+        "name": "Extrude Head",
+        "feature_type": "extrude",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:sketch_shank": {
+        "id": "feature:sketch_shank",
+        "name": "Shank Sketch",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:shank_join": {
+        "id": "feature:shank_join",
+        "name": "Shank Join",
+        "feature_type": "extrude",
+        "suppressed": false,
+        "dirty": false
+      }
+    },
+    "edges": [
+      {
+        "source": "feature:sketch_head",
+        "target": "feature:extrude_head",
+        "kind": "depends_on"
+      },
+      {
+        "source": "feature:sketch_shank",
+        "target": "feature:shank_join",
+        "kind": "depends_on"
+      },
+      {
+        "source": "feature:extrude_head",
+        "target": "feature:shank_join",
+        "kind": "depends_on"
+      }
+    ]
+  },
+  "feature_nodes": [
+    {
+      "id": "feature:extrude_head",
+      "name": "Extrude Head",
+      "definition": {
+        "type": "extrude",
+        "sketch_feature": "feature:sketch_head",
+        "profile_ref": "sketch:head/profile:outer",
+        "extent": {
+          "type": "distance",
+          "length": {
+            "value_si": 0.003
+          }
+        },
+        "operation": "new_body",
+        "length_expr": "nominal_d"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:shank_join",
+      "name": "Shank Join",
+      "definition": {
+        "type": "extrude",
+        "sketch_feature": "feature:sketch_shank",
+        "profile_ref": "sketch:shank/profile:outer",
+        "extent": {
+          "type": "distance",
+          "length": {
+            "value_si": 0.013
+          }
+        },
+        "operation": "join",
+        "length_expr": "nominal_d + length",
+        "target_feature": "feature:extrude_head"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:sketch_head",
+      "name": "Head Sketch",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:head"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:sketch_shank",
+      "name": "Shank Sketch",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:shank"
+      },
+      "suppressed": false
+    }
+  ]
+}

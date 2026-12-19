@@ -1,0 +1,76 @@
+{
+  "sketches": [
+    {
+      "id": "sketch:head",
+      "name": "Head Sketch",
+      "workplane": {
+        "type": "global",
+        "plane": "XY"
+      },
+      "entities": [
+        {
+          "type": "point",
+          "id": "ent:head_center",
+          "construction": false,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "type": "circle",
+          "id": "ent:head_circle",
+          "construction": false,
+          "center": "ent:head_center",
+          "radius": "nominal_d * 0.75"
+        }
+      ],
+      "constraints": [
+        {
+          "type": "radius",
+          "id": "con:head_radius",
+          "target": "ent:head_circle",
+          "expr": "nominal_d * 0.75"
+        }
+      ],
+      "dimensions": [],
+      "solve_state": {
+        "status": "unknown"
+      }
+    },
+    {
+      "id": "sketch:shank",
+      "name": "Shank Sketch",
+      "workplane": {
+        "type": "global",
+        "plane": "XY"
+      },
+      "entities": [
+        {
+          "type": "point",
+          "id": "ent:shank_center",
+          "construction": false,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "type": "circle",
+          "id": "ent:shank_circle",
+          "construction": false,
+          "center": "ent:shank_center",
+          "radius": "nominal_d / 2"
+        }
+      ],
+      "constraints": [
+        {
+          "type": "radius",
+          "id": "con:shank_radius",
+          "target": "ent:shank_circle",
+          "expr": "nominal_d / 2"
+        }
+      ],
+      "dimensions": [],
+      "solve_state": {
+        "status": "unknown"
+      }
+    }
+  ]
+}

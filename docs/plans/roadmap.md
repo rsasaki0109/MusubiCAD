@@ -1164,4 +1164,4 @@ DesignPatch, review and history gateways.
 | MCAD-P18-005 | Per-instance parameter overrides | Exposed-only, unit- and range-checked overrides; isolated cache keys; independent measurements | Complete: PR #171 |
 | MCAD-P18-006 | Library DesignPatch operations | Override operations, diff, typed per-parameter merge conflicts, history; re-pinning moves to P18-008 (ADR-113 amendment) | Complete: PR #172 |
 | MCAD-P18-007 | Library-aware BOM | Lines grouped by revision and overrides; deterministic goldens | Complete: PR #173 |
-| MCAD-P18-008 | `lib` CLI, Agent API and MCP; fastener example | list/show/search/verify/pin; example assembly using two screw lengths | In review: commands, Agent API and MCP; the fastener example follows |
+| MCAD-P18-008 | `lib` CLI, Agent API and MCP; fastener example | list/show/search/verify/pin; example assembly using two screw lengths | Commands, Agent API and MCP complete: PR #174; fastener example in review |

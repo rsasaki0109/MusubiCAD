@@ -1,6 +1,6 @@
 # ADR-113: Part libraries and library tables
 
-Status: Proposed (design only; no runnable command, schema field or CAD capability yet)
+Status: Accepted (implemented by MCAD-P18-002 to P18-008)
 Date: 2026-12-17
 Roadmap: MCAD-P18-001 (this ADR); implementation tasks MCAD-P18-002 to P18-008
 
@@ -203,7 +203,12 @@ parts instead of remodelling them.
 | MCAD-P18-005 | Per-instance overrides and cache keys | Independent volume/bounds per override; out-of-range refusal; shared-component isolation |
 | MCAD-P18-006 | Override DesignPatch operations, diff, merge conflicts | Dry-run/apply/history tests; per-parameter merge conflict test |
 | MCAD-P18-007 | BOM grouping by revision and overrides | Deterministic CSV/JSON goldens |
-| MCAD-P18-008 | `lib` CLI (including `pin`), Agent API and MCP tools; example `examples/libs/fasteners` | CLI tests; example assembly using two screw lengths |
+| MCAD-P18-008 | `lib` CLI (including `pin`), Agent API and MCP tools; fastener example | CLI tests; example assembly using two screw lengths |
+
+The fastener library lives at `examples/fastened_plate.ocad.d/libs/fasteners`, not
+`examples/libs/fasteners`. A library path must stay inside the project root,
+which is the consuming assembly's own root (§2), so a library shared by
+several example assemblies would need a project root above them.
 
 Each task updates `schemas/`, migrations and round-trip tests wherever it
 touches `.ocad` data, as AGENTS.md requires.

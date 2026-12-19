@@ -1,0 +1,22 @@
+{
+  "constraints": [
+    {
+      "sketch_id": "sketch:head",
+      "constraint": {
+        "type": "radius",
+        "id": "con:head_radius",
+        "target": "ent:head_circle",
+        "expr": "nominal_d * 0.75"
+      }
+    },
+    {
+      "sketch_id": "sketch:shank",
+      "constraint": {
+        "type": "radius",
+        "id": "con:shank_radius",
+        "target": "ent:shank_circle",
+        "expr": "nominal_d / 2"
+      }
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+source_doc,name,source_path,quantity_count,library,library_revision,library_description,parameter_overrides
+"doc:fastened_plate_plate","Plate with Four M3 Clearance Holes","parts/plate.ocad.d",1,"","","",""
+"doc:iso4762_screw","Socket Head Cap Screw (simplified ISO 4762)","libs/fasteners/iso4762_screw.ocad.d",2,"fasteners:iso4762_screw","sha256:cd7ad2a27aae4a9821f3d57cf55a7c58f37abc7704888758c44d5787112f9cde","Socket head cap screw, simplified ISO 4762 (head 1.5 d x d, no socket or thread)",""
+"doc:iso4762_screw","Socket Head Cap Screw (simplified ISO 4762)","libs/fasteners/iso4762_screw.ocad.d",2,"fasteners:iso4762_screw","sha256:cd7ad2a27aae4a9821f3d57cf55a7c58f37abc7704888758c44d5787112f9cde","Socket head cap screw, simplified ISO 4762 (head 1.5 d x d, no socket or thread)","length=12 mm"
