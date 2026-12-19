@@ -360,3 +360,27 @@ The `fastened_plate` example (`examples/fastened_plate.ocad.d`) holds a
 `fasteners` library with one parametric screw. It shows the whole workflow:
 search, show, verify, an assembly with two screw lengths, and a BOM with one
 line per length. See `examples/README.md`.
+
+These operations live in `opencad_desktop::libraries` (ADR-114) and are shared
+by the CLI, the Agent API, MCP and the desktop app.
+
+## Library panel state: `inspect_libraries`
+
+`opencad_desktop::libraries::inspect_libraries(path)` reads the panel state
+for the assembly at `path` (MCAD-P19-002): Tauri `inspect_libraries_cmd`,
+Agent `opencad.inspect_libraries { path }`, MCP `inspect_libraries`. The
+project root is the assembly's own root (the `.ocad.d` directory or the
+parent of an `.ocad` file). The result holds:
+
+- `revision`: the assembly's design-state revision, for later plan/apply
+  guards;
+- `libraries`: the same summaries as `lib list`;
+- `entries`: every entry of every readable library, sorted by
+  `nickname:entry`, with its pin status and manifest entry (description,
+  tags, exposed parameters with units and allowed values or ranges);
+- `components`: the assembly's `library_part` components, sorted by id, each
+  with its reference and instances (id, name, `parameter_overrides`).
+
+A project without `musubicad-lib-table.json` returns empty lists and an
+`unavailable` reason, so the panel can say why. Part and drawing documents
+are refused. The call writes nothing.
