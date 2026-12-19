@@ -65,8 +65,10 @@ The insert intent contains:
 
 - the document revision and `reference` (`nickname:entry`);
 - the instance `name`;
-- a translation as three explicit-unit length literals (for example `"25 mm"`)
-  with an identity rotation;
+- a translation as three explicit-unit length literals (for example `"25 mm"`);
+- a rotation as three explicit-unit angle literals (for example `"180 deg"`)
+  about the global X, Y and Z axes, applied in that order (extrinsic X-Y-Z);
+  all three default to `0 deg`;
 - optional `parameter_overrides`.
 
 The backend:
@@ -75,10 +77,15 @@ The backend:
    files and document identity, as for regeneration);
 2. checks every override against the entry's exposed parameters, so a
    non-literal, unexposed or out-of-range value is refused at plan time;
-3. reuses the document's component for that reference if one exists, otherwise
+3. converts the translation to metres and the angles to radians, and builds
+   the rotation matrix `Rz · Ry · Rx`. The matrix is orthonormal with
+   determinant +1 within the existing placement tolerance. The stored
+   placement keeps the existing `translation_m` and `rotation` form, so the
+   schema does not change;
+4. reuses the document's component for that reference if one exists, otherwise
    adds one with a globally free `component:` ID;
-4. assigns a globally free `instance:` ID;
-5. builds one DesignPatch of `add_component` (when needed) and `add_instance`,
+5. assigns a globally free `instance:` ID;
+6. builds one DesignPatch of `add_component` (when needed) and `add_instance`,
    and verifies it through the existing verified dry run, which refuses any
    patch that makes an instance fail to regenerate (MCAD-P18-006).
 
@@ -88,8 +95,9 @@ re-plans from the current source and checks the revision. It then applies
 through the shared desktop patch transaction with history, as hole and sketch
 creation do. A refused plan or apply writes nothing.
 
-Placement is a translation only. Mates and rotations stay in the existing
-assembly tools.
+Mates and patterns stay in the existing assembly tools. For example, the
+`fastened_plate` screws are inserted with `X = 180 deg`, so that each head
+rests on the plate and the shank points down through its hole.
 
 Routes: Tauri `plan_library_insert_cmd` / `apply_library_insert_cmd`, Agent
 `opencad.plan_library_insert` / `opencad.apply_library_insert`, and the
@@ -127,7 +135,8 @@ the matching MCP tools.
   description and tags, and the selected entry's exposed parameters.
 - **Insert form:**
   - the instance name;
-  - X, Y and Z with a unit selector;
+  - position X, Y and Z with a length unit selector;
+  - rotation about X, Y and Z with an angle unit selector (`deg` or `rad`);
   - one control per exposed parameter: a select list for allowed values, or a
     text field showing its range for range parameters;
   - Review, which calls `plan_library_insert`, then Apply.
@@ -143,7 +152,7 @@ revision checks. The frontend never edits source JSON or computes geometry.
 
 - Re-pinning, adding a library to a table, or editing library entries from the
   desktop app
-- Rotations, mates and patterns for inserted parts (existing tools handle them)
+- Mates and patterns for inserted parts (existing tools handle them)
 - Network registries, and global or per-user tables (as in ADR-113)
 
 ## Consequences
@@ -165,6 +174,6 @@ revision checks. The frontend never edits source JSON or computes geometry.
 | Task | Scope | Evidence |
 |---|---|---|
 | MCAD-P19-002 | Shared `opencad_desktop::libraries`; `inspect_libraries` (Tauri, Agent, MCP) | Unchanged `lib` CLI tests; catalogue tests on both library examples; refusal of parts and missing tables |
-| MCAD-P19-003 | `plan/apply_library_insert` (backend, Agent, MCP, Tauri handler) | OCCT volume of the inserted instance; component reuse; free IDs; refusals (stale revision, unexposed or out-of-range override, tampered library); history undo |
+| MCAD-P19-003 | `plan/apply_library_insert` (backend, Agent, MCP, Tauri handler) | OCCT volume and bounds of the inserted instance, including a 180° and a 90° rotation; component reuse; free IDs; refusals (stale revision, unexposed or out-of-range override, tampered library); history undo |
 | MCAD-P19-004 | `plan/apply_library_override` (backend, Agent, MCP, Tauri handler) | Before/after volumes; BOM line move; set, replace and remove; refusals; no-op; history |
 | MCAD-P19-005 | Libraries panel in `apps/desktop/ui` | Command parity audit; desktop smoke on `fastened_plate`; review invalidation; docs and screenshots |
