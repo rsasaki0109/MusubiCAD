@@ -1,0 +1,190 @@
+{
+  "assembly": {
+    "components": [
+      {
+        "id": "component:plate",
+        "source_path": "parts/plate.ocad.d",
+        "source_doc": "doc:fastened_plate_plate",
+        "source_kind": "part"
+      },
+      {
+        "id": "component:screw",
+        "source_path": "",
+        "source_doc": "doc:iso4762_screw",
+        "source_kind": "library_part",
+        "library": {
+          "nickname": "fasteners",
+          "entry": "iso4762_screw"
+        }
+      }
+    ],
+    "instances": [
+      {
+        "id": "instance:plate",
+        "component": "component:plate",
+        "placement": {
+          "transform": {
+            "translation_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "rotation": [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                1.0
+              ]
+            ]
+          }
+        },
+        "fixed": true,
+        "name": "Plate"
+      },
+      {
+        "id": "instance:screw_1",
+        "component": "component:screw",
+        "placement": {
+          "transform": {
+            "translation_m": [
+              0.01,
+              0.01,
+              0.009
+            ],
+            "rotation": [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            ]
+          }
+        },
+        "fixed": true,
+        "name": "Screw 1 (M3x10)"
+      },
+      {
+        "id": "instance:screw_2",
+        "component": "component:screw",
+        "placement": {
+          "transform": {
+            "translation_m": [
+              0.03,
+              0.01,
+              0.009
+            ],
+            "rotation": [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            ]
+          }
+        },
+        "fixed": true,
+        "name": "Screw 2 (M3x10)"
+      },
+      {
+        "id": "instance:screw_3",
+        "component": "component:screw",
+        "placement": {
+          "transform": {
+            "translation_m": [
+              0.05,
+              0.01,
+              0.009
+            ],
+            "rotation": [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            ]
+          }
+        },
+        "fixed": true,
+        "name": "Screw 3 (M3x12)",
+        "parameter_overrides": {
+          "length": "12 mm"
+        }
+      },
+      {
+        "id": "instance:screw_4",
+        "component": "component:screw",
+        "placement": {
+          "transform": {
+            "translation_m": [
+              0.07,
+              0.01,
+              0.009
+            ],
+            "rotation": [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              [
+                0.0,
+                0.0,
+                -1.0
+              ]
+            ]
+          }
+        },
+        "fixed": true,
+        "name": "Screw 4 (M3x12)",
+        "parameter_overrides": {
+          "length": "12 mm"
+        }
+      }
+    ]
+  }
+}

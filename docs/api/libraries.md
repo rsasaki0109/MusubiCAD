@@ -355,3 +355,8 @@ musubicad lib verify --project-root my_robot.ocad.d   # reports the stale pin
 musubicad lib pin basic --project-root my_robot.ocad.d
 musubicad lib verify --project-root my_robot.ocad.d   # passed: true
 ```
+
+The `fastened_plate` example (`examples/fastened_plate.ocad.d`) holds a
+`fasteners` library with one parametric screw. It shows the whole workflow:
+search, show, verify, an assembly with two screw lengths, and a BOM with one
+line per length. See `examples/README.md`.

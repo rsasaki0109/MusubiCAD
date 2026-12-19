@@ -1,0 +1,17 @@
+{
+  "parameters": {
+    "param:nominal_d": {
+      "id": "param:nominal_d",
+      "name": "nominal_d",
+      "expr": "3 mm",
+      "dirty": false
+    },
+    "param:length": {
+      "id": "param:length",
+      "name": "length",
+      "expr": "10 mm",
+      "dirty": false
+    }
+  },
+  "edges": []
+}

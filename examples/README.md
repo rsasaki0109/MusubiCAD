@@ -134,6 +134,25 @@ equals one 6 mm and one 12 mm bracket.
 Editing any file under `libs/basic/` without re-pinning makes the bracket
 instances fail instead of regenerating stale content.
 
+`fastened_plate.ocad.d` fastens an 80 x 60 x 6 mm plate with four screws from
+the project library `fasteners` (ADR-113, MCAD-P18-008). The entry
+`fasteners:iso4762_screw` is a simplified ISO 4762 socket head cap screw:
+a head 1.5 d across and d tall, plus a shank of diameter d. The socket and
+thread are omitted, so the volume is exactly π/4 · (2.25 d² · d + d² · length).
+It exposes `nominal_d` (3 or 4 mm) and `length` (6–20 mm). Two screws keep the
+M3 x 10 default and two override `length` to `12 mm`. They sit with their
+heads on the plate and their shanks in 3.4 mm clearance holes, without
+interference. `fastened_plate.bom.json` and `fastened_plate.bom.csv` are its
+committed BOM: the plate, two M3 x 10 screws and two `length=12 mm` screws on
+separate lines.
+
+```bash
+musubicad lib search "cap screw" --project-root examples/fastened_plate.ocad.d
+musubicad lib show fasteners:iso4762_screw --project-root examples/fastened_plate.ocad.d
+musubicad lib verify --project-root examples/fastened_plate.ocad.d
+musubicad bom examples/fastened_plate.ocad.d
+```
+
 Assemblies evaluate design assertions like parts do (MCAD-P10-001).
 [`examples/agent/assembly_clearance_assertion_patch.json`](agent/assembly_clearance_assertion_patch.json)
 adds two required assertions to the two-bracket assembly: zero interference

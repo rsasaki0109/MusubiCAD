@@ -1,0 +1,10 @@
+{
+  "schema": "musubicad.lib-table/1",
+  "libraries": [
+    {
+      "nickname": "fasteners",
+      "path": "libs/fasteners",
+      "revision": "sha256:cd7ad2a27aae4a9821f3d57cf55a7c58f37abc7704888758c44d5787112f9cde"
+    }
+  ]
+}

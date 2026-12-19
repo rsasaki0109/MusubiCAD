@@ -19,3 +19,5 @@ tools/package-cli-release.ps1 text eol=lf
 # JSON stays LF, on every platform.
 modules/cli/tests/golden/*-bom.csv -text
 modules/cli/tests/golden/*-bom.json text eol=lf
+examples/*.bom.csv -text
+examples/*.bom.json text eol=lf
