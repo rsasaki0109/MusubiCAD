@@ -164,6 +164,52 @@
           <button id="hole-apply" type="button">Create reviewed hole</button>
           <button id="hole-cancel" type="button">Cancel</button>
         </div>
+        <section id="library-panel" hidden>
+          <h2>Libraries</h2>
+          <p id="library-unavailable" hidden></p>
+          <ul id="library-list"></ul>
+          <label>Search catalogue <input id="library-search" type="search" placeholder="Reference, description or tag" /></label>
+          <label>Entry <select id="library-entry" aria-label="Library entry"></select></label>
+          <p id="library-entry-info" aria-live="polite"></p>
+          <form id="library-insert-form">
+            <h3>Insert library part</h3>
+            <label>Name <input id="library-insert-name" value="Library part" required /></label>
+            <fieldset>
+              <legend>Position</legend>
+              <label>X <input id="library-x" value="0" /></label>
+              <label>Y <input id="library-y" value="0" /></label>
+              <label>Z <input id="library-z" value="0" /></label>
+              <label class="library-unit">Unit <select id="library-length-unit"><option>mm</option><option>cm</option><option>m</option><option>in</option></select></label>
+            </fieldset>
+            <fieldset>
+              <legend>Rotation about global X, then Y, then Z</legend>
+              <label>X <input id="library-rx" value="0" /></label>
+              <label>Y <input id="library-ry" value="0" /></label>
+              <label>Z <input id="library-rz" value="0" /></label>
+              <label class="library-unit">Unit <select id="library-angle-unit"><option>deg</option><option>rad</option></select></label>
+            </fieldset>
+            <div id="library-insert-params"></div>
+            <button id="library-insert-review" type="submit" disabled>Review insert</button>
+          </form>
+          <div id="library-insert-preview" hidden>
+            <p id="library-insert-effect" aria-live="polite"></p>
+            <button id="library-insert-apply" type="button">Insert reviewed part</button>
+            <button id="library-insert-cancel" type="button">Cancel</button>
+          </div>
+          <form id="library-override-form">
+            <h3>Library instance overrides</h3>
+            <label>Instance <select id="library-instance" aria-label="Library instance"></select></label>
+            <label>Parameter <select id="library-override-name" aria-label="Exposed parameter"></select></label>
+            <label>Value <span id="library-override-value-holder"></span></label>
+            <p id="library-override-info" aria-live="polite"></p>
+            <button id="library-override-review" type="submit" disabled>Review override</button>
+          </form>
+          <div id="library-override-preview" hidden>
+            <p id="library-override-effect" aria-live="polite"></p>
+            <button id="library-override-apply" type="button">Apply reviewed override</button>
+            <button id="library-override-cancel" type="button">Cancel</button>
+          </div>
+        </section>
         <h2>Parameters</h2>
         <div id="parameters" class="parameters"></div>
         <h2>Intent</h2>
@@ -183,6 +229,7 @@
     </main>
 
     <script src="hole-controls.js"></script>
+    <script src="library-controls.js"></script>
     <script src="main.js"></script>
   </body>
 </html>

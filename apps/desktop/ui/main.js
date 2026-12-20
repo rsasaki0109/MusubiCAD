@@ -659,6 +659,7 @@ async function loadDocument(path, options = {}) {
   const loadSequence = ++documentLoadSequence;
   renderSketchCreation(null);
   holeControls.render(null);
+  libraryControls.render(null);
   cancelFeatureReview();
   clearSketchDraft();
   currentPath = path;
@@ -669,7 +670,7 @@ async function loadDocument(path, options = {}) {
 
   // A document that no longer regenerates has no preview, but its info,
   // parameters, and regeneration inspection still load so it can be repaired.
-  const [inspectResult, previewResult, regenerationResult, parametersResult, featuresResult, sketchesResult, sketchCreationResult, holesResult] =
+  const [inspectResult, previewResult, regenerationResult, parametersResult, featuresResult, sketchesResult, sketchCreationResult, holesResult, librariesResult] =
     await Promise.allSettled([
       invoke("inspect_document_cmd", { path }),
       invoke("preview_document_cmd", { path }),
@@ -681,6 +682,7 @@ async function loadDocument(path, options = {}) {
       invoke("inspect_sketches_cmd", { path }),
       invoke("inspect_sketch_creation_cmd", { path }),
       invoke("inspect_hole_creation_cmd", { path }),
+      invoke("inspect_libraries_cmd", { path }),
     ]);
   if (loadSequence !== documentLoadSequence || currentPath !== path) return;
   renderSketchEditor(sketchesResult.status === "fulfilled" ? sketchesResult.value : null);
@@ -691,6 +693,8 @@ async function loadDocument(path, options = {}) {
   const inspect = inspectResult.value;
   holeControls.render(holesResult.status === "fulfilled" && holesResult.value.document_id === inspect.id ? holesResult.value : null);
   renderSketchCreation(sketchCreationResult.status === "fulfilled" && sketchCreationResult.value.document_id === inspect.id ? sketchCreationResult.value : null);
+  // Part and drawing documents are refused by the backend, which hides the panel.
+  libraryControls.render(librariesResult.status === "fulfilled" ? librariesResult.value : null, path, loadSequence);
 
   renderInfo(docInfo, [
     ["Name", inspect.name],
@@ -875,6 +879,7 @@ boot();
 
 function cancelFeatureReview() {
   holeControls.cancel();
+  libraryControls.cancel();
   cancelSketchCreationReview();
   featureReviewSequence += 1;
   reviewedFeatureEdit = null;
@@ -1006,6 +1011,15 @@ document.getElementById("selection-edit").addEventListener("submit", event => {
 const holeControls = createHoleControls({
   invoke, context: () => ({path: currentPath, revision: featureTree?.revision, loadSequence: documentLoadSequence,
     busy: documentMutationBusy || featureBusy || sketchBusy || sketchCreateBusy, history: documentHistoryState?.history ?? null}),
+  clearOtherDrafts: () => { cancelFeatureReview(); clearSketchDraft(); drawSketch(); },
+  acceptHistory: acceptDocumentHistory, reload: loadDocument,
+  setBusy: value => { documentMutationBusy = value; }, setStatus,
+});
+
+// ADR-114 Libraries panel: assembly documents only.
+const libraryControls = createLibraryControls({
+  invoke, context: () => ({path: currentPath, loadSequence: documentLoadSequence,
+    busy: documentMutationBusy || featureBusy || sketchBusy || sketchCreateBusy || holeControls.busy(), history: documentHistoryState?.history ?? null}),
   clearOtherDrafts: () => { cancelFeatureReview(); clearSketchDraft(); drawSketch(); },
   acceptHistory: acceptDocumentHistory, reload: loadDocument,
   setBusy: value => { documentMutationBusy = value; }, setStatus,

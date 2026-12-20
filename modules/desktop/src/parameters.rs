@@ -116,6 +116,27 @@ pub fn set_document_parameter_with_history(
     Ok(DocumentHistoryState::new(next_history))
 }
 
+/// Verify a history step before it is written. Parts get the editor's native
+/// verification. Assemblies (for example after a library insert or override
+/// edit, ADR-114) are regenerated with their project libraries, and a step
+/// that newly breaks an instance is refused.
+fn verify_history_step(
+    path: &str,
+    before: &opencad_file::OcadDocument,
+    after: &opencad_file::OcadDocument,
+) -> Result<()> {
+    if after.metadata.kind == opencad_core::DocumentKind::Assembly {
+        crate::library_insert::verify_assembly_step(
+            std::path::Path::new(path),
+            before,
+            after,
+            &opencad_kernel_occt::OcctGeometryKernel::new(),
+        )
+    } else {
+        crate::editor::verify_editor_document_native(after).map(|_| ())
+    }
+}
+
 /// Undo the latest backend history record for a document on disk.
 pub fn undo_document_with_history(
     path: &str,
@@ -124,8 +145,9 @@ pub fn undo_document_with_history(
     let mut doc = read_ocad(path)?;
     let revision = opencad_ai::design_state_revision(&opencad_file::document_design_state(&doc))?;
     let mut next_history = history;
+    let before = doc.clone();
     next_history.undo(&mut doc)?;
-    crate::editor::verify_editor_document_native(&doc)?;
+    verify_history_step(path, &before, &doc)?;
     if opencad_ai::design_state_revision(&opencad_file::document_design_state(&read_ocad(path)?))?
         != revision
     {
@@ -145,8 +167,9 @@ pub fn redo_document_with_history(
     let mut doc = read_ocad(path)?;
     let revision = opencad_ai::design_state_revision(&opencad_file::document_design_state(&doc))?;
     let mut next_history = history;
+    let before = doc.clone();
     next_history.redo(&mut doc)?;
-    crate::editor::verify_editor_document_native(&doc)?;
+    verify_history_step(path, &before, &doc)?;
     if opencad_ai::design_state_revision(&opencad_file::document_design_state(&read_ocad(path)?))?
         != revision
     {

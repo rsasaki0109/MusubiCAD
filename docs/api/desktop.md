@@ -219,3 +219,14 @@ MCP. The plan reports the instance's volume, bounds and BOM line before and
 after; an unchanged value is a no-op. The UI editor arrives with
 MCAD-P19-005. See
 [libraries.md](libraries.md#editing-overrides-plan_library_override--apply_library_override).
+
+## Libraries panel (MCAD-P19-005)
+
+The desktop UI's Libraries panel (ADR-114 §5) calls `inspect_libraries_cmd`,
+`plan_library_insert_cmd` / `apply_library_insert_cmd` and
+`plan_library_override_cmd` / `apply_library_override_cmd`; each has its Agent
+route, and `modules/desktop/tests/command_parity.rs` checks them. The panel
+is shown for assembly documents only. `undo_document_cmd` and
+`redo_document_cmd` accept assemblies: an assembly step is verified by
+regenerating it with its project libraries. See
+[the desktop UI guide](../developer-guide/desktop-ui.md#libraries-panel-p19-005).
