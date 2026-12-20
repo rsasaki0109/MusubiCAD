@@ -39,19 +39,19 @@ passes.
    configuration, both lockfiles, and intended tag agree:
 
 ```bash
-python tools/test_release_version.py --tag v0.3.1
+python tools/test_release_version.py --tag v0.4.0
 ```
 
 3. Wait for CI and every Desktop platform build to pass on `main`.
-   Review the [v0.3.1 release notes](../releases/v0.3.1.md). The complete CLI
+   Review the [v0.4.0 release notes](../releases/v0.4.0.md). The complete CLI
    Release matrix runs after the tag; PR archive checks cover Linux and Windows.
 4. Create and push an annotated version tag:
 
 ```bash
 git switch main
 git pull --ff-only
-git tag -a v0.3.1 -m "MusubiCAD CLI v0.3.1"
-git push origin v0.3.1
+git tag -a v0.4.0 -m "MusubiCAD CLI v0.4.0"
+git push origin v0.4.0
 ```
 
 5. Verify the GitHub Release has four platform archives and `SHA256SUMS`.
@@ -98,3 +98,8 @@ Published v0.3.1: [exact source, native gates, official assets and independently
 downloaded tutorial verification](../plans/cli-release-v0.3.1-evidence.md).
 Both archive tutorials passed on all four native tag platforms; this does not
 provide additional Cursor/authenticated Gemini evidence or desktop signatures.
+
+v0.4.0 is prepared by MCAD-P15-011: versions agree and the
+[release notes](../releases/v0.4.0.md) are merged. It is not published
+until its tag passes every native gate and the official assets are verified
+after download.

@@ -841,6 +841,7 @@ and Tauri workflows, ADR-027 plugin distribution and ADR-005 desktop trust.
 | MCAD-P15-008 | Recover Windows packaged assembly tutorials | Record failed immutable v0.3.0 tag, expose real tutorial errors as safe check annotations, require native Windows archive tutorial in PRs, fix the proven portability failure and prepare coherent v0.3.1; no bypass or maturity credit | Complete: PR #100; Windows native archived tutorial passed |
 | MCAD-P15-009 | Publish and verify recovered v0.3.1 | P15-008 main gates, exact annotated tag, all four native extracted dual tutorials, official five-asset inventory and checksum-before-execution downloaded Linux verification; no invented host/signing evidence | Complete: PR #101; official v0.3.1 verified |
 | MCAD-P15-010 | Showcase real CAD in the opening README gallery | Ten newly rendered, looping GIFs from checked-in examples; compact two-column gallery before installation, linked sources and exact reproducible commands, decoded animation/source-preservation checks and a bounded download size; reuse existing native rendering without new geometry or maturity credit | Complete upon qualifying PR merge |
+| MCAD-P15-011 | Prepare the part-library v0.4.0 release | Workspace/desktop/plugin/lock versions agree; reviewed release notes cover Phases 16–19, reader refusals and bounded scope; release remains unpublished until the tag matrix, packaged tutorials and downloaded asset verification pass | In review |
 
 **Completion definition:** each task has a single main-target PR, applicable
 examples/evals/docs, all four pre-push checks and all applicable CI. Tutorials
@@ -1184,4 +1185,4 @@ command parity audit.
 | MCAD-P19-002 | Shared library queries and `inspect_libraries` | One implementation for CLI, Agent, MCP and Tauri; unchanged `lib` output | Complete: PR #178 |
 | MCAD-P19-003 | Insert library parts | `plan/apply_library_insert` with verified volume, component reuse, refusals and history | Complete: PR #179 |
 | MCAD-P19-004 | Edit library overrides | `plan/apply_library_override` with before/after evidence, BOM line move, refusals and history | Complete: PR #180 |
-| MCAD-P19-005 | Desktop Libraries panel | Catalogue, search, insert form and override editor; parity audit and desktop smoke | In review |
+| MCAD-P19-005 | Desktop Libraries panel | Catalogue, search, insert form and override editor; parity audit and desktop smoke | Complete: PR #181 |
