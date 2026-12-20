@@ -149,7 +149,11 @@ an entry must be listed in its `checksums.json`, no file can be added to an
 entry without changing the pin. A document file edited
 without updating its `checksums.json` is refused when the entry is resolved
 for regeneration: the resolver hashes every entry file against its checksum
-before anything is loaded (see below). An edited `checksums.json` changes the
+before anything is loaded (see below). Entry files are hashed like document
+checksums (`opencad_core::document_file_sha256_hex`): a `.json` file is hashed
+with LF line endings, so a Git checkout that rewrites LF to CRLF (Windows
+`core.autocrlf`) still verifies, while other files are hashed byte for byte.
+An edited `checksums.json` changes the
 pin and is refused at resolution.
 
 ## Library components in regeneration (`opencad_assembly::library_resolve`)
