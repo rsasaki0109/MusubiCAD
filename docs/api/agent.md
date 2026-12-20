@@ -965,6 +965,17 @@ joins. Apply re-plans and commits through DesignPatch history; it returns the
 plan, the new revision and the history state. See
 [libraries.md](libraries.md#inserting-library-parts-plan_library_insert--apply_library_insert).
 
+`opencad.plan_library_override { path, edit }` and
+`opencad.apply_library_override { path, edit, history? }` (ADR-114 §4,
+MCAD-P19-004) edit one exposed-parameter override of a library instance.
+`edit` is `{ revision, instance, name, value }`; a literal `value` sets or
+replaces the override and `null` (or no `value`) removes it. The plan returns
+the DesignPatch, `no_op`, the instance's overrides, volume and bounds
+`before` and `after`, and the BOM lines it leaves (`bom_line_before`) and
+joins (`bom_line_after`). An unchanged value is a no-op: apply then writes
+nothing and returns the history unchanged. See
+[libraries.md](libraries.md#editing-overrides-plan_library_override--apply_library_override).
+
 ## DXF input: `opencad.inspect_dxf` / `opencad.import_dxf`
 
 Inspect parameters: `{ "dxf_path":"source.dxf" }`; returns declared version/unit

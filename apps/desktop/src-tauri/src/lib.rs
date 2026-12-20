@@ -57,6 +57,33 @@ fn apply_library_insert_cmd(
     .map_err(map_error)
 }
 
+/// Review a library override edit (ADR-114 §4, MCAD-P19-004).
+#[tauri::command]
+fn plan_library_override_cmd(
+    path: String,
+    edit: opencad_desktop::library_override::LibraryOverride,
+) -> Result<opencad_desktop::library_override::LibraryOverridePlan, String> {
+    opencad_desktop::library_override::plan_document_library_override(
+        std::path::Path::new(&path),
+        &edit,
+    )
+    .map_err(map_error)
+}
+
+#[tauri::command]
+fn apply_library_override_cmd(
+    path: String,
+    edit: opencad_desktop::library_override::LibraryOverride,
+    history: Option<DocumentHistory>,
+) -> Result<opencad_desktop::library_override::LibraryOverrideResult, String> {
+    opencad_desktop::library_override::apply_document_library_override(
+        std::path::Path::new(&path),
+        &edit,
+        history,
+    )
+    .map_err(map_error)
+}
+
 #[tauri::command]
 fn inspect_hole_creation_cmd(
     path: String,
@@ -423,6 +450,8 @@ fn run_gui() {
             inspect_libraries_cmd,
             plan_library_insert_cmd,
             apply_library_insert_cmd,
+            plan_library_override_cmd,
+            apply_library_override_cmd,
             preview_document_cmd,
             inspect_regeneration_cmd,
             inspect_parameter_intent_cmd,

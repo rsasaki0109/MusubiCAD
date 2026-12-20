@@ -360,3 +360,60 @@ fn library_insert_plans_through_mcp_and_applies_through_agent() {
         .as_str()
         .is_some_and(|m| m.contains("changed since it was inspected")));
 }
+
+#[test]
+fn library_override_plans_through_mcp_and_applies_through_agent() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let root = copy_example(dir.path());
+    let path = root.to_str().expect("path");
+    let revision = agent("opencad.inspect_libraries", json!({"path": path}))["result"]["revision"]
+        .as_str()
+        .expect("revision")
+        .to_string();
+    // The left bracket uses the defaults; 8 mm thickness moves it to a new line.
+    let edit = json!({
+        "revision": revision,
+        "instance": "instance:left",
+        "name": "thickness",
+        "value": "8 mm"
+    });
+    let before = fs::read(root.join("graph/assemblies.json")).expect("read");
+
+    let mcp = rpc(
+        "mcp",
+        json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+            "name": "plan_library_override",
+            "arguments": {"path": path, "edit": edit}
+        }}),
+    );
+    assert_eq!(mcp["result"]["isError"], false, "{mcp}");
+    let text = mcp["result"]["content"][0]["text"].as_str().expect("text");
+    let plan: Value = serde_json::from_str(text).expect("json");
+    assert_eq!(plan["no_op"], false);
+    assert_eq!(plan["bom_line_before"]["quantity_after"], 0);
+    assert_eq!(plan["bom_line_after"]["quantity_before"], 0);
+    assert_eq!(plan["bom_line_after"]["quantity_after"], 1);
+    assert_ne!(plan["after"]["volume_m3"], plan["before"]["volume_m3"]);
+    assert_eq!(
+        fs::read(root.join("graph/assemblies.json")).expect("read"),
+        before
+    );
+
+    let refused = agent(
+        "opencad.plan_library_override",
+        json!({"path": path, "edit": edit, "history": {}}),
+    );
+    assert_eq!(refused["error"]["code"], -32602, "{refused}");
+
+    let applied = agent(
+        "opencad.apply_library_override",
+        json!({"path": path, "edit": edit}),
+    );
+    assert_eq!(applied["result"]["history"]["can_undo"], true, "{applied}");
+    let after = agent("opencad.inspect_libraries", json!({"path": path}));
+    assert_eq!(after["result"]["revision"], applied["result"]["revision"]);
+    assert_eq!(
+        after["result"]["components"][0]["instances"][0]["parameter_overrides"],
+        json!({"thickness": "8 mm"})
+    );
+}

@@ -224,6 +224,9 @@ pub fn handle_agent_request_with_plugins(
         "opencad.plan_library_insert" | "opencad.apply_library_insert" => {
             handle_library_insert(request)
         }
+        "opencad.plan_library_override" | "opencad.apply_library_override" => {
+            handle_library_override(request)
+        }
         "opencad.inspect_dxf" => handle_inspect_dxf(request),
         "opencad.import_dxf" => handle_import_dxf(request),
         "opencad.import_stl" => handle_import_stl(request),
@@ -1340,6 +1343,50 @@ fn handle_library_insert(request: &JsonRpcRequest) -> JsonRpcResponse {
         plan_document_library_insert(path, &params.insert).and_then(to_json)
     } else {
         apply_document_library_insert(path, &params.insert, params.history).and_then(to_json)
+    };
+    match result {
+        Ok(value) => JsonRpcResponse::success(request.id.clone(), value),
+        Err(err) => JsonRpcResponse::error(
+            request.id.clone(),
+            JsonRpcError::application_error(err.to_string()),
+        ),
+    }
+}
+
+/// `opencad.plan_library_override` / `opencad.apply_library_override`
+/// (ADR-114 §4, MCAD-P19-004): the same verified override edit as the
+/// desktop app.
+fn handle_library_override(request: &JsonRpcRequest) -> JsonRpcResponse {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Params {
+        path: String,
+        edit: opencad_desktop::library_override::LibraryOverride,
+        history: Option<opencad_file::DocumentHistory>,
+    }
+    let params = match serde_json::from_value::<Params>(request.params.clone()) {
+        Ok(params) => params,
+        Err(err) => {
+            return JsonRpcResponse::error(
+                request.id.clone(),
+                JsonRpcError::invalid_params(err.to_string()),
+            );
+        }
+    };
+    use opencad_desktop::library_override::{
+        apply_document_library_override, plan_document_library_override,
+    };
+    let path = std::path::Path::new(&params.path);
+    let result = if request.method == "opencad.plan_library_override" {
+        if params.history.is_some() {
+            return JsonRpcResponse::error(
+                request.id.clone(),
+                JsonRpcError::invalid_params("plan_library_override does not take 'history'"),
+            );
+        }
+        plan_document_library_override(path, &params.edit).and_then(to_json)
+    } else {
+        apply_document_library_override(path, &params.edit, params.history).and_then(to_json)
     };
     match result {
         Ok(value) => JsonRpcResponse::success(request.id.clone(), value),
