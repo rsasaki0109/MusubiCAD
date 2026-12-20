@@ -12,7 +12,10 @@ export async function checkLibraryPanel({evaluate, until, partPath}) {
   const assembly = join(dirname(partPath), 'library_panel_assembly.ocad.d');
   rmSync(assembly, {recursive: true, force: true});
   cpSync(fixture, assembly, {recursive: true});
-  const source = () => readFileSync(join(assembly, 'graph', 'assemblies.json'), 'utf8');
+  // Compare with LF endings: a Windows checkout copies CRLF JSON, while Undo
+  // restores the canonical LF document.
+  const source = () =>
+    readFileSync(join(assembly, 'graph', 'assemblies.json'), 'utf8').replace(/\r\n/g, '\n');
   const $ = id => `document.getElementById(${JSON.stringify(id)})`;
   const statusIs = text => `document.getElementById("status").textContent===${JSON.stringify(text)}`;
   const idle = '!documentMutationBusy && !libraryControls.busy()';
