@@ -436,6 +436,32 @@ mod tests {
     }
 
     #[test]
+    fn crlf_checkouts_of_entry_json_still_verify() {
+        // Git with core.autocrlf (Windows) rewrites LF to CRLF in JSON. Entry
+        // files are checked like document checksums, so they still verify,
+        // while a real content change is still refused.
+        let (dir, _) = project();
+        let entry = dir.path().join("libs/basic/spacer.ocad.d");
+        let files = [
+            ("document.ocad.json", "{\n  \"id\": \"spacer\"\n}\n"),
+            ("graph/features.json", "[\n]\n"),
+        ];
+        write_entry(&entry, &files);
+        let table = pinned_table(dir.path());
+        for (name, text) in files {
+            write(&entry.join(name), &text.replace('\n', "\r\n"));
+        }
+        let resolver = LibraryResolver::new(dir.path(), table).expect("resolver");
+        let reference = LibraryRef::parse("basic:spacer").expect("ref");
+        resolver
+            .resolve_reference(&reference)
+            .expect("CRLF JSON verifies");
+        write(&entry.join("graph/features.json"), "[\r\n1\r\n]\r\n");
+        let fresh = LibraryResolver::new(dir.path(), pinned_table(dir.path())).expect("resolver");
+        assert!(fresh.resolve_reference(&reference).is_err());
+    }
+
+    #[test]
     fn tampered_entry_files_are_refused_before_loading() {
         let (dir, table) = project();
         // Edit a document file without touching checksums.json: the pin

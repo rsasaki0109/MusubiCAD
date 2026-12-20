@@ -1,6 +1,6 @@
 # ADR-114: Desktop part library panel
 
-Status: Accepted (implementation in progress: MCAD-P19-002 to P19-004 landed; P19-005 to follow)
+Status: Accepted (implemented by MCAD-P19-002 to P19-005)
 Date: 2026-12-19
 Roadmap: MCAD-P19-001 (this ADR); implementation tasks MCAD-P19-002 to P19-005
 

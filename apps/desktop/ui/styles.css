@@ -343,3 +343,12 @@ button:disabled:hover {
 #curve-removals label { display: flex; gap: 0.4rem; align-items: center; }
 .curve-intersection { fill: #fff; stroke: #135b96; stroke-width: 0.5; cursor: pointer; }
 .curve-intersection.chosen { fill: #f5a623; stroke: #674100; }
+#library-panel { margin-bottom: 14px; }
+#library-insert-form, #library-insert-preview, #library-override-form, #library-override-preview { border: 1px solid #596574; padding: 10px; margin-bottom: 14px; }
+#library-panel label:not([hidden]) { display: grid; gap: .2rem; margin-bottom: 6px; }
+#library-panel input, #library-panel select { width: 100%; box-sizing: border-box; }
+#library-panel fieldset { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; border: 1px solid #3c4652; margin: 0 0 8px; }
+#library-panel fieldset .library-unit { grid-column: 1 / -1; }
+#library-list { padding-left: 1.2rem; }
+.library-pin-stale { color: #f0b35a; }
+#library-entry-info, #library-insert-effect, #library-override-effect, #library-override-info, #library-unavailable { overflow-wrap: anywhere; }

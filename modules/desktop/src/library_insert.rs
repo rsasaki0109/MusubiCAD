@@ -200,6 +200,46 @@ pub(crate) fn regenerate<K: GeometryKernel>(
     )
 }
 
+/// Regenerate an assembly before and after a history step and refuse the step
+/// if any instance newly fails. Libraries are loaded when the project has a
+/// table.
+pub(crate) fn verify_assembly_step<K: GeometryKernel>(
+    path: &Path,
+    before: &OcadDocument,
+    after: &OcadDocument,
+    kernel: &K,
+) -> Result<()> {
+    let project_root = assembly_project_root(path);
+    let libraries = LibraryResolver::load_if_present(&project_root)?;
+    let report = |doc: &OcadDocument| -> Result<AssemblyRegenReport> {
+        let model = doc
+            .assembly
+            .as_ref()
+            .ok_or_else(|| invalid("assembly document is missing its assembly model"))?;
+        opencad_assembly::regenerate_assembly_with_libraries(
+            model,
+            &doc.metadata.id,
+            &project_root,
+            kernel,
+            &FeatureRegistry::with_defaults(),
+            &mut crate::preview::load_child_document,
+            libraries.as_ref(),
+        )
+    };
+    let before_failed = report(before)
+        .map(|r| failed_instances(&r))
+        .unwrap_or_default();
+    if let Some((id, message)) = failed_instances(&report(after)?)
+        .into_iter()
+        .find(|(id, _)| !before_failed.contains_key(id))
+    {
+        return Err(invalid(format!(
+            "the assembly would not regenerate: instance '{id}' failed: {message}"
+        )));
+    }
+    Ok(())
+}
+
 /// Occurrences of `component` with exactly `overrides` in the assembly,
 /// patterns expanded.
 pub(crate) fn line_quantity(

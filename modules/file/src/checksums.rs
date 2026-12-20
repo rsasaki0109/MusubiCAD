@@ -43,19 +43,7 @@ impl ChecksumManifest {
 }
 
 fn checksum_hex(path: &str, bytes: &[u8]) -> String {
-    if path.ends_with(".json") {
-        let canonical = bytes
-            .split(|byte| *byte == b'\n')
-            .flat_map(|line| {
-                let line = line.strip_suffix(b"\r").unwrap_or(line);
-                line.iter().copied().chain(std::iter::once(b'\n'))
-            })
-            .collect::<Vec<_>>();
-        let canonical = canonical.strip_suffix(b"\n").unwrap_or(&canonical).to_vec();
-        sha256_hex(&canonical)
-    } else {
-        sha256_hex(bytes)
-    }
+    opencad_core::document_file_sha256_hex(path, bytes)
 }
 
 pub fn hash_file(path: &Path) -> Result<String> {

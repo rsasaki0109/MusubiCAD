@@ -226,3 +226,46 @@ The five-placement MCP/Agent regression separately checks genuine authored
 constraints, actual solved inspection and independent fresh SI STL grading.
 The Mock tests use its existing genuine analytic primitives, never synthetic
 body-ID arithmetic. No schema, new constraint kind or sampler is admitted.
+
+## Libraries panel (P19-005)
+
+`apps/desktop/ui/library-controls.js` adds the ADR-114 Libraries panel for
+assembly documents. It loads `inspect_libraries_cmd` with the other document
+inspections; a part or drawing is refused by the backend, which hides the
+panel. The panel shows:
+
+- each table library with its pin status. A stale pin shows the
+  `musubicad lib pin <nickname>` command to run after review; the panel never
+  re-pins;
+- the catalogue, filtered in the frontend by reference, description and tags;
+- an insert form: name, position X/Y/Z with a length unit, rotation about
+  global X, then Y, then Z with an angle unit, and one control per exposed
+  parameter (a list for allowed values, a text field showing the range
+  otherwise; empty means the library default). Review calls
+  `plan_library_insert_cmd`, and Insert calls `apply_library_insert_cmd`;
+- an override editor for a selected library instance: parameter and value
+  (empty or "Library default" removes the override). Review calls
+  `plan_library_override_cmd`; Apply calls `apply_library_override_cmd` and is
+  disabled for a no-op.
+
+Bare numbers in the position and rotation fields get the selected unit; a
+value that already names a unit is sent as typed. Any form, selection,
+search, sketch or feature change, Escape, or a document reload cancels a
+review. Late IPC results are discarded by sequence, path, load and revision
+checks. Selections survive a reload of the same document. The frontend never
+edits source JSON, computes placements or regenerates geometry.
+
+Desktop Undo/Redo now verify an assembly step by regenerating the assembly
+with its project libraries, refusing a step that newly breaks an instance;
+parts keep the feature editor's native verification.
+
+Both native drivers append
+[the library panel helper](../../tools/library_panel_ui_checks.mjs). It copies
+`fastened_plate` beside the disposable part and, through the real product forms
+and IPC, checks the pin and catalogue, a read-only insert review with the
+analytic screw volume (118.39 mm³) and BOM line, review invalidation, Insert,
+assembly Undo/Redo, an out-of-range refusal, an override review that moves the
+screw to the 12 mm line, its Apply and a no-op, and that a part hides the
+panel.
+
+![Libraries panel with a reviewed screw insert](../assets/desktop-library-panel.png)

@@ -23,7 +23,7 @@ pub use id::{
     SketchId, TopoRefId, ViewId,
 };
 pub use manifest::OcadManifest;
-pub use serialize::{sha256_hex, sorted_map, to_pretty_json};
+pub use serialize::{document_file_sha256_hex, sha256_hex, sorted_map, to_pretty_json};
 pub use transaction::{Transaction, TransactionAction, TransactionLog};
 pub use units::{Angle, Density, DensityUnit, Expression, Length, LengthUnit, Mass, MassUnit};
 pub use validation::{ValidationLevel, ValidationMessage, ValidationReport};

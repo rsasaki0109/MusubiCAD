@@ -1,5 +1,14 @@
 # Desktop editing ownership
 
+P19-005 / [ADR-114](../adr/ADR-114-desktop-part-library-panel.md) adds the
+Libraries panel for assemblies. `library-controls.js` holds only disposable
+form, search and review state. `opencad_desktop::libraries`,
+`library_insert` and `library_override` own the catalogue, pin checks, override
+admission, placement maths, assembly regeneration, BOM evidence, file
+publication and history; Tauri, Agent and MCP share them. Re-pinning stays a
+reviewed `musubicad lib pin` command. Desktop Undo/Redo verify an assembly step
+by regenerating it with its project libraries.
+
 P17-012 / [ADR-111](../adr/ADR-111-reviewed-native-hole-controls.md) adds usable
 standard-hole controls. `hole_creation` lists current source/physical stock,
 owned entry and existing exact-circle choices; typed plan/apply creates one

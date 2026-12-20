@@ -271,7 +271,9 @@ impl FsLibrarySource {
                     "cannot read library entry file '{entry_path}/{file}': {err}"
                 ))
             })?;
-            if sha256_hex(&bytes) != *expected {
+            // The same line-ending rule as document checksums: a Windows
+            // checkout with CRLF JSON still matches the pinned entry.
+            if opencad_core::document_file_sha256_hex(file, &bytes) != *expected {
                 return Err(OpenCadError::validation(format!(
                     "library entry file '{entry_path}/{file}' does not match its checksum"
                 )));

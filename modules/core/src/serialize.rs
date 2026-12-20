@@ -39,9 +39,42 @@ pub fn sha256_hex(data: &[u8]) -> String {
     digest.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// The checksum of one file of an expanded `.ocad.d` document, as recorded
+/// in its `checksums.json`. JSON files are hashed with CRLF line endings
+/// normalized to LF, so a Git checkout with `core.autocrlf` still verifies;
+/// other files are hashed byte for byte.
+pub fn document_file_sha256_hex(path: &str, bytes: &[u8]) -> String {
+    if path.ends_with(".json") {
+        let canonical = bytes
+            .split(|byte| *byte == b'\n')
+            .flat_map(|line| {
+                let line = line.strip_suffix(b"\r").unwrap_or(line);
+                line.iter().copied().chain(std::iter::once(b'\n'))
+            })
+            .collect::<Vec<_>>();
+        let canonical = canonical.strip_suffix(b"\n").unwrap_or(&canonical);
+        sha256_hex(canonical)
+    } else {
+        sha256_hex(bytes)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn document_file_checksums_ignore_crlf_in_json_only() {
+        let lf = document_file_sha256_hex("graph/a.json", b"{\n  \"a\": 1\n}\n");
+        assert_eq!(
+            document_file_sha256_hex("graph/a.json", b"{\r\n  \"a\": 1\r\n}\r\n"),
+            lf
+        );
+        assert_ne!(
+            document_file_sha256_hex("mesh.bin", b"a\r\nb"),
+            document_file_sha256_hex("mesh.bin", b"a\nb")
+        );
+    }
     use serde::Deserialize;
 
     #[derive(Serialize, Deserialize, PartialEq, Debug)]

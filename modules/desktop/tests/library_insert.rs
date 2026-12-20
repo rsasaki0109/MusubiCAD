@@ -299,3 +299,27 @@ fn apply_writes_one_instance_and_undo_restores_the_source() {
     history.undo(&mut doc).unwrap();
     assert_eq!(doc.assembly, original.assembly);
 }
+
+#[test]
+fn desktop_undo_and_redo_accept_assembly_library_edits() {
+    // The Tauri Undo/Redo buttons call these helpers; they must handle an
+    // assembly, not only parts.
+    use opencad_desktop::{redo_document_with_history, undo_document_with_history};
+    let (_dir, path) = plate_copy();
+    let original = read_ocad(&path).unwrap();
+    let insert = screw(
+        &path,
+        ["90 mm", "10 mm", "9 mm"],
+        Some(["180 deg", "0 deg", "0 deg"]),
+    );
+    let result = apply_document_library_insert(&path, &insert, None).unwrap();
+    let inserted = read_ocad(&path).unwrap();
+    let text = path.to_str().unwrap();
+
+    let undone = undo_document_with_history(text, result.history.history.clone()).unwrap();
+    assert!(undone.can_redo);
+    assert_eq!(read_ocad(&path).unwrap().assembly, original.assembly);
+    let redone = redo_document_with_history(text, undone.history).unwrap();
+    assert!(redone.can_undo);
+    assert_eq!(read_ocad(&path).unwrap().assembly, inserted.assembly);
+}
