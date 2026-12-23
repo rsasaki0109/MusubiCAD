@@ -82,6 +82,9 @@ geometry credit is implied.
    mass), `no_assembly_interference`, `drawing_changed {expected}`.
 3. `patch_dry_run` with `{path, patch}`. Read:
    - `validation.messages`: errors name every missing or dependent ID.
+     A `sketch_under_constrained` warning means the edit can skew that
+     sketch, even when mass and volume look right: add the missing
+     constraints. `validate_document` lists these for the whole document.
    - `verification.passed`; on failure `verification.error` names the
      feature that stopped regenerating (for example
      `feature 'feature:bearing_bore': ... got 0` means the cut removed the

@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use opencad_ai::ensure_patch_valid;
-use opencad_core::Result;
+use opencad_core::{Result, ValidationLevel, ValidationMessage};
 use opencad_file::{
     apply_patch_to_document, dry_run_patch_document, read_ocad, write_ocad, OcadDocument,
 };
@@ -48,12 +48,25 @@ pub fn apply_patch_file(doc: &mut OcadDocument, patch_path: &str) -> Result<()> 
     apply_patch_to_document(doc, &patch)
 }
 
+/// Print warnings to stderr, so stdout stays usable for scripts.
+pub fn print_warnings(messages: &[ValidationMessage]) {
+    for message in messages {
+        if message.level == ValidationLevel::Warning {
+            eprintln!("warning: {}", message.message);
+        }
+    }
+}
+
 /// Apply or dry-run a patch against a `.ocad` document.
 pub fn patch_document_with_options(args: &PatchArgs) -> Result<()> {
     let before = read_ocad(&args.doc_path)?;
     let patch = read_patch_file(&args.patch_path)?;
     let report = dry_run_patch_document(&before, &patch);
     ensure_patch_valid(&report)?;
+    // `--json` alone already prints the whole report, warnings included.
+    if !(args.options.dry_run && args.options.json && !args.options.geometry) {
+        print_warnings(&report.validation.messages);
+    }
 
     if args.options.dry_run
         && crate::review::requires_physical_feature_verification(&before, &patch)

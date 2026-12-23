@@ -29,9 +29,9 @@ echo '{"jsonrpc":"2.0","id":1,"method":"opencad.inspect","params":{"path":"brack
 | Method | Params | Result |
 |---|---|---|
 | `opencad.inspect` | `{ path }` | document summary |
-| `opencad.validate` | `{ path }` | `{ valid, path }` |
+| `opencad.validate` | `{ path }` | `{ valid, path, warnings }`; see [Under-constrained sketches](#under-constrained-sketches) |
 | `opencad.patch_dry_run_document` | `{ path, patch, verify? }` | `{ validation, diff, impact, verification? }` |
-| `opencad.patch_apply_document` | `{ path, patch, history?, verify? }` | `{ patched, history, can_undo, can_redo, verification? }` |
+| `opencad.patch_apply_document` | `{ path, patch, history?, verify? }` | `{ patched, history, can_undo, can_redo, warnings, verification? }` |
 | `opencad.history_undo_document` | `{ path, history }` | `{ history, can_undo, can_redo }` |
 | `opencad.history_redo_document` | `{ path, history }` | `{ history, can_undo, can_redo }` |
 | `opencad.regen_document` | `{ path }` | `RegenResult` |
@@ -658,15 +658,22 @@ Rules shared by every structural operation:
 
   For example, setting `thickness` to `0 mm` fails at dry-run and names every
   affected feature. Suppressed features are skipped.
-- **Under-constrained sketches.** Dry-run adds a `sketch_under_constrained`
+- <a id="under-constrained-sketches"></a>**Under-constrained sketches.** Dry-run adds a `sketch_under_constrained`
   warning, targeting the sketch ID, for a sketch that still has degrees of
   freedom after solving with the new parameter values. It checks only
   sketches the patch adds or edits, and sketches that use a parameter whose
   value changes.
 
   Warnings do not reject the patch. They flag geometry that can move or skew
-  on a later edit: for example, the bracket's base sketch, which only its
-  side lengths constrain, warns when `width` changes.
+  on a later edit: for example, a rectangle that only its side lengths
+  constrain warns when `width` changes. Volume and mass checks can miss such
+  a change, because a shifted profile may keep its volume.
+
+  `opencad.patch_apply_document` returns the same warnings in `warnings`.
+  `opencad.validate` lists every under-constrained sketch in the document
+  that has at least one dimension driven by a parameter. The CLI prints them
+  to stderr as `warning: ...` for `patch` and `validate`; the exit code does
+  not change.
 - **Limits.** A patch holds at most 10,000 operations.
 - **Complete state required.** Structural operations run only through
   `build_patch_candidate` / `DesignPatch::apply_to_state` and the document,

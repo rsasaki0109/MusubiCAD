@@ -161,7 +161,6 @@ const PARAMETER_CHANGE_TOLERANCE: f64 = 1e-12;
 /// not produce warnings on unrelated edits.
 fn sketch_freedom_warnings(before: &DesignState, after: &DesignState) -> Vec<ValidationMessage> {
     use opencad_graph::{evaluate_param_graph, parameter_names_in_expr};
-    use opencad_sketch::SolveState;
 
     let Ok(values) = evaluate_param_graph(&after.parameters) else {
         return Vec::new();
@@ -200,24 +199,64 @@ fn sketch_freedom_warnings(before: &DesignState, after: &DesignState) -> Vec<Val
         if !edited && !driven {
             continue;
         }
-        if let Ok(SolveState::UnderConstrained { dof }) =
-            opencad_feature::sketch_solve_state(sketch, &values)
-        {
-            warnings.push(
-                ValidationMessage::warning(
-                    "sketch_under_constrained",
-                    format!(
-                        "sketch '{}' has {dof} remaining degrees of freedom; a parameter edit can \
-                         move or skew it. Constrain edges horizontal/vertical and add the missing \
-                         dimensions or coincidences.",
-                        sketch.id
-                    ),
-                )
-                .with_target(sketch.id.as_str()),
-            );
-        }
+        warnings.extend(sketch_freedom_warning(sketch, &values));
     }
     warnings
+}
+
+/// Warning for one sketch that keeps degrees of freedom once solved.
+fn sketch_freedom_warning(
+    sketch: &opencad_sketch::Sketch,
+    values: &indexmap::IndexMap<String, f64>,
+) -> Option<ValidationMessage> {
+    let Ok(opencad_sketch::SolveState::UnderConstrained { dof }) =
+        opencad_feature::sketch_solve_state(sketch, values)
+    else {
+        return None;
+    };
+    // A bare rectangle entity has no solver variables: its corners follow its
+    // own origin and size, so nothing is left to move.
+    if dof < 1 {
+        return None;
+    }
+    let noun = if dof == 1 { "degree" } else { "degrees" };
+    Some(
+        ValidationMessage::warning(
+            "sketch_under_constrained",
+            format!(
+                "sketch '{}' has {dof} remaining {noun} of freedom; a parameter edit can \
+                 move or skew it. Constrain edges horizontal/vertical and add the missing \
+                 dimensions or coincidences.",
+                sketch.id
+            ),
+        )
+        .with_target(sketch.id.as_str()),
+    )
+}
+
+/// Warnings about a complete design state that is valid as it stands.
+///
+/// Reports under-constrained sketches with at least one dimension driven by a
+/// parameter: changing that parameter re-solves the sketch, which can move or
+/// skew whatever its constraints leave free.  Sketches without such a
+/// dimension are not reported.
+pub fn design_state_warnings(state: &DesignState) -> Vec<ValidationMessage> {
+    let Ok(values) = opencad_graph::evaluate_param_graph(&state.parameters) else {
+        return Vec::new();
+    };
+    state
+        .sketches
+        .iter()
+        .filter(|sketch| {
+            sketch
+                .constraints
+                .iter()
+                .filter_map(|constraint| constraint.expression())
+                .flat_map(|expr| opencad_graph::parameter_names_in_expr(expr.as_str()))
+                .any(|name| values.contains_key(&name))
+        })
+        .filter_map(|sketch| sketch_freedom_warning(sketch, &values))
+        .collect()
 }
 
 /// Validate that a patch can be applied and evaluated against a parameter graph.

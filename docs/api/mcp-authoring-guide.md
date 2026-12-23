@@ -33,6 +33,7 @@ This guide is served to MCP clients as the resource
    A `sketch_under_constrained` warning means that sketch can skew on a
    later parameter edit. Add horizontal/vertical and dimension constraints
    until the warning disappears.
+   `validate_document` lists the same warnings for a whole document.
 4. Optionally, `review_patch` writes a before/after HTML review with images
    and mass and bounds changes.
 5. `patch_apply` validates and verifies the patch again and writes the

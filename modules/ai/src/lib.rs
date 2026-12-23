@@ -71,8 +71,8 @@ pub use state::{
     DESIGN_STATE_REVISION_VERSION_V1, DESIGN_STATE_REVISION_VERSION_V2,
 };
 pub use validation::{
-    build_patch_candidate, dry_run_patch, dry_run_patch_state, dry_run_patch_state_with_context,
-    ensure_patch_valid, validate_design_state, PatchDryRunReport,
+    build_patch_candidate, design_state_warnings, dry_run_patch, dry_run_patch_state,
+    dry_run_patch_state_with_context, ensure_patch_valid, validate_design_state, PatchDryRunReport,
 };
 
 mod offset;

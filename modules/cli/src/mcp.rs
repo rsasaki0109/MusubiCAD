@@ -117,7 +117,7 @@ fn tools() -> Vec<Tool> {
         },
         Tool {
             name: "validate_document",
-            description: "Validate a document's schema and checksums.",
+            description: "Validate a document's schema and checksums, and warn about sketches that a parameter edit can move or skew.",
             handler: Handler::Agent("opencad.validate"),
             schema: path_schema,
         },

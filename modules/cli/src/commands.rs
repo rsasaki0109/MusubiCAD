@@ -116,8 +116,9 @@ fn cmd_validate(path: Option<&str>) -> Result<()> {
     let path = path.ok_or_else(|| {
         opencad_core::OpenCadError::validation("usage: musubicad validate <path>")
     })?;
-    validate_ocad(path)?;
+    let doc = validate_ocad(path)?;
     println!("valid: {path}");
+    crate::patch::print_warnings(&opencad_file::document_warnings(&doc));
     Ok(())
 }
 
