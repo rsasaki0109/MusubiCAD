@@ -15,6 +15,7 @@ See [apps/desktop/README.md](../../apps/desktop/README.md) and the
 | `inspect_document(path)` | Document metadata summary |
 | `regenerate_document(path)` | Read-only OCCT regeneration report for a part |
 | `list_document_parameters(path)` | Parameter expressions + evaluated mm values |
+| `list_document_warnings(path)` | Sketches a parameter edit can move or skew, shown above the parameter list |
 | `set_document_parameter(path, id, expr)` | Compatibility update through a validated DesignPatch (without retained history) |
 | `set_document_parameter_with_history(path, id, expr, history?)` | Update one parameter and return opaque backend history state |
 | `undo_document_with_history(path, history)` | Restore the validated previous full-document snapshot |

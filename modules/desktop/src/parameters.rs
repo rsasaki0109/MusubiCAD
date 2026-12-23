@@ -68,6 +68,12 @@ pub fn list_document_parameters(path: &str) -> Result<Vec<ParameterRow>> {
     Ok(rows)
 }
 
+/// Warnings about the document on disk, such as sketches that a parameter
+/// edit can move or skew.  The same list as `opencad.validate` returns.
+pub fn list_document_warnings(path: &str) -> Result<Vec<opencad_core::ValidationMessage>> {
+    Ok(opencad_file::document_warnings(&read_ocad(path)?))
+}
+
 /// Set a parameter through the shared DesignPatch/file transaction boundary.
 ///
 /// This compatibility wrapper intentionally does not retain history. Desktop
@@ -187,6 +193,44 @@ mod tests {
     use crate::fixture::write_bracket_fixture_at;
     use opencad_file::read_ocad;
     use tempfile::tempdir;
+
+    #[test]
+    fn warnings_follow_the_document_through_edit_and_undo() {
+        let dir = tempdir().expect("tempdir");
+        let path = dir.path().join("bracket.ocad.d");
+        write_bracket_fixture_at(&path);
+        let path = path.to_str().expect("path");
+        assert!(list_document_warnings(path).expect("warnings").is_empty());
+
+        // Drop one shape constraint: the parameter-driven outline can skew.
+        let mut doc = read_ocad(path).expect("read");
+        let sketch = doc
+            .sketches
+            .iter_mut()
+            .find(|sketch| sketch.id.as_str() == "sketch:base")
+            .expect("base sketch");
+        let vertical = sketch
+            .constraints
+            .iter()
+            .position(|item| matches!(item, opencad_sketch::Constraint::Vertical { .. }))
+            .expect("vertical constraint");
+        sketch.constraints.remove(vertical);
+        write_ocad(path, &doc).expect("write");
+
+        let assert_warned = || {
+            let warnings = list_document_warnings(path).expect("warnings");
+            assert_eq!(warnings.len(), 1, "{warnings:?}");
+            assert_eq!(warnings[0].code, "sketch_under_constrained");
+            assert_eq!(warnings[0].target_id.as_deref(), Some("sketch:base"));
+        };
+        assert_warned();
+        // A warning does not block the edit, and stays while its cause does.
+        let state =
+            set_document_parameter_with_history(path, "param:width", "81 mm", None).expect("edit");
+        assert_warned();
+        undo_document_with_history(path, state.history).expect("undo");
+        assert_warned();
+    }
 
     #[test]
     fn lists_bracket_parameters_in_evaluation_order() {

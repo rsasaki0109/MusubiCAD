@@ -14,6 +14,7 @@ const regenerationInfo = document.getElementById("regeneration-info");
 const intentInfo = document.getElementById("intent-info");
 const intentHint = document.getElementById("intent-hint");
 const parametersPanel = document.getElementById("parameters");
+const warningsPanel = document.getElementById("document-warnings");
 const templateSelect = document.getElementById("template-select");
 const openBtn = document.getElementById("open-btn");
 const refreshBtn = document.getElementById("refresh-btn");
@@ -629,6 +630,17 @@ function renderParameters(rows) {
   }
 }
 
+// Show backend warnings as they are; the UI decides nothing about them.
+function renderWarnings(warnings) {
+  warningsPanel.replaceChildren();
+  for (const warning of warnings) {
+    const item = document.createElement("li");
+    item.textContent = `Warning: ${warning.message}`;
+    warningsPanel.append(item);
+  }
+  warningsPanel.hidden = warnings.length === 0;
+}
+
 async function loadParameters() {
   if (!currentPath) {
     renderParameters([]);
@@ -660,6 +672,7 @@ async function loadDocument(path, options = {}) {
   renderSketchCreation(null);
   holeControls.render(null);
   libraryControls.render(null);
+  renderWarnings([]);
   cancelFeatureReview();
   clearSketchDraft();
   currentPath = path;
@@ -670,7 +683,7 @@ async function loadDocument(path, options = {}) {
 
   // A document that no longer regenerates has no preview, but its info,
   // parameters, and regeneration inspection still load so it can be repaired.
-  const [inspectResult, previewResult, regenerationResult, parametersResult, featuresResult, sketchesResult, sketchCreationResult, holesResult, librariesResult] =
+  const [inspectResult, previewResult, regenerationResult, parametersResult, featuresResult, sketchesResult, sketchCreationResult, holesResult, librariesResult, warningsResult] =
     await Promise.allSettled([
       invoke("inspect_document_cmd", { path }),
       invoke("preview_document_cmd", { path }),
@@ -683,6 +696,7 @@ async function loadDocument(path, options = {}) {
       invoke("inspect_sketch_creation_cmd", { path }),
       invoke("inspect_hole_creation_cmd", { path }),
       invoke("inspect_libraries_cmd", { path }),
+      invoke("list_document_warnings_cmd", { path }),
     ]);
   if (loadSequence !== documentLoadSequence || currentPath !== path) return;
   renderSketchEditor(sketchesResult.status === "fulfilled" ? sketchesResult.value : null);
@@ -717,6 +731,8 @@ async function loadDocument(path, options = {}) {
   } else if (parametersResult.status === "rejected") {
     renderParameters([]);
   }
+
+  renderWarnings(warningsResult.status === "fulfilled" ? warningsResult.value : []);
 
   clearSelection();
   clearIntent();
