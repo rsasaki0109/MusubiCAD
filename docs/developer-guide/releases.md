@@ -100,6 +100,7 @@ Both archive tutorials passed on all four native tag platforms; this does not
 provide additional Cursor/authenticated Gemini evidence or desktop signatures.
 
 v0.4.0 is prepared by MCAD-P15-011: versions agree and the
-[release notes](../releases/v0.4.0.md) are merged. It is not published
+[release notes](../releases/v0.4.0.md) are merged. MCAD-P15-017 extends the
+notes with MCAD-P15-012 to P15-016, so tag a `main` commit that includes them. It is not published
 until its tag passes every native gate and the official assets are verified
 after download.
