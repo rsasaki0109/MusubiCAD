@@ -17,7 +17,9 @@ body milestones:
 6. mirrored mounting-ear union and mirrored mounting-hole cut.
 
 Use `opencad_graph::robot_joint_housing_parameters()` for its 19 explicit-unit
-parameters. Call `PartModel::regenerate()` with a `FeatureRegistry` and a
+parameters. All sketches are fully constrained: `width` and `height` resize the
+base plate about the hub axis, and the mounting ears and their holes follow the
+plate edge. Call `PartModel::regenerate()` with a `FeatureRegistry` and a
 `GeometryKernel`; generated bodies remain disposable outputs of the Design
 Graph.
 

@@ -1341,10 +1341,76 @@ pub fn robot_joint_actuator_housing() -> Result<PartModel> {
 
     use crate::pattern::{CircularPatternFeature, MirrorPatternFeature};
 
+    /// What stays put when a rectangle's size changes. The anchor point comes
+    /// first in the sketch, because the solver holds the first point fixed.
+    /// Documents sort entities by ID, so `_anchor` must also sort first.
+    enum RectangleAnchor<'a> {
+        /// The rectangle grows about its center.
+        Center,
+        /// The rectangle grows in +X from its left edge, centered in Y.
+        LeftEdge,
+        /// The right edge stays a parametric distance left of the anchor,
+        /// centered on it in Y; the rectangle grows in -X.
+        RightEdgeAt {
+            anchor: [f64; 2],
+            distance_expr: &'a str,
+        },
+    }
+
+    fn construction_point(id: &str, at: [f64; 2]) -> Result<SketchEntity> {
+        Ok(SketchEntity::Point(PointEntity {
+            base: EntityBase {
+                id: EntityId::new(id)?,
+                construction: true,
+            },
+            x: Coord::literal(at[0]),
+            y: Coord::literal(at[1]),
+        }))
+    }
+
+    fn construction_line(id: &str, start: &str, end: &str) -> Result<SketchEntity> {
+        Ok(SketchEntity::Line(LineEntity {
+            base: EntityBase {
+                id: EntityId::new(id)?,
+                construction: true,
+            },
+            start: EntityId::new(start)?,
+            end: EntityId::new(end)?,
+        }))
+    }
+
+    /// Hold `end` a parametric distance from the anchor along X.
+    fn offset_from_anchor(
+        sketch: &mut Sketch,
+        prefix: &str,
+        end: &str,
+        distance_expr: &str,
+    ) -> Result<()> {
+        let line = format!("ent:{prefix}_offset");
+        sketch.add_entity(construction_line(
+            &line,
+            &format!("ent:{prefix}_anchor"),
+            end,
+        )?)?;
+        sketch.add_constraint(Constraint::Horizontal {
+            id: ConstraintId::new(format!("con:{prefix}_offset_horizontal"))?,
+            line: EntityId::new(&line)?,
+        })?;
+        sketch.add_constraint(Constraint::Distance {
+            id: ConstraintId::new(format!("con:{prefix}_offset"))?,
+            target: DistanceTarget::LineLength {
+                line: EntityId::new(&line)?,
+            },
+            expr: Expression::new(distance_expr)?,
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn rectangle_sketch(
         id: &str,
         name: &str,
         prefix: &str,
+        anchor: RectangleAnchor<'_>,
         origin: [f64; 2],
         initial_size: [f64; 2],
         width_expr: &str,
@@ -1363,6 +1429,14 @@ pub fn robot_joint_actuator_housing() -> Result<PartModel> {
             format!("ent:{prefix}_e3"),
         ];
         let mut sketch = Sketch::new(SketchId::new(id)?, name, Workplane::xy());
+        let mid_y = origin[1] + initial_size[1] / 2.0;
+        let anchor_id = format!("ent:{prefix}_anchor");
+        let anchor_at = match &anchor {
+            RectangleAnchor::Center => [origin[0] + initial_size[0] / 2.0, mid_y],
+            RectangleAnchor::LeftEdge => [origin[0], mid_y],
+            RectangleAnchor::RightEdgeAt { anchor, .. } => *anchor,
+        };
+        sketch.add_entity(construction_point(&anchor_id, anchor_at)?)?;
         for (corner_id, x, y) in [
             (&corners[0], origin[0], origin[1]),
             (&corners[1], origin[0] + initial_size[0], origin[1]),
@@ -1410,6 +1484,37 @@ pub fn robot_joint_actuator_housing() -> Result<PartModel> {
                 line: EntityId::new(&edges[1])?,
             },
             expr: Expression::new(height_expr)?,
+        })?;
+        for (index, edge) in edges.iter().enumerate() {
+            let id = ConstraintId::new(format!("con:{prefix}_e{index}_direction"))?;
+            let line = EntityId::new(edge)?;
+            sketch.add_constraint(if index % 2 == 0 {
+                Constraint::Horizontal { id, line }
+            } else {
+                Constraint::Vertical { id, line }
+            })?;
+        }
+        let (point, line) = match anchor {
+            RectangleAnchor::Center => {
+                let diagonal = format!("ent:{prefix}_diagonal");
+                sketch.add_entity(construction_line(&diagonal, &corners[0], &corners[2])?)?;
+                (anchor_id, diagonal)
+            }
+            RectangleAnchor::LeftEdge => (anchor_id, edges[3].clone()),
+            RectangleAnchor::RightEdgeAt { distance_expr, .. } => {
+                let middle = format!("ent:{prefix}_right_middle");
+                sketch.add_entity(construction_point(
+                    &middle,
+                    [origin[0] + initial_size[0], mid_y],
+                )?)?;
+                offset_from_anchor(&mut sketch, prefix, &middle, distance_expr)?;
+                (middle, edges[1].clone())
+            }
+        };
+        sketch.add_constraint(Constraint::Midpoint {
+            id: ConstraintId::new(format!("con:{prefix}_centered"))?,
+            point: EntityId::new(point)?,
+            line: EntityId::new(line)?,
         })?;
         Ok(sketch)
     }
@@ -1473,6 +1578,7 @@ pub fn robot_joint_actuator_housing() -> Result<PartModel> {
             "sketch:joint_base",
             "Actuator Base",
             "joint_base",
+            RectangleAnchor::Center,
             [0.0, 0.0],
             [0.140, 0.110],
             "width",
@@ -1707,6 +1813,7 @@ pub fn robot_joint_actuator_housing() -> Result<PartModel> {
             "sketch:rib",
             "Radial Rib Tool",
             "rib",
+            RectangleAnchor::LeftEdge,
             [center[0] - 0.002, center[1] - 0.0035],
             [0.038, 0.007],
             "rib_length",
@@ -1750,6 +1857,11 @@ pub fn robot_joint_actuator_housing() -> Result<PartModel> {
             "sketch:mounting_ear",
             "Mounting Ear Tool",
             "mounting_ear",
+            // Each ear overlaps the base plate edge by 3 mm at any plate width.
+            RectangleAnchor::RightEdgeAt {
+                anchor: center,
+                distance_expr: "width / 2 - 3 mm",
+            },
             [-0.019, center[1] - 0.017],
             [0.022, 0.034],
             "mounting_ear_width",
@@ -1787,15 +1899,32 @@ pub fn robot_joint_actuator_housing() -> Result<PartModel> {
     model.add_dependency("feature:mounting_ear_tool", "feature:mounting_ears")?;
     model.add_dependency("feature:radial_ribs", "feature:mounting_ears")?;
 
+    // The hole stays in the middle of the ear. Its anchor point comes first.
+    let ear_hole = circle_sketch(
+        "sketch:mounting_hole",
+        "Mounting Hole Tool",
+        "mounting_hole",
+        [-0.008, center[1]],
+        "mounting_hole_diameter / 2",
+    )?;
+    let mut mounting_hole =
+        Sketch::new(ear_hole.id.clone(), ear_hole.name.clone(), Workplane::xy());
+    mounting_hole.add_entity(construction_point("ent:mounting_hole_anchor", center)?)?;
+    for entity in ear_hole.entities {
+        mounting_hole.add_entity(entity)?;
+    }
+    for constraint in ear_hole.constraints {
+        mounting_hole.add_constraint(constraint)?;
+    }
+    offset_from_anchor(
+        &mut mounting_hole,
+        "mounting_hole",
+        "ent:mounting_hole_center",
+        "width / 2 - 3 mm + mounting_ear_width / 2",
+    )?;
     add_sketch_feature(
         &mut model,
-        circle_sketch(
-            "sketch:mounting_hole",
-            "Mounting Hole Tool",
-            "mounting_hole",
-            [-0.008, center[1]],
-            "mounting_hole_diameter / 2",
-        )?,
+        mounting_hole,
         "feature:sketch_mounting_hole",
         "Mounting Hole Sketch",
     )?;

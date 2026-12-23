@@ -9,7 +9,7 @@ Ready-to-use MusubiCAD documents and Agent API requests.
 | `robot_arm_assembly.ocad.d` | `musubicad new <path> robot-arm` | 4-part articulated arm: base turret, upper link, forearm link, wrist gripper; 3 concentric joints via connectors and mates |
 | `six_axis_arm.ocad.d` | generated example | 7-part six-axis arm: turntable yaw, shoulder and elbow pitch, wrist roll and pitch, flange roll; 12 connectors, 6 revolute joints with limits |
 | `robot_arm_assembly_drawing.ocad.d` | generated example | A4 front-view drawing of the arm assembly with a model-driven 160 mm upper-arm dimension |
-| `robot_joint_actuator.ocad.d` | `musubicad new <path> robot-joint` | 22 nodes: stepped hubs, shaft/counterbore cuts, 8-hole PCD, 6 ribs, mirrored ears and holes |
+| `robot_joint_actuator.ocad.d` | `musubicad new <path> robot-joint` | 22 nodes: stepped hubs, shaft/counterbore cuts, 8-hole PCD, 6 ribs, mirrored ears and holes; the plate resizes about the hub axis and the ears follow its edge |
 | `bearing_carrier.ocad.d` | `musubicad new <path> bearing-carrier` | Base extrude, joined hub, through bore, four-hole circular cut pattern |
 | `bracket.ocad.d` | `musubicad new <path>` | Sketch, extrude, hole (`face_ref`) |
 | `semantic_bracket_drawing.ocad.d` | `musubicad new <path> drawing` plus semantic dimension patch | A4 front view with an 80 mm width bound to the referenced part's semantic edge; parameter edits update the measurement |

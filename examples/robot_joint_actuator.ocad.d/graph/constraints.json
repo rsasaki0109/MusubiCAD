@@ -12,6 +12,47 @@
     {
       "sketch_id": "sketch:joint_base",
       "constraint": {
+        "type": "midpoint",
+        "id": "con:joint_base_centered",
+        "point": "ent:joint_base_anchor",
+        "line": "ent:joint_base_diagonal"
+      }
+    },
+    {
+      "sketch_id": "sketch:joint_base",
+      "constraint": {
+        "type": "horizontal",
+        "id": "con:joint_base_e0_direction",
+        "line": "ent:joint_base_e0"
+      }
+    },
+    {
+      "sketch_id": "sketch:joint_base",
+      "constraint": {
+        "type": "vertical",
+        "id": "con:joint_base_e1_direction",
+        "line": "ent:joint_base_e1"
+      }
+    },
+    {
+      "sketch_id": "sketch:joint_base",
+      "constraint": {
+        "type": "horizontal",
+        "id": "con:joint_base_e2_direction",
+        "line": "ent:joint_base_e2"
+      }
+    },
+    {
+      "sketch_id": "sketch:joint_base",
+      "constraint": {
+        "type": "vertical",
+        "id": "con:joint_base_e3_direction",
+        "line": "ent:joint_base_e3"
+      }
+    },
+    {
+      "sketch_id": "sketch:joint_base",
+      "constraint": {
         "type": "distance",
         "id": "con:joint_base_height",
         "target": {
@@ -43,6 +84,47 @@
     {
       "sketch_id": "sketch:mounting_ear",
       "constraint": {
+        "type": "midpoint",
+        "id": "con:mounting_ear_centered",
+        "point": "ent:mounting_ear_right_middle",
+        "line": "ent:mounting_ear_e1"
+      }
+    },
+    {
+      "sketch_id": "sketch:mounting_ear",
+      "constraint": {
+        "type": "horizontal",
+        "id": "con:mounting_ear_e0_direction",
+        "line": "ent:mounting_ear_e0"
+      }
+    },
+    {
+      "sketch_id": "sketch:mounting_ear",
+      "constraint": {
+        "type": "vertical",
+        "id": "con:mounting_ear_e1_direction",
+        "line": "ent:mounting_ear_e1"
+      }
+    },
+    {
+      "sketch_id": "sketch:mounting_ear",
+      "constraint": {
+        "type": "horizontal",
+        "id": "con:mounting_ear_e2_direction",
+        "line": "ent:mounting_ear_e2"
+      }
+    },
+    {
+      "sketch_id": "sketch:mounting_ear",
+      "constraint": {
+        "type": "vertical",
+        "id": "con:mounting_ear_e3_direction",
+        "line": "ent:mounting_ear_e3"
+      }
+    },
+    {
+      "sketch_id": "sketch:mounting_ear",
+      "constraint": {
         "type": "distance",
         "id": "con:mounting_ear_height",
         "target": {
@@ -55,11 +137,49 @@
       "sketch_id": "sketch:mounting_ear",
       "constraint": {
         "type": "distance",
+        "id": "con:mounting_ear_offset",
+        "target": {
+          "line": "ent:mounting_ear_offset"
+        },
+        "expr": "width / 2 - 3 mm"
+      }
+    },
+    {
+      "sketch_id": "sketch:mounting_ear",
+      "constraint": {
+        "type": "horizontal",
+        "id": "con:mounting_ear_offset_horizontal",
+        "line": "ent:mounting_ear_offset"
+      }
+    },
+    {
+      "sketch_id": "sketch:mounting_ear",
+      "constraint": {
+        "type": "distance",
         "id": "con:mounting_ear_width",
         "target": {
           "line": "ent:mounting_ear_e0"
         },
         "expr": "mounting_ear_width"
+      }
+    },
+    {
+      "sketch_id": "sketch:mounting_hole",
+      "constraint": {
+        "type": "distance",
+        "id": "con:mounting_hole_offset",
+        "target": {
+          "line": "ent:mounting_hole_offset"
+        },
+        "expr": "width / 2 - 3 mm + mounting_ear_width / 2"
+      }
+    },
+    {
+      "sketch_id": "sketch:mounting_hole",
+      "constraint": {
+        "type": "horizontal",
+        "id": "con:mounting_hole_offset_horizontal",
+        "line": "ent:mounting_hole_offset"
       }
     },
     {
@@ -97,6 +217,47 @@
         "type": "horizontal",
         "id": "con:pcd_radius_horizontal",
         "line": "ent:pcd_radius_line"
+      }
+    },
+    {
+      "sketch_id": "sketch:rib",
+      "constraint": {
+        "type": "midpoint",
+        "id": "con:rib_centered",
+        "point": "ent:rib_anchor",
+        "line": "ent:rib_e3"
+      }
+    },
+    {
+      "sketch_id": "sketch:rib",
+      "constraint": {
+        "type": "horizontal",
+        "id": "con:rib_e0_direction",
+        "line": "ent:rib_e0"
+      }
+    },
+    {
+      "sketch_id": "sketch:rib",
+      "constraint": {
+        "type": "vertical",
+        "id": "con:rib_e1_direction",
+        "line": "ent:rib_e1"
+      }
+    },
+    {
+      "sketch_id": "sketch:rib",
+      "constraint": {
+        "type": "horizontal",
+        "id": "con:rib_e2_direction",
+        "line": "ent:rib_e2"
+      }
+    },
+    {
+      "sketch_id": "sketch:rib",
+      "constraint": {
+        "type": "vertical",
+        "id": "con:rib_e3_direction",
+        "line": "ent:rib_e3"
       }
     },
     {

@@ -116,16 +116,16 @@
       "output": "docs/assets/hero-gallery/actuator-hub.gif",
       "command": "musubicad animate-sweep examples/robot_joint_actuator.ocad.d docs/assets/hero-gallery/actuator-hub.gif --param upper_hub_height --from 24mm --to 60mm --steps 14 --view iso --style studio --fps 10 --width 600 --height 400",
       "source_sha256": {
-        "examples/robot_joint_actuator.ocad.d/checksums.json": "c8aff0acd133d74643c9905a17f66ba4d1c8f552ecbdeb81794b673640a10844",
+        "examples/robot_joint_actuator.ocad.d/checksums.json": "f7c249798e51506854187fafc2d96f9545f6873d21f4b0b894ccacf843ddef53",
         "examples/robot_joint_actuator.ocad.d/document.ocad.json": "ea8790991b7186a0be80ef2cdc850f2249bd1c3654fb35af17daa9e20bc1b582",
         "examples/robot_joint_actuator.ocad.d/graph/assemblies.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-        "examples/robot_joint_actuator.ocad.d/graph/constraints.json": "cd85cec27ad7add434f5c39c3c404c62cc24e922208a25ede4a7f2221b4c0675",
+        "examples/robot_joint_actuator.ocad.d/graph/constraints.json": "904ac4e7ba78b178d1b7bcc87c53a14e328afc1060097e6f526bc7f8ee1d3e6c",
         "examples/robot_joint_actuator.ocad.d/graph/drawings.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
         "examples/robot_joint_actuator.ocad.d/graph/features.json": "a7e3e4d15d2e9d2f3d360ddfd164b9f261c32a06ba9c71dd9da9038030cddb22",
         "examples/robot_joint_actuator.ocad.d/graph/materials.json": "75431017e3a6c79d0a8d746428bfc31df6aa40b8a44aa72ca4b9459ec5c79f44",
         "examples/robot_joint_actuator.ocad.d/graph/parameters.json": "be411d493dfd8b4f987feaec87984fb9eb6bd05e51b36fab1999c941de48ea12",
         "examples/robot_joint_actuator.ocad.d/graph/semantic_refs.json": "7ec2c65ddfbdf5010dab75c349b4d7cc17795eb01badbf8a94ef84ad6d223927",
-        "examples/robot_joint_actuator.ocad.d/graph/sketches.json": "dea7070be946284ec53104bf2279ff6509a1b4a3875fa3368e17904f7da474db",
+        "examples/robot_joint_actuator.ocad.d/graph/sketches.json": "3de062e1f639e99bc4ebf70aa8aaa93c96772806ea338abcc7e7637e655306be",
         "examples/robot_joint_actuator.ocad.d/manifest.ocad.json": "27939f132a091ff61227c202e76ba78ff80130e1631010892ee867b3febf9a83"
       },
       "gif": {
@@ -356,16 +356,16 @@
       "output": "docs/assets/hero-gallery/feature-build.gif",
       "command": "musubicad animate-features examples/robot_joint_actuator.ocad.d docs/assets/hero-gallery/feature-build.gif --frames 54 --orbit-deg 80 --pitch-deg 28 --fps 12 --width 600 --height 400",
       "source_sha256": {
-        "examples/robot_joint_actuator.ocad.d/checksums.json": "c8aff0acd133d74643c9905a17f66ba4d1c8f552ecbdeb81794b673640a10844",
+        "examples/robot_joint_actuator.ocad.d/checksums.json": "f7c249798e51506854187fafc2d96f9545f6873d21f4b0b894ccacf843ddef53",
         "examples/robot_joint_actuator.ocad.d/document.ocad.json": "ea8790991b7186a0be80ef2cdc850f2249bd1c3654fb35af17daa9e20bc1b582",
         "examples/robot_joint_actuator.ocad.d/graph/assemblies.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
-        "examples/robot_joint_actuator.ocad.d/graph/constraints.json": "cd85cec27ad7add434f5c39c3c404c62cc24e922208a25ede4a7f2221b4c0675",
+        "examples/robot_joint_actuator.ocad.d/graph/constraints.json": "904ac4e7ba78b178d1b7bcc87c53a14e328afc1060097e6f526bc7f8ee1d3e6c",
         "examples/robot_joint_actuator.ocad.d/graph/drawings.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
         "examples/robot_joint_actuator.ocad.d/graph/features.json": "a7e3e4d15d2e9d2f3d360ddfd164b9f261c32a06ba9c71dd9da9038030cddb22",
         "examples/robot_joint_actuator.ocad.d/graph/materials.json": "75431017e3a6c79d0a8d746428bfc31df6aa40b8a44aa72ca4b9459ec5c79f44",
         "examples/robot_joint_actuator.ocad.d/graph/parameters.json": "be411d493dfd8b4f987feaec87984fb9eb6bd05e51b36fab1999c941de48ea12",
         "examples/robot_joint_actuator.ocad.d/graph/semantic_refs.json": "7ec2c65ddfbdf5010dab75c349b4d7cc17795eb01badbf8a94ef84ad6d223927",
-        "examples/robot_joint_actuator.ocad.d/graph/sketches.json": "dea7070be946284ec53104bf2279ff6509a1b4a3875fa3368e17904f7da474db",
+        "examples/robot_joint_actuator.ocad.d/graph/sketches.json": "3de062e1f639e99bc4ebf70aa8aaa93c96772806ea338abcc7e7637e655306be",
         "examples/robot_joint_actuator.ocad.d/manifest.ocad.json": "27939f132a091ff61227c202e76ba78ff80130e1631010892ee867b3febf9a83"
       },
       "gif": {
@@ -376,7 +376,7 @@
         "duration_ms": 4320,
         "loop": "infinite",
         "bytes": 488194,
-        "sha256": "2dea54e7748fed234e3089043349688c0e70acf9b69087e94604d9b691a23114"
+        "sha256": "ce2da4fc2c02dd42294df46cf7e2a436bfe6c9ed7435a2f3cef6ccc749df7b44"
       }
     }
   ],

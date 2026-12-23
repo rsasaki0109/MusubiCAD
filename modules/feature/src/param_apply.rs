@@ -834,4 +834,80 @@ mod tests {
         assert!(((center_x - axis_x).abs() - 0.050).abs() < 1e-5);
         assert!((axis_x - 0.070).abs() < 1e-5, "axis center x {axis_x}");
     }
+
+    /// Corner positions of a solved actuator rectangle, millimetres.
+    fn corners_mm(model: &PartModel, prefix: &str) -> [[f64; 2]; 4] {
+        [0, 1, 2, 3].map(|index| point_mm(model, prefix, &format!("c{index}")))
+    }
+
+    fn point_mm(model: &PartModel, prefix: &str, name: &str) -> [f64; 2] {
+        let sketch = &model.sketches[&format!("sketch:{prefix}")];
+        let Some(opencad_sketch::SketchEntity::Point(point)) =
+            sketch.find_entity(&format!("ent:{prefix}_{name}"))
+        else {
+            panic!("point {prefix}_{name}");
+        };
+        [&point.x, &point.y].map(|coord| match coord {
+            opencad_sketch::Coord::Literal(value) => value * 1000.0,
+            opencad_sketch::Coord::Expr(expr) => panic!("unresolved {}", expr.as_str()),
+        })
+    }
+
+    #[test]
+    fn robot_joint_rectangles_stay_square_and_attached_when_resized() {
+        let near = |actual: [f64; 2], expected: [f64; 2], what: &str| {
+            assert!(
+                (actual[0] - expected[0]).abs() < 1e-3 && (actual[1] - expected[1]).abs() < 1e-3,
+                "{what}: {actual:?} mm, expected {expected:?} mm"
+            );
+        };
+        // width, height, ear width, ear depth, rib length, rib thickness, mm
+        for [w, h, ew, ed, rl, rt] in [
+            [140.0, 110.0, 22.0, 34.0, 38.0, 7.0],
+            [180.0, 110.0, 22.0, 34.0, 38.0, 7.0],
+            [120.0, 150.0, 22.0, 34.0, 38.0, 7.0],
+            [170.0, 130.0, 30.0, 50.0, 34.0, 12.0],
+        ] {
+            let mut model = crate::regenerate::robot_joint_actuator_housing().expect("model");
+            let mut params = opencad_graph::robot_joint_housing_parameters();
+            for (name, value) in [
+                ("width", w),
+                ("height", h),
+                ("mounting_ear_width", ew),
+                ("mounting_ear_depth", ed),
+                ("rib_length", rl),
+                ("rib_thickness", rt),
+            ] {
+                params
+                    .set_expr(&format!("param:{name}"), format!("{value} mm"))
+                    .expect("set");
+            }
+            apply_parameters(&mut model, &params).expect("apply");
+            for (id, sketch) in &model.sketches {
+                assert_eq!(
+                    sketch.solve_state,
+                    opencad_sketch::SolveState::FullyConstrained,
+                    "{id}"
+                );
+            }
+
+            // The hub axis stays at (70, 55) mm; the ears follow the plate edge.
+            let (cx, cy, edge) = (70.0, 55.0, 70.0 - w / 2.0);
+            for (prefix, x0, y0, dx, dy) in [
+                ("joint_base", edge, cy - h / 2.0, w, h),
+                ("mounting_ear", edge + 3.0 - ew, cy - ed / 2.0, ew, ed),
+                ("rib", cx - 2.0, cy - rt / 2.0, rl, rt),
+            ] {
+                let expected = [[x0, y0], [x0 + dx, y0], [x0 + dx, y0 + dy], [x0, y0 + dy]];
+                for (actual, expected) in corners_mm(&model, prefix).into_iter().zip(expected) {
+                    near(actual, expected, prefix);
+                }
+            }
+            near(
+                point_mm(&model, "mounting_hole", "center"),
+                [edge + 3.0 - ew / 2.0, cy],
+                "mounting hole",
+            );
+        }
+    }
 }

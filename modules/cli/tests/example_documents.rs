@@ -360,6 +360,80 @@ fn example_robot_joint_actuator_regenerates_with_occt() {
 }
 
 #[test]
+fn example_robot_joint_actuator_plate_and_ears_resize_without_skewing() {
+    let path = workspace_root().join("examples/robot_joint_actuator.ocad.d");
+    let measure = |edits: &[(&str, &str)]| {
+        let doc = read_expanded_dir(&path).expect("read");
+        let mut parameters = doc.parameters.clone();
+        for (id, expr) in edits {
+            parameters.set_expr(id, *expr).expect("set");
+        }
+        let mut model = doc.into_part_model();
+        let kernel = OcctGeometryKernel::new();
+        model
+            .regenerate(
+                &kernel,
+                &FeatureRegistry::with_defaults(),
+                Some(&parameters),
+                None,
+            )
+            .expect("regen");
+        let body = model.active_body().expect("body");
+        let volume_mm3 = kernel.mass_properties(body, 1.0).expect("mass").volume_m3 * 1e9;
+        let bounds = kernel.bounding_box(body).expect("bounds");
+        (volume_mm3, bounds)
+    };
+
+    // The plate is 10 mm thick and the hub axis sits at (70, 55) mm. Each ear
+    // is 16 mm tall and overlaps the plate edge by 3 mm, whatever the width.
+    let (before, _) = measure(&[]);
+    for (edits, added_mm3, x_mm, y_mm) in [
+        (
+            &[("param:width", "180 mm")][..],
+            40.0 * 110.0 * 10.0,
+            [-39.0, 179.0],
+            [0.0, 110.0],
+        ),
+        (
+            &[("param:height", "150 mm")][..],
+            140.0 * 40.0 * 10.0,
+            [-19.0, 159.0],
+            [-20.0, 130.0],
+        ),
+        (
+            &[("param:mounting_ear_width", "30 mm")][..],
+            2.0 * 8.0 * 34.0 * 16.0,
+            [-27.0, 167.0],
+            [0.0, 110.0],
+        ),
+        (
+            // Beside the plate the ear is 16 mm tall; over it only the top
+            // 6 mm is new material.
+            &[("param:mounting_ear_depth", "50 mm")][..],
+            2.0 * 16.0 * (19.0 * 16.0 + 3.0 * 6.0),
+            [-19.0, 159.0],
+            [0.0, 110.0],
+        ),
+    ] {
+        let (after, bounds) = measure(edits);
+        assert!(
+            (after - before - added_mm3).abs() < 1.0,
+            "{edits:?}: added {} mm3, expected {added_mm3} mm3",
+            after - before
+        );
+        for (axis, [low, high]) in [(0, x_mm), (1, y_mm)] {
+            assert!(
+                (bounds.min[axis] * 1000.0 - low).abs() < 1e-2
+                    && (bounds.max[axis] * 1000.0 - high).abs() < 1e-2,
+                "{edits:?}: axis {axis} spans {:?}..{:?} m",
+                bounds.min[axis],
+                bounds.max[axis]
+            );
+        }
+    }
+}
+
+#[test]
 fn example_bracket_face_pin_regenerates_with_occt() {
     let path = workspace_root().join("examples/bracket_face_pin.ocad.d");
     validate_expanded_dir(&path).expect("validate");
