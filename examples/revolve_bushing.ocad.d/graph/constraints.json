@@ -63,6 +63,14 @@
       "sketch_id": "sketch:profile",
       "constraint": {
         "type": "horizontal",
+        "id": "con:radius_horizontal",
+        "line": "ent:radius_line"
+      }
+    },
+    {
+      "sketch_id": "sketch:profile",
+      "constraint": {
+        "type": "horizontal",
         "id": "con:top_horizontal",
         "line": "ent:e2"
       }

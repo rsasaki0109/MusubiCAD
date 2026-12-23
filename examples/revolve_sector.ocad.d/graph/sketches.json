@@ -70,9 +70,21 @@
           "construction": false,
           "start": "ent:c3",
           "end": "ent:c0"
+        },
+        {
+          "type": "line",
+          "id": "ent:radius_line",
+          "construction": true,
+          "start": "ent:axis",
+          "end": "ent:c0"
         }
       ],
       "constraints": [
+        {
+          "type": "horizontal",
+          "id": "con:radius_horizontal",
+          "line": "ent:radius_line"
+        },
         {
           "type": "distance",
           "id": "con:inner_radius",
@@ -122,8 +134,7 @@
       ],
       "dimensions": [],
       "solve_state": {
-        "status": "under_constrained",
-        "dof": 1
+        "status": "fully_constrained"
       },
       "profiles": [
         {

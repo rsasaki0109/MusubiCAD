@@ -434,6 +434,53 @@ fn example_robot_joint_actuator_plate_and_ears_resize_without_skewing() {
 }
 
 #[test]
+fn example_revolves_keep_their_radii_when_the_height_changes() {
+    // Volume alone cannot catch a shifted profile: the difference of the
+    // squared radii stays the same. The bounds show the true outer radius.
+    for (name, turn) in [("revolve_bushing", 1.0), ("revolve_sector", 0.5)] {
+        for height_mm in [2.0, 200.0] {
+            let path = workspace_root().join(format!("examples/{name}.ocad.d"));
+            let doc = read_expanded_dir(&path).expect("read");
+            let mut parameters = doc.parameters.clone();
+            parameters
+                .set_expr("param:height", format!("{height_mm} mm"))
+                .expect("height");
+            let mut model = doc.into_part_model();
+            let kernel = OcctGeometryKernel::new();
+            model
+                .regenerate(
+                    &kernel,
+                    &FeatureRegistry::with_defaults(),
+                    Some(&parameters),
+                    None,
+                )
+                .expect("regen");
+            let body = model.active_body().expect("body");
+            let volume_mm3 = kernel.mass_properties(body, 1.0).expect("mass").volume_m3 * 1e9;
+            let expected_mm3 =
+                std::f64::consts::PI * (25.0_f64.powi(2) - 15.0_f64.powi(2)) * height_mm * turn;
+            assert!(
+                (volume_mm3 / expected_mm3 - 1.0).abs() < 1e-6,
+                "{name} {height_mm} mm: {volume_mm3} mm3, expected {expected_mm3} mm3"
+            );
+            let bounds = kernel.bounding_box(body).expect("bounds");
+            for (actual, expected) in [
+                (bounds.min[0], -25.0),
+                (bounds.max[0], 25.0),
+                (bounds.min[1], 0.0),
+                (bounds.max[1], height_mm),
+            ] {
+                assert!(
+                    (actual * 1000.0 - expected).abs() < 1e-2,
+                    "{name} {height_mm} mm: bound {} mm, expected {expected} mm",
+                    actual * 1000.0
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn example_bracket_face_pin_regenerates_with_occt() {
     let path = workspace_root().join("examples/bracket_face_pin.ocad.d");
     validate_expanded_dir(&path).expect("validate");

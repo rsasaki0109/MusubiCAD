@@ -1014,6 +1014,21 @@ fn revolve_annulus_model(
             end: EntityId::new(end)?,
         }))?;
     }
+    // Radii are point-to-point distances from the axis point. They are true
+    // radii only while the lower corners stay level with that point.
+    let radius_line = "ent:radius_line";
+    sketch.add_entity(SketchEntity::Line(LineEntity {
+        base: EntityBase {
+            id: EntityId::new(radius_line)?,
+            construction: true,
+        },
+        start: EntityId::new(axis)?,
+        end: EntityId::new(corners[0])?,
+    }))?;
+    sketch.add_constraint(Constraint::Horizontal {
+        id: ConstraintId::new("con:radius_horizontal")?,
+        line: EntityId::new(radius_line)?,
+    })?;
     sketch.add_constraint(Constraint::Distance {
         id: ConstraintId::new("con:inner_radius")?,
         target: DistanceTarget::PointToPoint {
