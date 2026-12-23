@@ -20,7 +20,7 @@
           "id": "ent:counterbore_circle",
           "construction": false,
           "center": "ent:counterbore_center",
-          "radius": 0.018999999810037357
+          "radius": 0.019
         }
       ],
       "constraints": [
@@ -54,6 +54,13 @@
         "plane": "XY"
       },
       "entities": [
+        {
+          "type": "point",
+          "id": "ent:joint_base_anchor",
+          "construction": true,
+          "x": 0.07,
+          "y": 0.055
+        },
         {
           "type": "point",
           "id": "ent:joint_base_c0",
@@ -109,6 +116,13 @@
           "construction": false,
           "start": "ent:joint_base_c3",
           "end": "ent:joint_base_c0"
+        },
+        {
+          "type": "line",
+          "id": "ent:joint_base_diagonal",
+          "construction": true,
+          "start": "ent:joint_base_c0",
+          "end": "ent:joint_base_c2"
         }
       ],
       "constraints": [
@@ -127,12 +141,37 @@
             "line": "ent:joint_base_e1"
           },
           "expr": "height"
+        },
+        {
+          "type": "horizontal",
+          "id": "con:joint_base_e0_direction",
+          "line": "ent:joint_base_e0"
+        },
+        {
+          "type": "vertical",
+          "id": "con:joint_base_e1_direction",
+          "line": "ent:joint_base_e1"
+        },
+        {
+          "type": "horizontal",
+          "id": "con:joint_base_e2_direction",
+          "line": "ent:joint_base_e2"
+        },
+        {
+          "type": "vertical",
+          "id": "con:joint_base_e3_direction",
+          "line": "ent:joint_base_e3"
+        },
+        {
+          "type": "midpoint",
+          "id": "con:joint_base_centered",
+          "point": "ent:joint_base_anchor",
+          "line": "ent:joint_base_diagonal"
         }
       ],
       "dimensions": [],
       "solve_state": {
-        "status": "under_constrained",
-        "dof": 4
+        "status": "fully_constrained"
       },
       "profiles": [
         {
@@ -168,7 +207,7 @@
           "id": "ent:lower_hub_circle",
           "construction": false,
           "center": "ent:lower_hub_center",
-          "radius": 0.03599999964007079
+          "radius": 0.036000000000000004
         }
       ],
       "constraints": [
@@ -202,6 +241,13 @@
         "plane": "XY"
       },
       "entities": [
+        {
+          "type": "point",
+          "id": "ent:mounting_ear_anchor",
+          "construction": true,
+          "x": 0.07,
+          "y": 0.055
+        },
         {
           "type": "point",
           "id": "ent:mounting_ear_c0",
@@ -257,6 +303,20 @@
           "construction": false,
           "start": "ent:mounting_ear_c3",
           "end": "ent:mounting_ear_c0"
+        },
+        {
+          "type": "point",
+          "id": "ent:mounting_ear_right_middle",
+          "construction": true,
+          "x": 0.002999999999999999,
+          "y": 0.055
+        },
+        {
+          "type": "line",
+          "id": "ent:mounting_ear_offset",
+          "construction": true,
+          "start": "ent:mounting_ear_anchor",
+          "end": "ent:mounting_ear_right_middle"
         }
       ],
       "constraints": [
@@ -275,12 +335,50 @@
             "line": "ent:mounting_ear_e1"
           },
           "expr": "mounting_ear_depth"
+        },
+        {
+          "type": "horizontal",
+          "id": "con:mounting_ear_e0_direction",
+          "line": "ent:mounting_ear_e0"
+        },
+        {
+          "type": "vertical",
+          "id": "con:mounting_ear_e1_direction",
+          "line": "ent:mounting_ear_e1"
+        },
+        {
+          "type": "horizontal",
+          "id": "con:mounting_ear_e2_direction",
+          "line": "ent:mounting_ear_e2"
+        },
+        {
+          "type": "vertical",
+          "id": "con:mounting_ear_e3_direction",
+          "line": "ent:mounting_ear_e3"
+        },
+        {
+          "type": "horizontal",
+          "id": "con:mounting_ear_offset_horizontal",
+          "line": "ent:mounting_ear_offset"
+        },
+        {
+          "type": "distance",
+          "id": "con:mounting_ear_offset",
+          "target": {
+            "line": "ent:mounting_ear_offset"
+          },
+          "expr": "width / 2 - 3 mm"
+        },
+        {
+          "type": "midpoint",
+          "id": "con:mounting_ear_centered",
+          "point": "ent:mounting_ear_right_middle",
+          "line": "ent:mounting_ear_e1"
         }
       ],
       "dimensions": [],
       "solve_state": {
-        "status": "under_constrained",
-        "dof": 4
+        "status": "fully_constrained"
       },
       "profiles": [
         {
@@ -306,6 +404,13 @@
       "entities": [
         {
           "type": "point",
+          "id": "ent:mounting_hole_anchor",
+          "construction": true,
+          "x": 0.07,
+          "y": 0.055
+        },
+        {
+          "type": "point",
           "id": "ent:mounting_hole_center",
           "construction": false,
           "x": -0.008,
@@ -316,7 +421,14 @@
           "id": "ent:mounting_hole_circle",
           "construction": false,
           "center": "ent:mounting_hole_center",
-          "radius": 0.004499999955009005
+          "radius": 0.0045000000000000005
+        },
+        {
+          "type": "line",
+          "id": "ent:mounting_hole_offset",
+          "construction": true,
+          "start": "ent:mounting_hole_anchor",
+          "end": "ent:mounting_hole_center"
         }
       ],
       "constraints": [
@@ -325,6 +437,19 @@
           "id": "con:mounting_hole_radius",
           "target": "ent:mounting_hole_circle",
           "expr": "mounting_hole_diameter / 2"
+        },
+        {
+          "type": "horizontal",
+          "id": "con:mounting_hole_offset_horizontal",
+          "line": "ent:mounting_hole_offset"
+        },
+        {
+          "type": "distance",
+          "id": "con:mounting_hole_offset",
+          "target": {
+            "line": "ent:mounting_hole_offset"
+          },
+          "expr": "width / 2 - 3 mm + mounting_ear_width / 2"
         }
       ],
       "dimensions": [],
@@ -369,7 +494,7 @@
           "id": "ent:pcd_hole_circle",
           "construction": false,
           "center": "ent:pcd_hole_center",
-          "radius": 0.0030999999690062034
+          "radius": 0.0031000000000000003
         },
         {
           "type": "line",
@@ -425,6 +550,13 @@
       "entities": [
         {
           "type": "point",
+          "id": "ent:rib_anchor",
+          "construction": true,
+          "x": 0.068,
+          "y": 0.055
+        },
+        {
+          "type": "point",
           "id": "ent:rib_c0",
           "construction": false,
           "x": 0.068,
@@ -434,22 +566,22 @@
           "type": "point",
           "id": "ent:rib_c1",
           "construction": false,
-          "x": 0.106,
+          "x": 0.10600000000000001,
           "y": 0.0515
         },
         {
           "type": "point",
           "id": "ent:rib_c2",
           "construction": false,
-          "x": 0.106,
-          "y": 0.0585
+          "x": 0.10600000000000001,
+          "y": 0.058499999999999996
         },
         {
           "type": "point",
           "id": "ent:rib_c3",
           "construction": false,
           "x": 0.068,
-          "y": 0.0585
+          "y": 0.058499999999999996
         },
         {
           "type": "line",
@@ -496,12 +628,37 @@
             "line": "ent:rib_e1"
           },
           "expr": "rib_thickness"
+        },
+        {
+          "type": "horizontal",
+          "id": "con:rib_e0_direction",
+          "line": "ent:rib_e0"
+        },
+        {
+          "type": "vertical",
+          "id": "con:rib_e1_direction",
+          "line": "ent:rib_e1"
+        },
+        {
+          "type": "horizontal",
+          "id": "con:rib_e2_direction",
+          "line": "ent:rib_e2"
+        },
+        {
+          "type": "vertical",
+          "id": "con:rib_e3_direction",
+          "line": "ent:rib_e3"
+        },
+        {
+          "type": "midpoint",
+          "id": "con:rib_centered",
+          "point": "ent:rib_anchor",
+          "line": "ent:rib_e3"
         }
       ],
       "dimensions": [],
       "solve_state": {
-        "status": "under_constrained",
-        "dof": 4
+        "status": "fully_constrained"
       },
       "profiles": [
         {
@@ -537,7 +694,7 @@
           "id": "ent:shaft_bore_circle",
           "construction": false,
           "center": "ent:shaft_bore_center",
-          "radius": 0.011999999880024013
+          "radius": 0.012
         }
       ],
       "constraints": [
@@ -583,7 +740,7 @@
           "id": "ent:upper_hub_circle",
           "construction": false,
           "center": "ent:upper_hub_center",
-          "radius": 0.025999999740051127
+          "radius": 0.026000000000000002
         }
       ],
       "constraints": [
