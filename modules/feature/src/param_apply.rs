@@ -910,4 +910,58 @@ mod tests {
             );
         }
     }
+
+    #[test]
+    fn revolve_profile_keeps_true_radii_when_the_height_changes_a_lot() {
+        for model in [
+            crate::regenerate::revolve_bushing(),
+            crate::regenerate::revolve_sector(),
+        ] {
+            let source = model.expect("model");
+            // inner radius, outer radius, height, mm
+            for [inner, outer, height] in [
+                [15.0, 25.0, 20.0],
+                [15.0, 25.0, 200.0],
+                [15.0, 25.0, 2.0],
+                [80.0, 120.0, 5.0],
+            ] {
+                let mut model = source.clone();
+                let mut params = opencad_graph::revolve_parameters("360 deg");
+                for (id, value) in [
+                    ("param:inner_radius", inner),
+                    ("param:outer_radius", outer),
+                    ("param:height", height),
+                ] {
+                    params.set_expr(id, format!("{value} mm")).expect("set");
+                }
+                apply_parameters(&mut model, &params).expect("apply");
+                let sketch = &model.sketches["sketch:profile"];
+                assert_eq!(
+                    sketch.solve_state,
+                    opencad_sketch::SolveState::FullyConstrained
+                );
+                for (id, expected) in [
+                    ("ent:c0", [inner, 0.0]),
+                    ("ent:c1", [outer, 0.0]),
+                    ("ent:c2", [outer, height]),
+                    ("ent:c3", [inner, height]),
+                ] {
+                    let Some(opencad_sketch::SketchEntity::Point(point)) = sketch.find_entity(id)
+                    else {
+                        panic!("point {id}");
+                    };
+                    for (coord, expected) in [&point.x, &point.y].into_iter().zip(expected) {
+                        let opencad_sketch::Coord::Literal(actual) = coord else {
+                            panic!("unresolved {id}");
+                        };
+                        assert!(
+                            (actual * 1000.0 - expected).abs() < 1e-3,
+                            "height {height} mm, {id}: {} mm, expected {expected} mm",
+                            actual * 1000.0
+                        );
+                    }
+                }
+            }
+        }
+    }
 }
