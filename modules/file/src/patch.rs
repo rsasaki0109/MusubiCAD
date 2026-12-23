@@ -1,11 +1,11 @@
 //! Apply DesignPatch operations to `.ocad` documents.
 
 use opencad_ai::{
-    build_patch_candidate, dry_run_patch_state_with_context, DesignPatch, DesignState,
-    ImpactContext, PatchDryRunReport, PatchOperation,
+    build_patch_candidate, design_state_warnings, dry_run_patch_state_with_context, DesignPatch,
+    DesignState, ImpactContext, PatchDryRunReport, PatchOperation,
 };
 use opencad_assembly::AssemblyModel;
-use opencad_core::{DocumentKind, Result};
+use opencad_core::{DocumentKind, Result, ValidationMessage};
 use opencad_drawing::DrawingModel;
 
 use crate::topo_assign::{apply_assign_face_ref, AssignFaceRefOp};
@@ -123,6 +123,12 @@ fn apply_patch_to_document_in_place(doc: &mut OcadDocument, patch: &DesignPatch)
     }
 
     Ok(())
+}
+
+/// Warnings about a readable document, such as sketches that a parameter
+/// edit can move or skew.  They never make the document invalid.
+pub fn document_warnings(doc: &OcadDocument) -> Vec<ValidationMessage> {
+    design_state_warnings(&document_design_state(doc))
 }
 
 /// Validate and preview a patch against a document without persisting changes.

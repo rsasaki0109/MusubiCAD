@@ -390,9 +390,13 @@ fn handle_validate(request: &JsonRpcRequest) -> JsonRpcResponse {
         }
     };
     match validate_ocad(&params.path) {
-        Ok(_) => JsonRpcResponse::success(
+        Ok(doc) => JsonRpcResponse::success(
             request.id.clone(),
-            serde_json::json!({ "valid": true, "path": params.path }),
+            serde_json::json!({
+                "valid": true,
+                "path": params.path,
+                "warnings": opencad_file::document_warnings(&doc),
+            }),
         ),
         Err(err) => JsonRpcResponse::error(
             request.id.clone(),
@@ -512,6 +516,12 @@ fn handle_patch_apply_document(request: &JsonRpcRequest) -> JsonRpcResponse {
     } else {
         None
     };
+    let warnings = dry_run_patch_document(&doc, &params.patch)
+        .validation
+        .messages
+        .into_iter()
+        .filter(|message| message.level == opencad_core::ValidationLevel::Warning)
+        .collect::<Vec<_>>();
     let mut history = params.history.unwrap_or_default();
     if let Err(err) =
         apply_patch_with_history(&mut doc, &params.patch, &mut history, "Apply DesignPatch")
@@ -545,6 +555,7 @@ fn handle_patch_apply_document(request: &JsonRpcRequest) -> JsonRpcResponse {
         Ok(mut value) => {
             if let Some(object) = value.as_object_mut() {
                 object.insert("patched".into(), serde_json::json!(params.path));
+                object.insert("warnings".into(), serde_json::json!(warnings));
                 if let Some(verification) = verification {
                     object.insert(
                         "verification".into(),
