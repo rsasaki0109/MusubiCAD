@@ -291,6 +291,14 @@ fn list_document_parameters_cmd(path: String) -> Result<Vec<ParameterRow>, Strin
     list_document_parameters(&path).map_err(map_error)
 }
 
+/// Sketches that a parameter edit can move or skew (MCAD-P15-016).
+#[tauri::command]
+fn list_document_warnings_cmd(
+    path: String,
+) -> Result<Vec<opencad_core::ValidationMessage>, String> {
+    opencad_desktop::list_document_warnings(&path).map_err(map_error)
+}
+
 #[tauri::command]
 fn set_document_parameter_cmd(
     path: String,
@@ -458,6 +466,7 @@ fn run_gui() {
             inspect_reference_intent_cmd,
             create_template_document,
             list_document_parameters_cmd,
+            list_document_warnings_cmd,
             set_document_parameter_cmd,
             undo_document_cmd,
             redo_document_cmd,

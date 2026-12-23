@@ -845,7 +845,8 @@ and Tauri workflows, ADR-027 plugin distribution and ADR-005 desktop trust.
 | MCAD-P15-012 | Show what MusubiCAD does differently | Exact material comparison in `preview` (ADR-115) for CLI, Agent API and MCP; a README montage generated only from real command output, with a reproducible STEP-in-Git comparison and its limits stated | Complete: PR #183 |
 | MCAD-P15-013 | Keep the actuator example square when resized | Every sketch of `robot_joint_actuator` is fully constrained; the plate grows about the hub axis and the ears and their holes follow its edge; default geometry unchanged; resized corners, OCCT volumes and bounds checked against independent values | Complete: PR #184 |
 | MCAD-P15-014 | Keep revolve example radii exact when the height changes | The revolve profile stays level with its axis point; both examples fully constrained; corners, OCCT volumes and bounds checked against independent values from 2 mm to 200 mm tall | Complete: PR #185 |
-| MCAD-P15-015 | Show sketch freedom warnings on every command-line and agent path | CLI `patch` and `validate` print them; Agent API and MCP return them from validate and apply; no false warning for bare rectangles; exit codes and refusals unchanged | In review |
+| MCAD-P15-015 | Show sketch freedom warnings on every command-line and agent path | CLI `patch` and `validate` print them; Agent API and MCP return them from validate and apply; no false warning for bare rectangles; exit codes and refusals unchanged | Complete: PR #186 |
+| MCAD-P15-016 | Show sketch freedom warnings in the desktop app | The parameter panel lists the same warnings as `opencad.validate` on open, refresh and after every edit, undo and redo; the UI makes no decisions of its own | In review |
 
 **Completion definition:** each task has a single main-target PR, applicable
 examples/evals/docs, all four pre-push checks and all applicable CI. Tutorials

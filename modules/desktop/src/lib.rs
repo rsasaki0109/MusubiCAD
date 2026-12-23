@@ -34,8 +34,9 @@ pub use intent::{
     DEFAULT_DENSITY_KG_PER_M3,
 };
 pub use parameters::{
-    list_document_parameters, redo_document_with_history, set_document_parameter,
-    set_document_parameter_with_history, undo_document_with_history, ParameterRow,
+    list_document_parameters, list_document_warnings, redo_document_with_history,
+    set_document_parameter, set_document_parameter_with_history, undo_document_with_history,
+    ParameterRow,
 };
 pub use patch::{
     apply_patch_and_regenerate, apply_patch_and_regenerate_with_trace, PatchRegenerationResult,

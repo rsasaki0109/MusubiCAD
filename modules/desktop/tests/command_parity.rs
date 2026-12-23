@@ -150,6 +150,11 @@ fn every_ui_model_command_has_a_tauri_handler_and_cli_or_agent_route() {
             "params",
         ),
         (
+            "list_document_warnings_cmd",
+            "list_document_warnings_cmd",
+            "opencad.validate",
+        ),
+        (
             "set_document_parameter_cmd",
             "set_document_parameter_cmd",
             "opencad.patch_apply_document",

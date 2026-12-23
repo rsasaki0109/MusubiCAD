@@ -205,6 +205,20 @@ button:disabled:hover {
   overflow-y: auto;
 }
 
+.document-warnings {
+  margin: 0 0 0.75rem;
+  padding: 0 0 0 0.6rem;
+  border-left: 2px solid #e5c07b;
+  color: #ecd9a8;
+  font-size: 0.8rem;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.document-warnings li + li {
+  margin-top: 0.5rem;
+}
+
 .param-row {
   display: grid;
   grid-template-columns: 1fr 72px;
