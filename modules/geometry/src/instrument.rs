@@ -92,6 +92,16 @@ impl<K: GeometryKernel> GeometryKernel for CountingGeometryKernel<'_, K> {
         self.inner.intersection_volume(lhs, rhs)
     }
 
+    fn boolean_pieces(
+        &self,
+        lhs: &KernelBody,
+        rhs: &KernelBody,
+        op: BooleanOp,
+    ) -> Result<Vec<KernelBody>> {
+        self.record();
+        self.inner.boolean_pieces(lhs, rhs, op)
+    }
+
     fn tessellate(&self, body: &KernelBody, settings: &TessellationSettings) -> Result<MeshSet> {
         self.record();
         self.inner.tessellate(body, settings)

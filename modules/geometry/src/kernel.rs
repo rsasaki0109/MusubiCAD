@@ -314,6 +314,23 @@ pub trait GeometryKernel {
         Ok(self.mass_properties(&common, 1.0)?.volume_m3)
     }
 
+    /// Every solid piece of a boolean result; empty when nothing remains.
+    ///
+    /// Unlike [`GeometryKernel::boolean`], a result with no piece or several
+    /// disconnected pieces is not an error. Meant for read-only comparison of
+    /// finished bodies, so no face history is recorded. Kernels without exact
+    /// solid booleans refuse.
+    fn boolean_pieces(
+        &self,
+        _lhs: &KernelBody,
+        _rhs: &KernelBody,
+        _op: BooleanOp,
+    ) -> Result<Vec<KernelBody>> {
+        Err(OpenCadError::validation(
+            "this geometry kernel does not support multi-piece booleans",
+        ))
+    }
+
     fn tessellate(&self, body: &KernelBody, settings: &TessellationSettings) -> Result<MeshSet>;
 
     /// Physical cuboid witness. Unsupported kernels refuse instead of using bounds.

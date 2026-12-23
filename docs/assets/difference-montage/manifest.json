@@ -1,0 +1,73 @@
+{
+  "example": "examples/robot_joint_actuator.ocad.d",
+  "diff": {
+    "edit": {
+      "upper_hub_height": "56 mm",
+      "upper_hub_diameter": "60 mm"
+    },
+    "summary": "param:upper_hub_diameter: 52 mm -> 60 mm, param:upper_hub_height: 32 mm -> 56 mm",
+    "volumes_mm3": {
+      "added": 65445.7,
+      "removed": 0.0,
+      "unchanged": 225641.7
+    },
+    "step_lines_changed": 114,
+    "step_sample": "#3340 = CARTESIAN_POINT('',(99.795133790612,58.5,0.));"
+  },
+  "merge": {
+    "branches": {
+      "tower": {
+        "upper_hub_height": "56 mm",
+        "upper_hub_diameter": "60 mm"
+      },
+      "mounts": {
+        "mounting_ear_height": "32 mm",
+        "bolt_hole_diameter": "9 mm"
+      }
+    },
+    "volumes_mm3": {
+      "added": 87345.9,
+      "removed": 2674.1,
+      "unchanged": 222967.6
+    },
+    "source_conflicts": 0,
+    "step_conflict_hunks": 9
+  },
+  "conflict": {
+    "found": [
+      {
+        "kind": "parameter",
+        "id": "param:upper_hub_height",
+        "base": "32 mm",
+        "ours": "56 mm",
+        "theirs": "20 mm"
+      }
+    ],
+    "rival_volumes_mm3": {
+      "added": 0.0,
+      "removed": 20055.9,
+      "unchanged": 205585.8
+    }
+  },
+  "refusal": {
+    "edit": {
+      "shaft_diameter": "100 mm"
+    },
+    "feature": "feature:radial_ribs",
+    "solids": 2,
+    "message": "error: validation failed: patch rejected; the document was not changed: patched document does not regenerate: feature 'feature:radial_ribs': OCCT error: Expected exactly one resulting Solid, got 2; blocks feature:mounting_ears, feature:mounting_holes"
+  },
+  "simulate": {
+    "example": "examples/six_axis_arm.ocad.d",
+    "revolute_joints": 6,
+    "links_with_mass": 7,
+    "stl_files": 7
+  },
+  "gif": {
+    "width_px": 1200,
+    "height_px": 675,
+    "frames": 55,
+    "duration_ms": 23860,
+    "bytes": 1776609
+  }
+}

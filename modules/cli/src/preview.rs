@@ -4,8 +4,9 @@
 //! `preview_document` tool, which returns the PNG as image content so an agent
 //! can look at the geometry it just changed.
 
+use crate::material_diff::{material_diff, MaterialDiffSummary};
 use opencad_core::{OpenCadError, Result};
-use opencad_file::read_ocad;
+use opencad_file::{read_ocad, OcadDocument};
 use opencad_geometry::MeshSet;
 use opencad_render::{
     caption_extent, draw_caption, encode_png, render_preview_styled, write_gif_frames,
@@ -23,6 +24,11 @@ const PALETTE: [[f32; 3]; 6] = [
     [0.30, 0.33, 0.38],
 ];
 
+/// Unchanged, added and removed material in a comparison.
+const UNCHANGED_COLOR: [f32; 3] = [0.66, 0.70, 0.76];
+const ADDED_COLOR: [f32; 3] = [0.13, 0.70, 0.37];
+const REMOVED_COLOR: [f32; 3] = [0.90, 0.22, 0.24];
+
 pub const DEFAULT_WIDTH: u32 = 640;
 pub const DEFAULT_HEIGHT: u32 = 480;
 
@@ -33,6 +39,10 @@ pub struct PreviewParams {
     /// Named assembly presentation; absent means mechanical configuration.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exploded_view: Option<String>,
+    /// Base version of the same part to compare with: unchanged material is
+    /// drawn grey, added green, removed red.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub compare_to: Option<String>,
     #[serde(default = "default_view")]
     pub view: String,
     #[serde(default = "default_width")]
@@ -87,6 +97,9 @@ pub struct PreviewSummary {
     pub bounds_mm: [[f64; 3]; 2],
     /// Names of the drawn objects in palette order.
     pub objects: Vec<String>,
+    /// Compared volumes, only with `compare_to`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<MaterialDiffSummary>,
 }
 
 /// Regenerate `params.path` and render it to PNG bytes.
@@ -99,20 +112,36 @@ pub fn preview_document(params: &PreviewParams) -> Result<(Vec<u8>, PreviewSumma
             "preview renders parts and assemblies; export a drawing as SVG instead",
         ));
     }
-    let objects = if let Some(id) = &params.exploded_view {
-        crate::export::assembly_instance_meshes_for_view(&params.path, &doc, Some(id))?
-            .into_iter()
-            .map(|(_, name, mesh)| (name, mesh))
-            .collect()
+    let mut material = None;
+    let objects: Vec<(String, MeshSet, [f32; 3])> = if let Some(base) = &params.compare_to {
+        if params.exploded_view.is_some() {
+            return Err(OpenCadError::validation(
+                "use compare_to or exploded_view, not both",
+            ));
+        }
+        let diff = material_diff(base, &params.path)?;
+        material = Some(diff.summary);
+        [
+            ("unchanged", diff.unchanged, UNCHANGED_COLOR),
+            ("added", diff.added, ADDED_COLOR),
+            ("removed", diff.removed, REMOVED_COLOR),
+        ]
+        .into_iter()
+        .filter(|(_, mesh, _)| mesh.triangle_count() > 0)
+        .map(|(name, mesh, color)| (name.to_string(), mesh, color))
+        .collect()
     } else {
-        crate::export::document_meshes(&params.path, doc)?
+        document_objects(params, doc)?
+            .into_iter()
+            .enumerate()
+            .map(|(index, (name, mesh))| (name, mesh, PALETTE[index % PALETTE.len()]))
+            .collect()
     };
     let meshes: Vec<PreviewMesh<'_>> = objects
         .iter()
-        .enumerate()
-        .map(|(index, (_, mesh))| PreviewMesh {
+        .map(|(_, mesh, color)| PreviewMesh {
             mesh,
-            color: PALETTE[index % PALETTE.len()],
+            color: *color,
         })
         .collect();
     let mut framing = PreviewFraming::new(view).with_shadow(style.shadow_opacity > 0.0);
@@ -123,7 +152,7 @@ pub fn preview_document(params: &PreviewParams) -> Result<(Vec<u8>, PreviewSumma
     let mut min = [f64::INFINITY; 3];
     let mut max = [f64::NEG_INFINITY; 3];
     let mut triangles = 0;
-    for (_, mesh) in &objects {
+    for (_, mesh, _) in &objects {
         triangles += mesh.triangle_count();
         for position in &mesh.positions {
             for axis in 0..3 {
@@ -143,9 +172,23 @@ pub fn preview_document(params: &PreviewParams) -> Result<(Vec<u8>, PreviewSumma
             height: image.height,
             triangles,
             bounds_mm: [min.map(round), max.map(round)],
-            objects: objects.into_iter().map(|(name, _)| name).collect(),
+            objects: objects.into_iter().map(|(name, _, _)| name).collect(),
+            material,
         },
     ))
+}
+
+/// Named meshes of the document, or of its saved exploded view.
+fn document_objects(params: &PreviewParams, doc: OcadDocument) -> Result<Vec<(String, MeshSet)>> {
+    let Some(id) = &params.exploded_view else {
+        return crate::export::document_meshes(&params.path, doc);
+    };
+    Ok(
+        crate::export::assembly_instance_meshes_for_view(&params.path, &doc, Some(id))?
+            .into_iter()
+            .map(|(_, name, mesh)| (name, mesh))
+            .collect(),
+    )
 }
 
 /// One animation frame: meshes in palette order, extra meshes with their own
@@ -251,11 +294,12 @@ pub(crate) fn write_preview_gif(
 /// Parse `preview <document> <output.png> [--view iso|front|top|right]
 /// [--width N] [--height N]`.
 pub fn parse_preview_args(args: &[String]) -> Result<(PreviewParams, String)> {
-    let usage = "usage: musubicad preview <document> <output.png> [--view iso|front|top|right] [--width N] [--height N | --aspect W:H] [--style plain|studio|dark] [--exploded-view view:id]";
+    let usage = "usage: musubicad preview <document> <output.png> [--view iso|front|top|right] [--width N] [--height N | --aspect W:H] [--style plain|studio|dark] [--exploded-view view:id] [--compare BASE]";
     let mut positional = Vec::new();
     let mut params = PreviewParams {
         path: String::new(),
         exploded_view: None,
+        compare_to: None,
         view: default_view(),
         width: DEFAULT_WIDTH,
         height: DEFAULT_HEIGHT,
@@ -272,6 +316,10 @@ pub fn parse_preview_args(args: &[String]) -> Result<(PreviewParams, String)> {
         match args[index].as_str() {
             "--exploded-view" => {
                 params.exploded_view = Some(value()?);
+                index += 2;
+            }
+            "--compare" => {
+                params.compare_to = Some(value()?);
                 index += 2;
             }
             "--view" => {
@@ -335,6 +383,7 @@ mod tests {
             let (png, summary) = preview_document(&PreviewParams {
                 path: example(name),
                 exploded_view: None,
+                compare_to: None,
                 view: "iso".into(),
                 width: 200,
                 height: 150,
@@ -349,6 +398,7 @@ mod tests {
         let (_, carrier) = preview_document(&PreviewParams {
             path: example("bearing_carrier.ocad.d"),
             exploded_view: None,
+            compare_to: None,
             view: "top".into(),
             width: 64,
             height: 64,
@@ -357,6 +407,60 @@ mod tests {
         .expect("top");
         // 96 × 72 × 14 mm carrier.
         assert_eq!(carrier.bounds_mm[1], [96.0, 72.0, 14.0]);
+    }
+
+    /// Write a copy of `source` with one parameter changed.
+    fn with_parameter(source: &str, dir: &std::path::Path, name: &str, expr: &str) -> String {
+        let mut doc = read_ocad(source).expect("read");
+        doc.parameters.set_expr(name, expr).expect("set");
+        let path = dir.join("changed.ocad.d").display().to_string();
+        opencad_file::write_ocad(&path, &doc).expect("write");
+        path
+    }
+
+    fn compare(base: &str, path: &str) -> Result<PreviewSummary> {
+        let (png, summary) = preview_document(&PreviewParams {
+            path: path.into(),
+            exploded_view: None,
+            compare_to: Some(base.into()),
+            view: "iso".into(),
+            width: 120,
+            height: 90,
+            style: "studio".into(),
+        })?;
+        assert_eq!(&png[1..4], b"PNG");
+        Ok(summary)
+    }
+
+    #[test]
+    fn compares_added_and_removed_material_with_a_base_part() {
+        let base = example("bearing_carrier.ocad.d");
+        let dir = tempfile::tempdir().expect("tempdir");
+        // A wider bore only removes an 18 → 22 mm annulus, 14 mm deep.
+        let wider = with_parameter(&base, dir.path(), "param:bore_diameter", "22 mm");
+        let annulus_mm3 = std::f64::consts::PI * (11.0_f64.powi(2) - 9.0_f64.powi(2)) * 14.0;
+
+        let summary = compare(&base, &wider).expect("compare");
+        let material = summary.material.expect("material");
+        assert_eq!(summary.objects, ["unchanged", "removed"]);
+        assert_eq!(material.added_mm3, 0.0);
+        assert!(
+            (material.removed_mm3 - annulus_mm3).abs() < 0.01,
+            "{material:?}"
+        );
+
+        // Swapping the documents swaps added and removed.
+        let summary = compare(&wider, &base).expect("compare");
+        let material = summary.material.expect("material");
+        assert_eq!(summary.objects, ["unchanged", "added"]);
+        assert!((material.added_mm3 - annulus_mm3).abs() < 0.01);
+
+        // The same part has no difference.
+        let same = compare(&base, &base).expect("compare");
+        assert_eq!(same.objects, ["unchanged"]);
+
+        assert!(compare(&base, &example("robot_arm_assembly.ocad.d")).is_err());
+        assert!(compare(&example("robot_arm_assembly.ocad.d"), &base).is_err());
     }
 
     #[test]
@@ -383,6 +487,13 @@ mod tests {
         assert_eq!(aspect_height(720, "9:16").expect("9:16"), 1280);
         assert!(aspect_height(720, "wide").is_err());
         assert!(aspect_height(720, "0:1").is_err());
+        let compared: Vec<String> = ["new.ocad.d", "o.png", "--compare", "old.ocad.d"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let (params, _) = parse_preview_args(&compared).expect("compare");
+        assert_eq!(params.compare_to.as_deref(), Some("old.ocad.d"));
+        assert!(parse_preview_args(&compared[..3]).is_err());
         let both: Vec<String> = ["p", "o.png", "--height", "10", "--aspect", "1:1"]
             .iter()
             .map(|s| s.to_string())
