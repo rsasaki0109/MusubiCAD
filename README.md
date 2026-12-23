@@ -29,6 +29,13 @@
   <a href="docs/plans/roadmap.md">Roadmap</a>
 </p>
 
+<p align="center">
+  <a href="docs/assets/difference-montage/README.md"><img src="docs/assets/difference-montage/montage.gif" alt="Montage in five scenes: an edited hub shown as added material in green with its volume; two Git branches of one part merging into a solid that holds both edits, while the same edits as STEP files conflict in nine places; a conflict that names one dimension, 56 mm or 20 mm; a 100 mm shaft refused with the file unchanged; and the six-axis arm moving and exported as URDF" width="900"></a>
+  <br>
+  <sub><strong>Diff, merge and trust your CAD.</strong> Every picture and number is real command output.
+  <a href="docs/assets/difference-montage/README.md">How it is made, and what the STEP comparison means</a>.</sub>
+</p>
+
 <table>
   <tr>
     <td width="50%" align="center">
@@ -147,7 +154,8 @@ as STEP"*, or point the agent at one of the [examples](examples/README.md).
   the file unchanged. The error names the feature that broke.
 - **Eyes on the part.** `preview_document` returns a PNG the agent can look at (iso, front, top,
   or right view) with the bounds in millimetres. It renders on the CPU, so it works in cloud
-  containers and CI without a GPU.
+  containers and CI without a GPU. Give it a base version and it colours the material that was
+  added and removed.
 - **Reviewable diffs.** `review_patch` writes an HTML before/after review with the semantic diff
   and checks (and images when a GPU is available) for a human to approve.
 - **Real outputs.** STEP (millimetre B-rep) for CAD/CAM, 3MF and STL for slicers, GLB for

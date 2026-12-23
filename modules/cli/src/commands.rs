@@ -566,6 +566,12 @@ fn cmd_preview(args: Vec<String>) -> Result<()> {
         summary.triangles,
         summary.objects.len()
     );
+    if let Some(material) = &summary.material {
+        println!(
+            "compared with {}: added {:.1} mm³, removed {:.1} mm³, unchanged {:.1} mm³",
+            material.base, material.added_mm3, material.removed_mm3, material.unchanged_mm3
+        );
+    }
     Ok(())
 }
 
@@ -829,6 +835,7 @@ EXAMPLES:
     musubicad pick bracket.ocad.d --x 256 --y 256 --json
     musubicad view bracket.ocad.d
     musubicad screenshot bracket.ocad.d preview.png
+    musubicad preview after.ocad.d change.png --compare before.ocad.d
     musubicad animate bracket.ocad.d showcase.gif --frames 48 --fps 12 --orbit-deg 220
     musubicad animate-features robot_joint.ocad.d build.gif --frames 54 --fps 9
     musubicad animate-joints robot_arm_assembly.ocad.d arm.gif --pose shoulder=60deg,elbow=-45deg

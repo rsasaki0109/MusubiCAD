@@ -12,6 +12,7 @@ mod git_workflow;
 mod import;
 mod joint_animation;
 mod library_cmd;
+mod material_diff;
 mod mcp;
 mod mesh;
 mod mesh_formats;

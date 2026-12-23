@@ -70,7 +70,7 @@ the same way. Supported protocol versions: `2025-11-25`, `2025-06-18`,
 | `inspect_dxf` | `dxf_path` | no | `opencad.inspect_dxf` |
 | `import_dxf` | `path`, `dxf_path`, `sketch_id`, `feature_id`, `layers`; optional `source_unit`, `name`, `dry_run`, `history` | verified DesignPatch, except dry-run | `opencad.import_dxf` |
 | `import_step` | `path`, `step_path`, `feature_id`, `name`, `operation`, `target_feature`, `translation_mm` | yes | `musubicad import-step` |
-| `preview_document` | `path`, `view` (`iso`/`front`/`top`/`right`), `width`, `height`, `style` (`plain`/`studio`/`dark`) | no | `opencad.preview_document`; returns MCP `image` content (PNG) plus a text summary |
+| `preview_document` | `path`, `view` (`iso`/`front`/`top`/`right`), `width`, `height`, `style` (`plain`/`studio`/`dark`), `compare_to` (base version of the same part: added material green, removed red, volumes in mm³; [ADR-115](../adr/ADR-115-material-comparison-preview.md)) | no | `opencad.preview_document`; returns MCP `image` content (PNG) plus a text summary |
 | `export_document` | `path`, `output` (`.step`/`.stp`, `.stl`, `.3mf`, `.glb`, `.svg`, `.pdf`, `.dxf`, `.urdf`, `.html`) | output files only | `opencad.export` |
 | `reach` | `path`, `tool`, `point_m`, `target_m`, `tolerance_m`, `gif`, `frames_per_move`, GIF options | `gif` only | `opencad.reach_document` |
 | `animate_joints` | `path`, `output`, `poses` (`"shoulder=60deg,elbow=-45deg"`), `frames_per_move`, GIF options | output GIF only | `opencad.animate_joints_document` |

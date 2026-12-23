@@ -366,7 +366,7 @@ fn tools() -> Vec<Tool> {
         },
         Tool {
             name: "preview_document",
-            description: "Render a PNG image of a part or assembly (no GPU needed) and return it as an image you can look at, plus its bounds in mm. Use it to check a change visually: views iso (default), front, top, right.",
+            description: "Render a PNG image of a part or assembly (no GPU needed) and return it as an image you can look at, plus its bounds in mm. Use it to check a change visually: views iso (default), front, top, right. With compare_to it shows what changed between two versions of a part: added material green, removed red, unchanged grey, with exact volumes.",
             handler: Handler::Preview,
             schema: || json!({
                 "type": "object",
@@ -376,6 +376,7 @@ fn tools() -> Vec<Tool> {
                     "width": { "type": "integer", "minimum": 16, "maximum": 2048 },
                     "height": { "type": "integer", "minimum": 16, "maximum": 2048 },
                     "exploded_view": { "type": "string", "description": "Optional persisted assembly view ID, e.g. view:exploded; renders presentation only, not mechanical motion" },
+                    "compare_to": { "type": "string", "description": "Optional base version of the same part (.ocad.d / .ocad) to compare with; not for assemblies" },
                     "style": { "enum": ["plain", "studio", "dark"], "description": "plain (default) for checking; studio or dark for an image to share" }
                 },
                 "required": ["path"]

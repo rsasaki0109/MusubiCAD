@@ -1152,6 +1152,44 @@ impl GeometryKernel for OcctGeometryKernel {
         }
     }
 
+    fn boolean_pieces(
+        &self,
+        lhs: &KernelBody,
+        rhs: &KernelBody,
+        op: BooleanOp,
+    ) -> Result<Vec<KernelBody>> {
+        #[cfg(feature = "occt")]
+        {
+            let store = self.store.borrow();
+            let left = store
+                .body(lhs.0)
+                .ok_or_else(|| OpenCadError::not_found(format!("body {}", lhs.0)))?
+                .clone();
+            let right = store
+                .body(rhs.0)
+                .ok_or_else(|| OpenCadError::not_found(format!("body {}", rhs.0)))?
+                .clone();
+            drop(store);
+
+            let expr = match op {
+                BooleanOp::Union => left + right,
+                BooleanOp::Subtract => left - right,
+                BooleanOp::Intersect => left * right,
+            };
+            let pieces = expr.build_vec().map_err(map_occt_error)?;
+            let mut store = self.store.borrow_mut();
+            Ok(pieces
+                .into_iter()
+                .map(|piece| KernelBody::new(store.insert_body(piece)))
+                .collect())
+        }
+        #[cfg(not(feature = "occt"))]
+        {
+            let _ = (lhs, rhs, op);
+            Err(OpenCadError::Other("OCCT backend disabled".into()))
+        }
+    }
+
     fn rectangular_stock_geometry(
         &self,
         body: &KernelBody,
@@ -2517,6 +2555,41 @@ mod tests {
             (overlap - expected).abs() < 1e-12,
             "overlap {overlap} vs {expected}"
         );
+    }
+
+    #[test]
+    fn occt_boolean_pieces_returns_none_one_or_several_solids() {
+        let kernel = OcctGeometryKernel::new();
+        let volumes = |lhs: &KernelBody, rhs: &KernelBody, op| -> Vec<f64> {
+            kernel
+                .boolean_pieces(lhs, rhs, op)
+                .expect("pieces")
+                .iter()
+                .map(|piece| kernel.mass_properties(piece, 1.0).expect("mass").volume_m3)
+                .collect()
+        };
+        let plate = box_body(&kernel);
+        let whole = kernel.mass_properties(&plate, 1.0).expect("mass").volume_m3;
+
+        // Nothing is left of a body minus itself.
+        assert!(volumes(&plate, &plate, BooleanOp::Subtract).is_empty());
+
+        // A copy moved 40 mm leaves one strip; strip and overlap fill the plate.
+        let shifted = kernel
+            .translate_body(box_body(&kernel), [0.04, 0.0, 0.0])
+            .expect("translate");
+        let strip = volumes(&plate, &shifted, BooleanOp::Subtract);
+        let common = volumes(&plate, &shifted, BooleanOp::Intersect);
+        assert_eq!((strip.len(), common.len()), (1, 1));
+        assert!((strip[0] + common[0] - whole).abs() < 1e-12);
+
+        // Two disjoint copies stay two pieces, where `boolean` would refuse.
+        let far = kernel
+            .translate_body(box_body(&kernel), [1.0, 0.0, 0.0])
+            .expect("translate");
+        let apart = volumes(&plate, &far, BooleanOp::Union);
+        assert_eq!(apart.len(), 2);
+        assert!((apart.iter().sum::<f64>() - 2.0 * whole).abs() < 1e-12);
     }
 
     fn box_body(kernel: &OcctGeometryKernel) -> KernelBody {
