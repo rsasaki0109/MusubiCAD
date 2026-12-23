@@ -20,10 +20,10 @@
       }
     ],
     "geometry": {
-      "volume_before": 0.00022564173725,
-      "volume_after": 0.000242355009833,
-      "mass_before": 0.609232690576,
-      "mass_after": 0.65435852655
+      "volume_before": 0.00022564173812,
+      "volume_after": 0.000242355011037,
+      "mass_before": 0.609232692925,
+      "mass_after": 0.654358529801
     }
   },
   "geometry": {
@@ -73,7 +73,7 @@
         "max": 0.048
       },
       "passed": true,
-      "message": "mass delta is 0.045125835974 kg"
+      "message": "mass delta is 0.045125836876 kg"
     }
   ],
   "before_image": "before.png",
