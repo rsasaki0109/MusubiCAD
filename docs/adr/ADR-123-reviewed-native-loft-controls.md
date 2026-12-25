@@ -52,5 +52,5 @@ history and file publication. No schema or kernel change is needed.
   does not repeat the prediction.
 - Mixed outlines, outlines with arcs, tilted planes, planes on body faces and
   straight walls through three or more sections are not offered.
-- The desktop app cannot create offset planes yet. Outlines on them must come
-  from a patch, an agent or an existing file.
+- Outlines need planes at different heights. ADR-124 adds the controls to create
+  them.

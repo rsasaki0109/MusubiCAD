@@ -19,6 +19,7 @@ pub mod parameters;
 pub mod patch;
 pub mod pattern_creation;
 pub mod pick;
+pub mod plane_creation;
 pub mod preview;
 pub mod regen;
 pub mod regenerate;

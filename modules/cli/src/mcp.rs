@@ -324,6 +324,9 @@ fn tools() -> Vec<Tool> {
         Tool { name: "inspect_loft_creation", description: "Read document identity/revision, a free feature ID, the modes offered now, the current body for join and cut, and the sketch outlines (circles and convex straight-sided polygons) that can be lofted. Outlines with the same group fit together; height_m gives their order. No source writes.", handler: Handler::Agent("opencad.inspect_loft_creation"), schema: path_schema },
         Tool { name: "plan_loft_create", description: "Review a smooth solid through 2 to 5 returned outlines of one group, listed in order from one end to the other. Require current document identity/revision. new_body needs a part without a body; join and cut use the current body. Verifies the solid against an independent prediction, any combination, the closed mesh and assertions without writing.", handler: Handler::Agent("opencad.plan_loft_create"), schema: loft_create_schema },
         Tool { name: "apply_loft_create", description: "Reverify and atomically create an admitted loft through the same DesignPatch/history gateway as Tauri. Existing features, references and parameters stay unchanged; stale, misordered, incompatible, folding, kernel and assertion failures refuse without publication.", handler: Handler::Agent("opencad.apply_loft_create"), schema: loft_create_schema },
+        Tool { name: "inspect_plane_creation", description: "Read document identity/revision, a free feature ID, the global planes and the existing datum planes a new plane can start from, each with its frame (origin in metres). No source writes.", handler: Handler::Agent("opencad.inspect_plane_creation"), schema: path_schema },
+        Tool { name: "plan_plane_create", description: "Review a construction plane parallel to one global plane or listed datum plane, moved along its normal by a signed non-zero offset with units or length parameters. Require current document identity/revision. Returns the verified frame without writing.", handler: Handler::Agent("opencad.plan_plane_create"), schema: plane_create_schema },
+        Tool { name: "apply_plane_create", description: "Reverify and atomically create the offset plane through the same DesignPatch/history gateway as Tauri. Existing features, sketches and parameters stay unchanged. New sketches and lofts can then use it.", handler: Handler::Agent("opencad.apply_plane_create"), schema: plane_create_schema },
         Tool { name: "plan_sketch_offset", description: "Review an independent analytic offset on the same source workplane. Require current document identity/revision, explicit ordered ordinary authored curve IDs, constant unit-bearing positive distance, outward/inward side and name. Backend assigns globally free sketch/owner/entity IDs; returns solved candidate and verified whole-document evidence without writing. Convex CCW/tangent joins or one circle only; no association or constraints copied.", handler: Handler::Agent("opencad.plan_sketch_offset"), schema: sketch_offset_schema },
         Tool { name: "apply_sketch_offset", description: "Reverify and atomically publish an independent offset sketch and owner using the same DesignPatch/history gateway as Tauri. Refuse stale identity/revision, unsupported topology, units, collapse or assertions without source/history writes.", handler: Handler::Agent("opencad.apply_sketch_offset"), schema: sketch_offset_schema },
         Tool { name: "inspect_sketch_creation", description: "Read part identity/revision, deterministic free sketch/owner IDs, global planes and source-bound regenerated datum-plane choices without writing.", handler: Handler::Agent("opencad.inspect_sketch_creation"), schema: path_schema },
@@ -623,6 +626,18 @@ fn loft_create_schema() -> Value {
         "properties":{"document_id":{"type":"string"},"revision":{"type":"string"},
             "sections":{"type":"array","minItems":2,"maxItems":5,"description":"Outlines of one group from inspect_loft_creation, in order from one end to the other","items":{"type":"object","required":["sketch_feature","profile_ref"],"properties":{"sketch_feature":{"type":"string"},"profile_ref":{"type":"string"}},"additionalProperties":false}},
             "mode":{"type":"string","enum":["new_body","join","cut"]},"name":{"type":"string","minLength":1}},"additionalProperties":false},
+        "history":{"type":["object","null"]}},"required":["path","create"],"additionalProperties":false})
+}
+
+fn plane_create_schema() -> Value {
+    json!({"type":"object","properties":{"path":{"type":"string"},"create":{"type":"object",
+        "required":["document_id","revision","offset_expr","name"],
+        "oneOf":[{"required":["plane"]},{"required":["datum_plane"]}],
+        "properties":{"document_id":{"type":"string"},"revision":{"type":"string"},
+            "plane":{"type":"string","enum":["XY","XZ","YZ"]},
+            "datum_plane":{"type":"string","description":"Feature ID of a plane from inspect_plane_creation"},
+            "offset_expr":{"type":"string","description":"Signed distance along the base normal, such as 25 mm or -height"},
+            "name":{"type":"string","minLength":1}},"additionalProperties":false},
         "history":{"type":["object","null"]}},"required":["path","create"],"additionalProperties":false})
 }
 
@@ -992,7 +1007,7 @@ mod tests {
     fn every_tool_is_listed_with_an_object_schema() {
         let listed = call("tools/list", json!({}));
         let tools = listed["result"]["tools"].as_array().expect("tools");
-        assert_eq!(tools.len(), 73);
+        assert_eq!(tools.len(), 76);
         assert!(tools.iter().any(|tool| tool["name"] == "bom_document"));
         for tool in tools {
             assert_eq!(tool["inputSchema"]["type"], "object", "{}", tool["name"]);

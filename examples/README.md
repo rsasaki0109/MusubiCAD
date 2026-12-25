@@ -487,4 +487,5 @@ the [reviewed creation controls](native_revolve_profile.md) (P17-013).
 `native_pattern_stock.ocad.d` holds a plate and one separate pin for the
 [reviewed pattern controls](native_pattern_stock.md) (P17-019).
 `native_loft_sections.ocad.d` holds block and bore outlines on three planes for the
-[reviewed loft controls](native_loft_sections.md) (P17-014).
+[reviewed loft controls](native_loft_sections.md) (P17-014) and for
+adding an [offset plane](native_offset_plane.md) (P17-026).

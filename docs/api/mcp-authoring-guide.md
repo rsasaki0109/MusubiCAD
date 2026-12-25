@@ -1,5 +1,10 @@
 # MusubiCAD structural patch authoring guide
 
+MCAD-P17-026 adds [reviewed offset planes](plane-creation.md): call
+`inspect_plane_creation`, then `plan_plane_create` and `apply_plane_create` with
+one base plane and a signed offset. New sketches can use the returned feature ID
+as their `datum_plane`.
+
 MCAD-P17-014 adds [reviewed loft creation](loft-creation.md): call
 `inspect_loft_creation`, list outlines of one group in order, then
 `plan_loft_create` and `apply_loft_create`.

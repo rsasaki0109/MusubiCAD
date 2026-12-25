@@ -50,6 +50,12 @@ parameter. To round all four corners of a plate, create one fillet per corner. S
 `inspect_chamfer_creation`, `plan_chamfer_create` and `apply_chamfer_create` in
 the same way, with one distance for both faces.
 
+For a new construction plane (P17-026), use `inspect_plane_creation`,
+`plan_plane_create` and `apply_plane_create`. Give one base (`plane` or
+`datum_plane`) and a signed `offset_expr`, and prefer a length parameter if the
+height may change. See `docs/api/plane-creation.md` and
+`examples/agent/create_native_plane.json`.
+
 For a new loft (P17-014), use `inspect_loft_creation`, `plan_loft_create` and
 `apply_loft_create`. List 2 to 5 returned outlines of one group in height order.
 Put them on parallel planes: circles, or convex polygons with parallel sides.

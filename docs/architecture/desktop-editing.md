@@ -23,6 +23,11 @@ and verifies one `ShellFeature` against it. It shares references, commit and
 file publication with `edge_creation`. `shell-controls.js` holds only form and
 review state.
 
+P17-026 / [ADR-124](../adr/ADR-124-reviewed-native-offset-planes.md) adds offset
+planes. `plane_creation` appends one `DatumPlaneFeature` and compares its
+regenerated frame with the chosen base; `plane-controls.js` holds only form and
+review state.
+
 P17-014 / [ADR-123](../adr/ADR-123-reviewed-native-loft-controls.md) adds loft
 controls. `loft_shape` predicts the smooth solid from the outlines alone;
 `loft_creation` lists compatible outlines and verifies one `LoftFeature`, and any

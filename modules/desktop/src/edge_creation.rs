@@ -586,8 +586,8 @@ pub(crate) fn state<K: GeometryKernel>(
     Ok(state)
 }
 
-/// Evaluate a positive length with explicit units or length parameters.
-pub(crate) fn positive_length(
+/// Evaluate a length with explicit units or length parameters. It may be negative.
+pub(crate) fn signed_length(
     doc: &OcadDocument,
     expr: &str,
     refuse: impl Fn(&str) -> OpenCadError,
@@ -607,7 +607,20 @@ pub(crate) fn positive_length(
     }
     let scope = opencad_graph::evaluate_param_graph_strict(&doc.parameters)?;
     let value = opencad_graph::eval_length_expr_strict(expr, &scope)?;
-    if !value.is_finite() || value <= POSITION_TOLERANCE_M {
+    if !value.is_finite() {
+        return Err(refuse("must be finite"));
+    }
+    Ok(value)
+}
+
+/// As [`signed_length`], but refuse zero and negative values.
+pub(crate) fn positive_length(
+    doc: &OcadDocument,
+    expr: &str,
+    refuse: impl Fn(&str) -> OpenCadError,
+) -> Result<f64> {
+    let value = signed_length(doc, expr, &refuse)?;
+    if value <= POSITION_TOLERANCE_M {
         return Err(refuse("must be positive"));
     }
     Ok(value)
