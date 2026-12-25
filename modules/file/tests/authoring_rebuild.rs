@@ -61,9 +61,10 @@ fn authored(sketches: &[Sketch]) -> Vec<Sketch> {
 }
 
 /// Examples that hold only a sketch and datums, ready for a first feature.
-const BODY_FREE: [&str; 2] = [
+const BODY_FREE: [&str; 3] = [
     "native_loft_sections.ocad.d",
     "native_revolve_profile.ocad.d",
+    "native_sweep_sketches.ocad.d",
 ];
 
 /// Regenerate with OCCT and return `(volume_m3, bounds_min_m, bounds_max_m)`,
@@ -114,7 +115,7 @@ fn part_examples() -> Vec<(String, OcadDocument)> {
 fn every_part_example_is_rebuilt_from_structural_patches() {
     let parts = part_examples();
     // Include the reviewed-curve source fixture in the full native patch-rebuild corpus.
-    assert_eq!(parts.len(), 41);
+    assert_eq!(parts.len(), 42);
     assert!(parts
         .iter()
         .any(|(name, _)| name == "physical_rectangular_revolve.ocad.d"));

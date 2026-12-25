@@ -269,6 +269,19 @@
           <button id="loft-apply" type="button">Create reviewed loft</button>
           <button id="loft-cancel" type="button">Cancel</button>
         </div>
+        <form id="sweep-form">
+          <h3>Sweep</h3>
+          <p id="sweep-info" aria-live="polite"></p>
+          <label>Outline and path <select id="sweep-choice"></select></label>
+          <label>Result <select id="sweep-mode"></select></label>
+          <label>Name <input id="sweep-name" value="Sweep" required /></label>
+          <button id="sweep-review" type="submit" disabled>Review sweep</button>
+        </form>
+        <div id="sweep-preview" hidden>
+          <p id="sweep-effect" aria-live="polite"></p>
+          <button id="sweep-apply" type="button">Create reviewed sweep</button>
+          <button id="sweep-cancel" type="button">Cancel</button>
+        </div>
         <section id="library-panel" hidden>
           <h2>Libraries</h2>
           <p id="library-unavailable" hidden></p>
@@ -342,6 +355,7 @@
     <script src="pattern-controls.js"></script>
     <script src="loft-controls.js"></script>
     <script src="plane-controls.js"></script>
+    <script src="sweep-controls.js"></script>
     <script src="library-controls.js"></script>
     <script src="main.js"></script>
   </body>

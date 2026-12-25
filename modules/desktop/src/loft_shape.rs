@@ -3,6 +3,7 @@
 //! OCCT passes one polynomial surface, in the loft direction, through up to nine
 //! section curves. Its parameters are the root-sum-square distances between
 //! matching control points. Nothing here reads the lofted body.
+use crate::predicted_solid::Predicted;
 use opencad_core::{OpenCadError, Result};
 use opencad_feature::{sketch_bridge::placement_from_workplane, PartModel};
 use opencad_geometry::{ProfileSegment, SketchPlacement, SolvedSketch};
@@ -88,7 +89,7 @@ pub(crate) struct Section {
 }
 
 /// Global, custom and datum planes. Face planes would depend on a body.
-fn placement(model: &PartModel, workplane: &Workplane) -> Option<SketchPlacement> {
+pub(crate) fn placement(model: &PartModel, workplane: &Workplane) -> Option<SketchPlacement> {
     use opencad_feature::datum::DatumGeometry;
     match workplane {
         Workplane::FaceRef { .. } => None,
@@ -209,13 +210,6 @@ impl Section {
     }
 }
 
-pub(crate) struct Predicted {
-    pub volume: f64,
-    pub moment: Point,
-    /// Volume by which a correct kernel solid may differ.
-    pub slack: f64,
-}
-
 /// Values and derivatives at `t` of the polynomials that are 1 at one parameter
 /// and 0 at the others.
 fn basis(params: &[f64], t: f64) -> Vec<(f64, f64)> {
@@ -244,7 +238,7 @@ fn blend(points: &[Point], weights: impl Iterator<Item = f64>) -> Point {
 }
 
 /// Ten-point Gauss-Legendre nodes and weights on 0..1, exact to degree 19.
-fn gauss() -> Vec<(f64, f64)> {
+pub(crate) fn gauss() -> Vec<(f64, f64)> {
     const N: usize = 10;
     (0..N)
         .map(|i| {

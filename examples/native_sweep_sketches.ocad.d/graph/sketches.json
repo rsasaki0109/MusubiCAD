@@ -1,0 +1,333 @@
+{
+  "sketches": [
+    {
+      "id": "sketch:pipe",
+      "name": "Pipe outline",
+      "workplane": {
+        "type": "global",
+        "plane": "XY"
+      },
+      "entities": [
+        {
+          "type": "point",
+          "id": "ent:pipe_center",
+          "construction": false,
+          "x": "0 mm",
+          "y": "0 mm"
+        },
+        {
+          "type": "circle",
+          "id": "ent:pipe_circle",
+          "construction": false,
+          "center": "ent:pipe_center",
+          "radius": 0.005
+        }
+      ],
+      "constraints": [
+        {
+          "type": "radius",
+          "id": "con:pipe_radius",
+          "target": "ent:pipe_circle",
+          "expr": "pipe_radius"
+        }
+      ],
+      "dimensions": [],
+      "solve_state": {
+        "status": "unknown"
+      },
+      "profiles": [
+        {
+          "id": "profile:circle:ent:pipe_circle",
+          "entity_ids": [
+            "ent:pipe_circle"
+          ],
+          "kind": "closed",
+          "profile_ref": "sketch:pipe/profile:outer"
+        }
+      ]
+    },
+    {
+      "id": "sketch:bore",
+      "name": "Bore outline",
+      "workplane": {
+        "type": "global",
+        "plane": "XY"
+      },
+      "entities": [
+        {
+          "type": "point",
+          "id": "ent:bore_center",
+          "construction": false,
+          "x": "0 mm",
+          "y": "0 mm"
+        },
+        {
+          "type": "circle",
+          "id": "ent:bore_circle",
+          "construction": false,
+          "center": "ent:bore_center",
+          "radius": 0.003
+        }
+      ],
+      "constraints": [
+        {
+          "type": "radius",
+          "id": "con:bore_radius",
+          "target": "ent:bore_circle",
+          "expr": "bore_radius"
+        }
+      ],
+      "dimensions": [],
+      "solve_state": {
+        "status": "unknown"
+      },
+      "profiles": [
+        {
+          "id": "profile:circle:ent:bore_circle",
+          "entity_ids": [
+            "ent:bore_circle"
+          ],
+          "kind": "closed",
+          "profile_ref": "sketch:bore/profile:outer"
+        }
+      ]
+    },
+    {
+      "id": "sketch:rail",
+      "name": "Rail outline",
+      "workplane": {
+        "type": "global",
+        "plane": "XY"
+      },
+      "entities": [
+        {
+          "type": "point",
+          "id": "ent:rail_p0",
+          "construction": false,
+          "x": "4 mm",
+          "y": "-3 mm"
+        },
+        {
+          "type": "point",
+          "id": "ent:rail_p1",
+          "construction": false,
+          "x": "8 mm",
+          "y": "-3 mm"
+        },
+        {
+          "type": "point",
+          "id": "ent:rail_p2",
+          "construction": false,
+          "x": "8 mm",
+          "y": "3 mm"
+        },
+        {
+          "type": "point",
+          "id": "ent:rail_p3",
+          "construction": false,
+          "x": "4 mm",
+          "y": "3 mm"
+        },
+        {
+          "type": "line",
+          "id": "ent:rail_l0",
+          "construction": false,
+          "start": "ent:rail_p0",
+          "end": "ent:rail_p1"
+        },
+        {
+          "type": "line",
+          "id": "ent:rail_l1",
+          "construction": false,
+          "start": "ent:rail_p1",
+          "end": "ent:rail_p2"
+        },
+        {
+          "type": "line",
+          "id": "ent:rail_l2",
+          "construction": false,
+          "start": "ent:rail_p2",
+          "end": "ent:rail_p3"
+        },
+        {
+          "type": "line",
+          "id": "ent:rail_l3",
+          "construction": false,
+          "start": "ent:rail_p3",
+          "end": "ent:rail_p0"
+        }
+      ],
+      "constraints": [],
+      "dimensions": [],
+      "solve_state": {
+        "status": "unknown"
+      },
+      "profiles": [
+        {
+          "id": "profile:loop:0",
+          "entity_ids": [
+            "ent:rail_l0",
+            "ent:rail_l1",
+            "ent:rail_l2",
+            "ent:rail_l3"
+          ],
+          "kind": "closed",
+          "profile_ref": "sketch:rail/profile:outer"
+        }
+      ]
+    },
+    {
+      "id": "sketch:path",
+      "name": "Bent path",
+      "workplane": {
+        "type": "global",
+        "plane": "XZ"
+      },
+      "entities": [
+        {
+          "type": "point",
+          "id": "ent:p0",
+          "construction": false,
+          "x": "0 mm",
+          "y": "0 mm"
+        },
+        {
+          "type": "point",
+          "id": "ent:p1",
+          "construction": false,
+          "x": "0 mm",
+          "y": "straight_length"
+        },
+        {
+          "type": "point",
+          "id": "ent:p2",
+          "construction": false,
+          "x": "bend_radius",
+          "y": "straight_length + bend_radius"
+        },
+        {
+          "type": "point",
+          "id": "ent:p3",
+          "construction": false,
+          "x": "bend_radius + 25 mm",
+          "y": "straight_length + bend_radius"
+        },
+        {
+          "type": "point",
+          "id": "ent:bend_center",
+          "construction": false,
+          "x": "bend_radius",
+          "y": "straight_length"
+        },
+        {
+          "type": "line",
+          "id": "ent:rise",
+          "construction": false,
+          "start": "ent:p0",
+          "end": "ent:p1"
+        },
+        {
+          "type": "arc",
+          "id": "ent:bend",
+          "construction": false,
+          "center": "ent:bend_center",
+          "radius": 0.02,
+          "start_angle": "90 deg",
+          "end_angle": "180 deg",
+          "start_point": "ent:p2",
+          "end_point": "ent:p1"
+        },
+        {
+          "type": "line",
+          "id": "ent:run",
+          "construction": false,
+          "start": "ent:p2",
+          "end": "ent:p3"
+        }
+      ],
+      "constraints": [
+        {
+          "type": "radius",
+          "id": "con:bend_radius",
+          "target": "ent:bend",
+          "expr": "bend_radius"
+        }
+      ],
+      "dimensions": [],
+      "solve_state": {
+        "status": "unknown"
+      },
+      "profiles": [
+        {
+          "id": "profile:loop:0",
+          "entity_ids": [
+            "ent:rise",
+            "ent:bend",
+            "ent:run"
+          ],
+          "kind": "open"
+        }
+      ]
+    },
+    {
+      "id": "sketch:corner",
+      "name": "Sharp path",
+      "workplane": {
+        "type": "global",
+        "plane": "XZ"
+      },
+      "entities": [
+        {
+          "type": "point",
+          "id": "ent:c0",
+          "construction": false,
+          "x": "0 mm",
+          "y": "0 mm"
+        },
+        {
+          "type": "point",
+          "id": "ent:c1",
+          "construction": false,
+          "x": "0 mm",
+          "y": "30 mm"
+        },
+        {
+          "type": "point",
+          "id": "ent:c2",
+          "construction": false,
+          "x": "30 mm",
+          "y": "30 mm"
+        },
+        {
+          "type": "line",
+          "id": "ent:corner_rise",
+          "construction": false,
+          "start": "ent:c0",
+          "end": "ent:c1"
+        },
+        {
+          "type": "line",
+          "id": "ent:corner_run",
+          "construction": false,
+          "start": "ent:c1",
+          "end": "ent:c2"
+        }
+      ],
+      "constraints": [],
+      "dimensions": [],
+      "solve_state": {
+        "status": "unknown"
+      },
+      "profiles": [
+        {
+          "id": "profile:loop:0",
+          "entity_ids": [
+            "ent:corner_rise",
+            "ent:corner_run"
+          ],
+          "kind": "open"
+        }
+      ]
+    }
+  ]
+}

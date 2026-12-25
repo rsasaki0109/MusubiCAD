@@ -1,0 +1,31 @@
+{
+  "constraints": [
+    {
+      "sketch_id": "sketch:path",
+      "constraint": {
+        "type": "radius",
+        "id": "con:bend_radius",
+        "target": "ent:bend",
+        "expr": "bend_radius"
+      }
+    },
+    {
+      "sketch_id": "sketch:bore",
+      "constraint": {
+        "type": "radius",
+        "id": "con:bore_radius",
+        "target": "ent:bore_circle",
+        "expr": "bore_radius"
+      }
+    },
+    {
+      "sketch_id": "sketch:pipe",
+      "constraint": {
+        "type": "radius",
+        "id": "con:pipe_radius",
+        "target": "ent:pipe_circle",
+        "expr": "pipe_radius"
+      }
+    }
+  ]
+}

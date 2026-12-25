@@ -20,6 +20,7 @@ pub mod patch;
 pub mod pattern_creation;
 pub mod pick;
 pub mod plane_creation;
+mod predicted_solid;
 pub mod preview;
 pub mod regen;
 pub mod regenerate;
@@ -29,6 +30,8 @@ pub mod scene_query;
 pub mod selection;
 pub mod shell_creation;
 pub mod smoke;
+pub mod sweep_creation;
+mod sweep_shape;
 pub mod template;
 pub mod viewport;
 
