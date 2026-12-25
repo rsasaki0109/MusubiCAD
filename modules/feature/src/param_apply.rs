@@ -300,7 +300,7 @@ fn resolve_feature_node(
         }
         FeatureDefinition::Revolve(revolve) => {
             if let Some(expr) = &revolve.angle_expr {
-                let radians = eval_length_expr(expr, values)?;
+                let radians = eval_angle_expr(expr, values)?;
                 revolve.angle_rad = radians;
             }
         }
@@ -907,6 +907,38 @@ mod tests {
                 point_mm(&model, "mounting_hole", "center"),
                 [edge + 3.0 - ew / 2.0, cy],
                 "mounting hole",
+            );
+        }
+    }
+
+    #[test]
+    fn revolve_angle_literals_use_angle_units() {
+        for (expr, expected) in [
+            ("90 deg", std::f64::consts::FRAC_PI_2),
+            ("1 deg", 1_f64.to_radians()),
+            ("1.5 rad", 1.5),
+            ("revolve_angle_rad / 4", std::f64::consts::FRAC_PI_2),
+        ] {
+            let mut model = crate::regenerate::revolve_bushing().expect("model");
+            let node = model
+                .nodes
+                .get_mut("feature:revolve_bushing")
+                .expect("node");
+            let FeatureDefinition::Revolve(revolve) = &mut node.definition else {
+                panic!("revolve");
+            };
+            revolve.angle_expr = Some(expr.into());
+            apply_parameters(&mut model, &opencad_graph::revolve_parameters("360 deg"))
+                .expect("apply");
+            let FeatureDefinition::Revolve(revolve) =
+                &model.nodes["feature:revolve_bushing"].definition
+            else {
+                panic!("revolve");
+            };
+            assert!(
+                (revolve.angle_rad - expected).abs() < 1e-12,
+                "{expr}: {} rad, expected {expected} rad",
+                revolve.angle_rad
             );
         }
     }

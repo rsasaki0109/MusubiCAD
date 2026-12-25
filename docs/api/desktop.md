@@ -9,6 +9,11 @@ render/viewport layer and are not written to the document.
 
 ## Shared backend API
 
+P17-013 adds [reviewed revolve controls](revolve-creation.md):
+`inspect_document_revolve_creation`, `plan_document_revolve_create` and
+`apply_document_revolve_create` turn a rectangle and a global or datum axis into
+one verified revolve, shared by Tauri, Agent and MCP.
+
 P17-012 adds [reviewed standard-hole controls](hole-creation.md):
 `inspect_document_hole_creation`, `plan_document_hole_create`,
 `apply_document_hole_create` share the native Tauri, Agent and MCP gateway.

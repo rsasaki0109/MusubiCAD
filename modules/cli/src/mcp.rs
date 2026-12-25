@@ -307,6 +307,9 @@ fn tools() -> Vec<Tool> {
         Tool { name: "inspect_hole_creation", description: "Read current original rectangular stock, owned semantic end entries and admitted existing exact circle axes with matching standards and SI contact dimensions. No invented faces, workplanes, axes or source writes.", handler: Handler::Agent("opencad.inspect_hole_creation"), schema: path_schema },
         Tool { name: "plan_hole_create", description: "Review a source-bound standard bore, counterbore or countersink on an advertised stock/entry/circle tuple. Require current document identity/revision, explicit standard and unit-bearing depth/seat dimensions. Backend assigns feature ID and verifies actual removal, first moments, closed mesh and assertions without writing.", handler: Handler::Agent("opencad.plan_hole_create"), schema: hole_create_schema },
         Tool { name: "apply_hole_create", description: "Reverify and atomically create an admitted standard hole through the same DesignPatch/history gateway as Tauri. Preserve original stock, circle axis and reference sources; stale, ownership, units, containment, kernel and assertion failures refuse without publication.", handler: Handler::Agent("opencad.apply_hole_create"), schema: hole_create_schema },
+        Tool { name: "inspect_revolve_creation", description: "Read document identity/revision, a free feature ID and every admitted rectangle/axis pair with SI radii and height. Axes are global +/-X, +/-Y, +/-Z through the origin and existing datum axes. Offered only before the part has a body; no source writes.", handler: Handler::Agent("opencad.inspect_revolve_creation"), schema: path_schema },
+        Tool { name: "plan_revolve_create", description: "Review a revolve of an advertised rectangle/axis pair. Require current document identity/revision and an angle with explicit units or an angle parameter, above 0 and at most 360 deg, right-handed about the axis direction. Verifies volume, centre of mass, world bounds, closed mesh and assertions without writing.", handler: Handler::Agent("opencad.plan_revolve_create"), schema: revolve_create_schema },
+        Tool { name: "apply_revolve_create", description: "Reverify and atomically create an admitted revolve through the same DesignPatch/history gateway as Tauri. Sketch, datum axis and parameter sources stay unchanged; stale, unit, axis, kernel and assertion failures refuse without publication.", handler: Handler::Agent("opencad.apply_revolve_create"), schema: revolve_create_schema },
         Tool { name: "plan_sketch_offset", description: "Review an independent analytic offset on the same source workplane. Require current document identity/revision, explicit ordered ordinary authored curve IDs, constant unit-bearing positive distance, outward/inward side and name. Backend assigns globally free sketch/owner/entity IDs; returns solved candidate and verified whole-document evidence without writing. Convex CCW/tangent joins or one circle only; no association or constraints copied.", handler: Handler::Agent("opencad.plan_sketch_offset"), schema: sketch_offset_schema },
         Tool { name: "apply_sketch_offset", description: "Reverify and atomically publish an independent offset sketch and owner using the same DesignPatch/history gateway as Tauri. Refuse stale identity/revision, unsupported topology, units, collapse or assertions without source/history writes.", handler: Handler::Agent("opencad.apply_sketch_offset"), schema: sketch_offset_schema },
         Tool { name: "inspect_sketch_creation", description: "Read part identity/revision, deterministic free sketch/owner IDs, global planes and source-bound regenerated datum-plane choices without writing.", handler: Handler::Agent("opencad.inspect_sketch_creation"), schema: path_schema },
@@ -539,6 +542,17 @@ fn hole_create_schema() -> Value {
     json!({"type":"object","properties":{"path":{"type":"string"},"create":{"type":"object",
         "required":["document_id","revision","target_feature","face_ref","sketch_feature","profile_ref","standard","depth","seat","name"],
         "properties":{"document_id":{"type":"string"},"revision":{"type":"string"},"target_feature":{"type":"string"},"face_ref":{"type":"string"},"sketch_feature":{"type":"string"},"profile_ref":{"type":"string"},"standard":standard,"depth":length,"seat":seat,"name":{"type":"string","minLength":1}},"additionalProperties":false},
+        "history":{"type":["object","null"]}},"required":["path","create"],"additionalProperties":false})
+}
+
+fn revolve_create_schema() -> Value {
+    let axis = json!({"oneOf":[
+        {"type":"object","required":["type","axis","reversed"],"properties":{"type":{"const":"global"},"axis":{"type":"string","enum":["X","Y","Z"]},"reversed":{"type":"boolean"}},"additionalProperties":false},
+        {"type":"object","required":["type","feature_id"],"properties":{"type":{"const":"datum"},"feature_id":{"type":"string","description":"Existing datum axis from inspect_revolve_creation; do not submit cached coordinates"}},"additionalProperties":false}
+    ]});
+    json!({"type":"object","properties":{"path":{"type":"string"},"create":{"type":"object",
+        "required":["document_id","revision","sketch_feature","profile_ref","axis","angle","name"],
+        "properties":{"document_id":{"type":"string"},"revision":{"type":"string"},"sketch_feature":{"type":"string"},"profile_ref":{"type":"string"},"axis":axis,"angle":{"type":"string","description":"Explicit angle units or angle parameter, e.g. 360 deg; above 0 and at most 360 deg"},"name":{"type":"string","minLength":1}},"additionalProperties":false},
         "history":{"type":["object","null"]}},"required":["path","create"],"additionalProperties":false})
 }
 
@@ -932,7 +946,7 @@ mod tests {
     fn every_tool_is_listed_with_an_object_schema() {
         let listed = call("tools/list", json!({}));
         let tools = listed["result"]["tools"].as_array().expect("tools");
-        assert_eq!(tools.len(), 55);
+        assert_eq!(tools.len(), 58);
         assert!(tools.iter().any(|tool| tool["name"] == "bom_document"));
         for tool in tools {
             assert_eq!(tool["inputSchema"]["type"], "object", "{}", tool["name"]);

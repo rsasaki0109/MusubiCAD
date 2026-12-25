@@ -1,5 +1,10 @@
 # MusubiCAD structural patch authoring guide
 
+MCAD-P17-013 adds [reviewed revolve creation](revolve-creation.md): call
+`inspect_revolve_creation`, choose a returned rectangle/axis pair, then
+`plan_revolve_create` and `apply_revolve_create`. The angle needs units or an
+angle parameter. It is offered only before the part has a body.
+
 MCAD-P17-012 adds [reviewed standard-hole creation](hole-creation.md): call
 `inspect_hole_creation`, select an advertised original-stock/owned-entry/existing
 circle tuple and matching standard, then `plan_hole_create` and

@@ -482,4 +482,5 @@ axis make a 90 deg quarter bushing of radii 10/20 mm, height 20 mm and volume
 volume becomes 2000*pi mm3, absolute bounds (-5,-7,-15)..(25,13,0) mm,
 COM (10,3,-65/(3*pi)) mm. Preserve the datum/angle expressions and dependencies.
 The independently graded MCP eval is `edit_physical_rectangular_revolve`;
-P17-013 creation controls follow the physical-parity prerequisite.
+`native_revolve_profile.ocad.d` holds the same rectangle and axis without a body, for
+the [reviewed creation controls](native_revolve_profile.md) (P17-013).

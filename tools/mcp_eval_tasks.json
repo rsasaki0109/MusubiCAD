@@ -2343,6 +2343,23 @@
       "expected_volume_mm3": 11726.304448019257
     },
     {
+      "id": "create_native_revolve",
+      "category": "desktop",
+      "source": "examples/native_revolve_profile.ocad.d",
+      "document": "native_revolve_profile.ocad.d",
+      "prompt": "For the part at {document}, use inspect_revolve_creation, then plan_revolve_create and apply_revolve_create to create one reviewed revolve. Select feature:sketch_revolve_profile / sketch:revolve_profile/profile:outer and the datum axis feature:revolve_axis. Keep the angle expression turn_angle and name it Reviewed quarter bushing. Append exactly feature:revolve_1 and preserve the original sketch, datum axis and parameters. Review first; do not replace the datum axis with coordinates.",
+      "expected_native_revolve": {
+        "feature_id": "feature:revolve_1",
+        "axis": {
+          "type": "datum",
+          "feature_id": "feature:revolve_axis"
+        },
+        "angle": "turn_angle",
+        "degrees": 90
+      },
+      "expected_volume_mm3": 4712.38898038469
+    },
+    {
       "id": "edit_physical_rectangular_revolve",
       "source": "examples/physical_rectangular_revolve.ocad.d",
       "document": "associated_revolve.ocad.d",

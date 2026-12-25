@@ -164,6 +164,20 @@
           <button id="hole-apply" type="button">Create reviewed hole</button>
           <button id="hole-cancel" type="button">Cancel</button>
         </div>
+        <form id="revolve-form">
+          <h3>Revolve</h3>
+          <label>Rectangle <select id="revolve-profile" aria-label="Revolve rectangle"></select></label>
+          <label>Axis <select id="revolve-axis" aria-label="Revolve axis"></select></label>
+          <p id="revolve-info" aria-live="polite"></p>
+          <label>Name <input id="revolve-name" value="Revolve" required /></label>
+          <label>Angle (deg, rad, or angle parameter; up to 360 deg) <input id="revolve-angle" value="360 deg" required /></label>
+          <button id="revolve-review" type="submit" disabled>Review revolve</button>
+        </form>
+        <div id="revolve-preview" hidden>
+          <p id="revolve-effect" aria-live="polite"></p>
+          <button id="revolve-apply" type="button">Create reviewed revolve</button>
+          <button id="revolve-cancel" type="button">Cancel</button>
+        </div>
         <section id="library-panel" hidden>
           <h2>Libraries</h2>
           <p id="library-unavailable" hidden></p>
@@ -230,6 +244,7 @@
     </main>
 
     <script src="hole-controls.js"></script>
+    <script src="revolve-controls.js"></script>
     <script src="library-controls.js"></script>
     <script src="main.js"></script>
   </body>

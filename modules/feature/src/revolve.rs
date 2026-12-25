@@ -122,7 +122,8 @@ impl Feature for RevolveFeatureExecutor {
     }
 }
 
-fn profile_plane_for_workplane(workplane: &Workplane) -> Result<ProfilePlane> {
+/// Global plane of a revolve profile; other workplanes are unsupported.
+pub fn profile_plane_for_workplane(workplane: &Workplane) -> Result<ProfilePlane> {
     match workplane {
         Workplane::Global { plane } => Ok(match plane {
             GlobalPlane::XY => ProfilePlane::Xy,

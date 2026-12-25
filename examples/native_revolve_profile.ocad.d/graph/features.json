@@ -1,0 +1,59 @@
+{
+  "feature_graph": {
+    "order": [
+      "feature:sketch_revolve_profile",
+      "feature:revolve_axis"
+    ],
+    "features": {
+      "feature:sketch_revolve_profile": {
+        "id": "feature:sketch_revolve_profile",
+        "name": "Offset radial rectangle",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:revolve_axis": {
+        "id": "feature:revolve_axis",
+        "name": "Movable in-plane axis",
+        "feature_type": "datum_axis",
+        "suppressed": false,
+        "dirty": false
+      }
+    },
+    "edges": []
+  },
+  "feature_nodes": [
+    {
+      "id": "feature:revolve_axis",
+      "name": "Movable in-plane axis",
+      "definition": {
+        "type": "datum_axis",
+        "origin_m": [
+          0.005,
+          0.0,
+          0.0
+        ],
+        "direction": [
+          0.0,
+          1.0,
+          0.0
+        ],
+        "origin_expr": [
+          "axis_u",
+          null,
+          null
+        ]
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:sketch_revolve_profile",
+      "name": "Offset radial rectangle",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:revolve_profile"
+      },
+      "suppressed": false
+    }
+  ]
+}
