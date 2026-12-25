@@ -2394,6 +2394,22 @@
       "expected_volume_mm3": 11940.0
     },
     {
+      "id": "create_native_shell",
+      "category": "desktop",
+      "source": "examples/native_hole_stock.ocad.d",
+      "document": "native_hole_stock.ocad.d",
+      "prompt": "For the part at {document}, use inspect_shell_creation, then plan_shell_create and apply_shell_create to hollow the plate. Leave only the top face open, use a wall thickness of 2 mm and name it Reviewed box. Append exactly feature:shell_1 with one semantic face reference, and preserve every existing sketch, feature, reference and parameter. Review first; do not submit face numbers or coordinates.",
+      "expected_native_shell": {
+        "feature_id": "feature:shell_1",
+        "open_faces": [
+          "top"
+        ],
+        "thickness": "2 mm",
+        "thickness_mm": 2
+      },
+      "expected_volume_mm3": 4512.0
+    },
+    {
       "id": "edit_physical_rectangular_revolve",
       "source": "examples/physical_rectangular_revolve.ocad.d",
       "document": "associated_revolve.ocad.d",

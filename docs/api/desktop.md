@@ -9,6 +9,10 @@ render/viewport layer and are not written to the document.
 
 ## Shared backend API
 
+P17-016 adds [reviewed shell controls](shell-creation.md):
+`inspect_document_shell_creation`, `plan_document_shell_create` and
+`apply_document_shell_create` hollow a plain box with chosen faces open.
+
 P17-018 adds [reviewed chamfer controls](chamfer-creation.md):
 `inspect_document_chamfer_creation`, `plan_document_chamfer_create` and
 `apply_document_chamfer_create` cut the same edges with one equal distance.

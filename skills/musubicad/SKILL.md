@@ -50,6 +50,12 @@ parameter. To round all four corners of a plate, create one fillet per corner. S
 `inspect_chamfer_creation`, `plan_chamfer_create` and `apply_chamfer_create` in
 the same way, with one distance for both faces.
 
+For a new shell (P17-016), use `inspect_shell_creation`, then
+`plan_shell_create` and `apply_shell_create`. Pick the open faces and give one
+wall thickness. Only plain boxes are offered, so round vertical corners before
+the shell and make holes after it. See `docs/api/shell-creation.md` and
+`examples/agent/create_native_shell.json`.
+
 For a new revolve (P17-013), use `inspect_revolve_creation`, then
 `plan_revolve_create` and `apply_revolve_create`. Pick a returned rectangle and
 axis; give the angle with units or an angle parameter (at most 360 deg). It is

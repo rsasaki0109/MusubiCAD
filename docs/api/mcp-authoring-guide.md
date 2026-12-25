@@ -1,5 +1,9 @@
 # MusubiCAD structural patch authoring guide
 
+MCAD-P17-016 adds [reviewed shell creation](shell-creation.md): call
+`inspect_shell_creation`, choose returned open faces, then `plan_shell_create`
+and `apply_shell_create`. Hollow the plain box before making holes in it.
+
 MCAD-P17-018 adds [reviewed chamfer creation](chamfer-creation.md): call
 `inspect_chamfer_creation`, choose a returned selection, then
 `plan_chamfer_create` and `apply_chamfer_create`. The distance is the same on

@@ -23,6 +23,7 @@ pub mod related_parameters;
 pub mod revolve_creation;
 pub mod scene_query;
 pub mod selection;
+pub mod shell_creation;
 pub mod smoke;
 pub mod template;
 pub mod viewport;

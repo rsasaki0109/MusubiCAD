@@ -81,3 +81,22 @@ request is `agent/create_native_chamfer.json`; read the current revision with
 
 The MCP check above covers both features. See the
 [API](../docs/api/chamfer-creation.md) and ADR-118.
+
+## Hollowing the plate
+
+**Shell** turns a plain box into a tray or tube (P17-016). In a copy, tick the
+faces to leave open, enter the wall thickness, press **Review shell**, then
+**Create reviewed shell**. The typed request is `agent/create_native_shell.json`;
+read the current revision with `inspect_shell_creation` first.
+
+| Open faces | Walls | Remaining (mm³) |
+|---|---|---|
+| Top | 2 mm | 12000 - 36 × 26 × 8 = 4512 |
+| +X side and top | `seat_depth / 2` = 2 mm | 12000 - 38 × 26 × 8 = 4096 |
+
+```sh
+python tools/test_native_shell_mcp.py --musubicad target/debug/musubicad
+```
+
+Round the vertical corners before the shell to get rounded walls. See the
+[API](../docs/api/shell-creation.md) and ADR-120.
