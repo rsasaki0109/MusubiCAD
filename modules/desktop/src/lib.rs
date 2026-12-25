@@ -2,6 +2,7 @@
 
 pub mod editor;
 pub mod export;
+pub mod fillet_creation;
 pub mod fixture;
 pub mod hole_creation;
 pub mod inspect;

@@ -563,6 +563,21 @@ def check(
                         if result.returncode==0 else ["revolve physical export failed"])
             except (OSError,subprocess.TimeoutExpired):
                 problems.append("revolve physical export unavailable")
+    if "expected_native_fillet" in task:
+        from native_fillet_eval import source_problems, placed_problems, graph_source
+        desired=task['expected_native_fillet']
+        problems.extend(source_problems(document,desired,graph_source(ROOT/task['source'])))
+        if musubicad is None:
+            problems.append("fillet grader requires fresh native physical export")
+        elif not problems:
+            try:
+                with tempfile.TemporaryDirectory(prefix="musubicad-fillet-grade-") as folder:
+                    target=Path(folder)/"actual.stl"
+                    result=subprocess.run([str(musubicad),"export",str(document),str(target)],capture_output=True,text=True,timeout=60)
+                    problems.extend(placed_problems(target.read_bytes(),desired)
+                        if result.returncode==0 else ["fillet physical export failed"])
+            except (OSError,subprocess.TimeoutExpired):
+                problems.append("fillet physical export unavailable")
     if "expected_selected_offset" in task:
         from selected_offset_eval import source_problems, placed_problems, graph_source
         desired=task['expected_selected_offset']

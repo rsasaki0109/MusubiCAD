@@ -9,6 +9,11 @@ render/viewport layer and are not written to the document.
 
 ## Shared backend API
 
+P17-017 adds [reviewed fillet controls](fillet-creation.md):
+`inspect_document_fillet_creation`, `plan_document_fillet_create` and
+`apply_document_fillet_create` round one top edge or a whole face outline,
+shared by Tauri, Agent and MCP.
+
 P17-013 adds [reviewed revolve controls](revolve-creation.md):
 `inspect_document_revolve_creation`, `plan_document_revolve_create` and
 `apply_document_revolve_create` turn a rectangle and a global or datum axis into

@@ -185,6 +185,19 @@
           <button id="revolve-apply" type="button">Create reviewed revolve</button>
           <button id="revolve-cancel" type="button">Cancel</button>
         </div>
+        <form id="fillet-form">
+          <h3>Fillet</h3>
+          <label>Edges <select id="fillet-edges" aria-label="Fillet edges"></select></label>
+          <p id="fillet-info" aria-live="polite"></p>
+          <label>Name <input id="fillet-name" value="Fillet" required /></label>
+          <label>Radius (m, mm, cm, in, or length parameter) <input id="fillet-radius" value="1 mm" required /></label>
+          <button id="fillet-review" type="submit" disabled>Review fillet</button>
+        </form>
+        <div id="fillet-preview" hidden>
+          <p id="fillet-effect" aria-live="polite"></p>
+          <button id="fillet-apply" type="button">Create reviewed fillet</button>
+          <button id="fillet-cancel" type="button">Cancel</button>
+        </div>
         <section id="library-panel" hidden>
           <h2>Libraries</h2>
           <p id="library-unavailable" hidden></p>
@@ -253,6 +266,7 @@
     <script src="new-part-controls.js"></script>
     <script src="hole-controls.js"></script>
     <script src="revolve-controls.js"></script>
+    <script src="fillet-controls.js"></script>
     <script src="library-controls.js"></script>
     <script src="main.js"></script>
   </body>
