@@ -9,6 +9,8 @@ use opencad_geometry::{
 };
 
 use crate::convert::{map_occt_error, sketch_to_edges, sketch_to_edges_on_plane};
+#[cfg(feature = "occt")]
+use crate::store::derived_faces;
 use crate::store::KernelStore;
 
 #[cfg(feature = "occt")]
@@ -41,7 +43,8 @@ fn profile_centre_m(profile: &SolvedSketch) -> Result<[f64; 3]> {
     Ok(placement.map_point(u, v))
 }
 
-/// STEP files use millimetres; kernel lengths are metres.
+/// STEP files and the shells of ADR-121 use millimetres;
+/// kernel lengths are metres.
 #[cfg(feature = "occt")]
 const MILLIMETRES_PER_METRE: f64 = 1000.0;
 
@@ -2367,14 +2370,28 @@ impl GeometryKernel for OcctGeometryKernel {
                 .ok_or_else(|| OpenCadError::not_found(format!("body {}", body.0)))?
                 .clone();
             let solid = &solid;
-            let input_faces = face_indices(solid, 0)?;
+            // ADR-121: OCCT drops edges below about 1e-3 units, so shell a
+            // millimetre copy. Copies keep the face order.
+            let indices = face_indices(solid, 0)?;
+            let working = solid.clone().scale(DVec3::ZERO, MILLIMETRES_PER_METRE);
+            let input_faces = face_indices(&working, 0)?;
             let faces = open_faces
                 .iter()
-                .map(|pick| pick_face(solid, pick))
+                .map(|pick| {
+                    let index = indices[&pick_face(solid, pick)?.id()];
+                    working
+                        .iter_face()
+                        .find(|face| input_faces[&face.id()] == index)
+                        .ok_or_else(|| OpenCadError::Other("scaled body lost the open face".into()))
+                })
                 .collect::<Result<Vec<_>>>()?;
             // A negative thickness grows the wall inward, keeping the outer
             // faces (and the bounding box) in place.
-            let shelled = solid.shell(-thickness_m, faces).map_err(map_occt_error)?;
+            let shelled = working
+                .shell(-thickness_m * MILLIMETRES_PER_METRE, faces)
+                .map_err(map_occt_error)?;
+            let history = derived_faces(&shelled, &input_faces);
+            let shelled = shelled.scale(DVec3::ZERO, 1.0 / MILLIMETRES_PER_METRE);
             // OCCT can hand back the unchanged solid when the wall does not
             // fit (for example a wall thicker than half the part).  A real
             // shell always removes material, so require a relative volume
@@ -2389,7 +2406,7 @@ impl GeometryKernel for OcctGeometryKernel {
             let id = self
                 .store
                 .borrow_mut()
-                .insert_derived(shelled, &input_faces);
+                .insert_with_history(shelled, history);
             Ok(KernelBody::new(id))
         }
         #[cfg(not(feature = "occt"))]

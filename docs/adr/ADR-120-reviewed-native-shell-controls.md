@@ -1,6 +1,7 @@
 # ADR-120: Reviewed native controls for admitted shells
 
-Status: Accepted for MCAD-P17-016.
+Status: Accepted for MCAD-P17-016. ADR-121 fixes the kernel problems described
+here.
 Date: 2026-12-25.
 
 ## Context
@@ -37,14 +38,12 @@ accepted only if the regenerated body
 - keeps its outer size within 10 nm;
 - has a closed display mesh and passes the document's assertions.
 
-This refuses both OCCT problems above. Review never writes. Apply verifies again
+This refused both OCCT problems above until ADR-121 fixed them. Review never writes. Apply verifies again
 and uses the shared DesignPatch, history and file publication.
 
 ## Consequences
 
 - Holes and other cuts must be made after the shell.
 - Later parameter changes regenerate through the ordinary feature path, which
-  does not repeat the volume check. A change that leaves a hollow of about 1 mm
-  or less can therefore still give a wrong solid. The kernel problem needs its
-  own fix, because thin parts made in other ways have the same mesh problem.
+  does not repeat the volume check.
 - Sealed shells, outward or uneven walls and other body shapes are not offered.

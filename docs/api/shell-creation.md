@@ -36,10 +36,10 @@ The current body must be a plain upright box. Its vertical corners may be
 rounded; then only `top` and `bottom` can be opened, and the walls must be
 thinner than the corner radius. Make holes after the shell.
 
-Refused: walls that leave no hollow, results that differ from uniform walls
-(OCCT fails when the hollow is about 1 mm or less in one direction), walls too
-thin for a closed display mesh (about 0.8 mm on the example plate), and openings
-that would change the outer size.
+Refused: walls that leave no hollow, results that differ from uniform walls or
+have no closed display mesh, and openings that would change the outer size. Walls
+of 0.05 mm and hollows of 0.1 mm work on the example plate
+([ADR-121](../adr/ADR-121-millimetre-shell-operation.md)).
 
 Creation needs native OCCT. See the
 [runnable example](../../examples/native_hole_stock.md#hollowing-the-plate).

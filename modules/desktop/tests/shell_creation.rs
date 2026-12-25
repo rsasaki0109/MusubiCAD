@@ -119,7 +119,7 @@ fn round_corners(doc: &mut OcadDocument, corners: &[BodyCorner]) {
 #[test]
 fn every_kind_of_opening_matches_independent_walls() {
     let doc = fixture();
-    let cases: [(&[BodySide], &str, f64); 8] = [
+    let cases: [(&[BodySide], &str, f64); 11] = [
         (&[Top], "2 mm", 2.),
         (&[Top], "0.6 cm", 6.),
         (&[Bottom], "1 mm", 1.),
@@ -128,6 +128,10 @@ fn every_kind_of_opening_matches_independent_walls() {
         (&[PlusY, MinusY], "1.5 mm", 1.5),
         (&[MinusY, Top], "2 mm", 2.),
         (&[Top, PlusX, PlusY], "3 mm", 3.),
+        // Thin walls and a shallow hollow (ADR-121).
+        (&[Top], "0.3 mm", 0.3),
+        (&[Top], "9 mm", 9.),
+        (&[PlusX], "4.8 mm", 4.8),
     ];
     for (open, thickness, t) in cases {
         let request = ShellCreate {
@@ -277,14 +281,11 @@ fn invalid_requests_refuse_without_touching_source_or_history() {
         (with(&[Top], "0 mm"), "thickness"),
         (with(&[Top], "-2 mm"), "thickness"),
         (with(&[PlusX], "5 mm"), "too thick"),
+        (with(&[Top], "10 mm"), "too thick"),
         (
             with(&[Top, Bottom, PlusX, MinusX, PlusY], "2 mm"),
             "outer size",
         ),
-        // OCCT returns a wrong solid for a 1 mm deep hollow and an open mesh
-        // for thin walls; neither may be published.
-        (with(&[Top], "9 mm"), "uniform walls"),
-        (with(&[Top], "0.3 mm"), "display mesh"),
     ];
     for (request, message) in cases {
         let (mut candidate, mut history) = (doc.clone(), DocumentHistory::default());
