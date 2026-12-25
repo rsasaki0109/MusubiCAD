@@ -206,6 +206,9 @@ pub fn handle_agent_request_with_plugins(
         "opencad.inspect_chamfer_creation"
         | "opencad.plan_chamfer_create"
         | "opencad.apply_chamfer_create" => handle_chamfer_creation(request),
+        "opencad.inspect_shell_creation"
+        | "opencad.plan_shell_create"
+        | "opencad.apply_shell_create" => handle_shell_creation(request),
         "opencad.plan_sketch_offset" | "opencad.apply_sketch_offset" => {
             handle_sketch_offset(request)
         }
@@ -1718,6 +1721,44 @@ fn handle_chamfer_creation(request: &JsonRpcRequest) -> JsonRpcResponse {
             )?)?)
         } else {
             Ok(serde_json::to_value(apply_document_chamfer_create(
+                &p.path, &create, p.history,
+            )?)?)
+        }
+    })();
+    match result {
+        Ok(value) => JsonRpcResponse::success(request.id.clone(), value),
+        Err(error) => JsonRpcResponse::error(
+            request.id.clone(),
+            JsonRpcError::application_error(error.to_string()),
+        ),
+    }
+}
+
+fn handle_shell_creation(request: &JsonRpcRequest) -> JsonRpcResponse {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Params {
+        path: String,
+        create: Option<opencad_desktop::shell_creation::ShellCreate>,
+        history: Option<opencad_file::DocumentHistory>,
+    }
+    let result = (|| -> opencad_core::Result<Value> {
+        use opencad_desktop::shell_creation::*;
+        let p: Params = serde_json::from_value(request.params.clone())?;
+        if request.method == "opencad.inspect_shell_creation" {
+            return Ok(serde_json::to_value(inspect_document_shell_creation(
+                &p.path,
+            )?)?);
+        }
+        let create = p
+            .create
+            .ok_or_else(|| opencad_core::OpenCadError::validation("create is required"))?;
+        if request.method == "opencad.plan_shell_create" {
+            Ok(serde_json::to_value(plan_document_shell_create(
+                &p.path, &create,
+            )?)?)
+        } else {
+            Ok(serde_json::to_value(apply_document_shell_create(
                 &p.path, &create, p.history,
             )?)?)
         }

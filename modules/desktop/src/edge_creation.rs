@@ -1,6 +1,7 @@
 //! ADR-117/ADR-118: backend-owned edge choices and verified fillets and chamfers.
 //!
 //! `fillet_creation` and `chamfer_creation` are the public entry points.
+//! `shell_creation` shares its body sides, references and publication.
 use crate::editor::{
     feature_tree, verify_editor_document, verify_editor_document_native, EditorEvidence,
     FeatureEditResult,
@@ -22,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 
 /// An edge or face must reach the outer side of the body within this distance.
-const POSITION_TOLERANCE_M: f64 = 1e-9;
+pub(crate) const POSITION_TOLERANCE_M: f64 = 1e-9;
 /// Relative to the removed volume: native perimeter mitres are about 3e-6 off the
 /// exact value. The body term covers kernel integration.
 const REMOVAL_TOLERANCE: f64 = 1e-5;
@@ -46,7 +47,7 @@ pub enum BodySide {
 }
 
 impl BodySide {
-    const ALL: [Self; 6] = [
+    pub(crate) const ALL: [Self; 6] = [
         Self::Top,
         Self::Bottom,
         Self::PlusX,
@@ -57,7 +58,7 @@ impl BodySide {
     const LATERAL: [Self; 4] = [Self::PlusX, Self::MinusX, Self::PlusY, Self::MinusY];
 
     /// Face role used by semantic references, and the global axis and sign.
-    fn role(self) -> (&'static str, usize, f64) {
+    pub(crate) fn role(self) -> (&'static str, usize, f64) {
         match self {
             Self::PlusX => ("+x", 0, 1.),
             Self::MinusX => ("-x", 0, -1.),
@@ -68,7 +69,7 @@ impl BodySide {
         }
     }
 
-    fn plane(self, bounds: &BoundingBox) -> f64 {
+    pub(crate) fn plane(self, bounds: &BoundingBox) -> f64 {
         let (_, axis, sign) = self.role();
         if sign > 0. {
             bounds.max[axis]
@@ -92,14 +93,14 @@ pub enum BodyCorner {
 }
 
 impl BodyCorner {
-    const ALL: [Self; 4] = [
+    pub(crate) const ALL: [Self; 4] = [
         Self::PlusXPlusY,
         Self::MinusXPlusY,
         Self::PlusXMinusY,
         Self::MinusXMinusY,
     ];
 
-    fn sides(self) -> [BodySide; 2] {
+    pub(crate) fn sides(self) -> [BodySide; 2] {
         match self {
             Self::PlusXPlusY => [BodySide::PlusX, BodySide::PlusY],
             Self::MinusXPlusY => [BodySide::MinusX, BodySide::PlusY],
@@ -255,7 +256,7 @@ impl EdgeCut {
     }
 }
 
-fn regenerated<K: GeometryKernel>(doc: &OcadDocument, kernel: &K) -> Result<PartModel> {
+pub(crate) fn regenerated<K: GeometryKernel>(doc: &OcadDocument, kernel: &K) -> Result<PartModel> {
     let mut model = doc.clone().into_part_model();
     model.regenerate(
         kernel,
@@ -340,7 +341,10 @@ impl Edges {
 
 /// Outer bounds of the edge end points. Kernel boxes are padded by about 0.1 um,
 /// which is too coarse to predict the removed material.
-fn corner_bounds<K: GeometryKernel>(kernel: &K, body: &KernelBody) -> Option<BoundingBox> {
+pub(crate) fn corner_bounds<K: GeometryKernel>(
+    kernel: &K,
+    body: &KernelBody,
+) -> Option<BoundingBox> {
     // Edge numbers are 1-based and dense (ADR-018).
     let mut points = (1..)
         .map_while(|id| kernel.edge_endpoints(body, id).ok())
@@ -486,7 +490,7 @@ fn edges<K: GeometryKernel>(
 }
 
 /// Feature that owns the current body, and that body.
-fn current_body(doc: &OcadDocument, model: &PartModel) -> Option<(String, KernelBody)> {
+pub(crate) fn current_body(doc: &OcadDocument, model: &PartModel) -> Option<(String, KernelBody)> {
     doc.feature_graph
         .ordered_ids()
         .iter()
@@ -548,12 +552,16 @@ fn every_selection() -> Vec<EdgeSelection> {
         .collect()
 }
 
-fn empty_state(cut: EdgeCut, doc: &OcadDocument) -> Result<EdgeState> {
-    let id = |n: usize| format!("feature:{}_{n}", cut.names().0);
-    let suggested_feature_id = (1..=doc.feature_nodes.len().saturating_add(1))
-        .map(id)
+/// First unused `feature:<kind>_<n>`.
+pub(crate) fn free_feature_id(doc: &OcadDocument, kind: &str) -> Result<String> {
+    (1..=doc.feature_nodes.len().saturating_add(1))
+        .map(|n| format!("feature:{kind}_{n}"))
         .find(|id| !doc.feature_nodes.iter().any(|f| &f.id == id))
-        .ok_or_else(|| cut.invalid("no free feature identity"))?;
+        .ok_or_else(|| OpenCadError::validation("no free feature identity"))
+}
+
+fn empty_state(cut: EdgeCut, doc: &OcadDocument) -> Result<EdgeState> {
+    let suggested_feature_id = free_feature_id(doc, cut.names().0)?;
     Ok(EdgeState {
         document_id: doc.metadata.id.as_str().into(),
         revision: feature_tree(doc)?.revision,
@@ -578,8 +586,12 @@ pub(crate) fn state<K: GeometryKernel>(
     Ok(state)
 }
 
-fn size(cut: EdgeCut, doc: &OcadDocument, expr: &str) -> Result<f64> {
-    let refuse = |problem: &str| cut.invalid(&format!("{} {problem}", cut.names().1));
+/// Evaluate a positive length with explicit units or length parameters.
+pub(crate) fn positive_length(
+    doc: &OcadDocument,
+    expr: &str,
+    refuse: impl Fn(&str) -> OpenCadError,
+) -> Result<f64> {
     let names = opencad_graph::parameter_names_in_expr(expr);
     let explicit = expr
         .split(|c: char| !c.is_alphabetic())
@@ -602,16 +614,15 @@ fn size(cut: EdgeCut, doc: &OcadDocument, expr: &str) -> Result<f64> {
 }
 
 /// Reuse a plain role reference, or name a new one after the target feature.
-fn reference(
-    cut: EdgeCut,
+pub(crate) fn reference(
     doc: &OcadDocument,
-    selection: EdgeSelection,
+    kind: TopoRefKind,
+    role: &str,
     target: &str,
 ) -> Result<(TopoRef, bool)> {
-    let (kind, role) = selection.kind_and_role();
     if let Some(existing) = doc.semantic_refs.iter().find(|r| {
         r.kind == kind
-            && r.semantic.role.as_deref() == Some(role.as_str())
+            && r.semantic.role.as_deref() == Some(role)
             && r.semantic.created_by == target
             && r.geometric_fingerprint.is_none()
             && r.fallback_query.is_none()
@@ -632,8 +643,8 @@ fn reference(
     let id = std::iter::once(base.clone())
         .chain((2..=doc.semantic_refs.len() + 2).map(|n| format!("{base}_{n}")))
         .find(|id| !doc.semantic_refs.iter().any(|r| r.ref_id.as_str() == id))
-        .ok_or_else(|| cut.invalid("no free reference identity"))?;
-    Ok((build(TopoRefId::new(id)?, target.into(), role), true))
+        .ok_or_else(|| OpenCadError::validation("no free reference identity"))?;
+    Ok((build(TopoRefId::new(id)?, target.into(), role.into()), true))
 }
 
 pub(crate) fn plan<K: GeometryKernel>(
@@ -649,7 +660,9 @@ pub(crate) fn plan<K: GeometryKernel>(
     if create.name.trim().is_empty() {
         return Err(cut.invalid("name is required"));
     }
-    let size_m = size(cut, doc, create.size)?;
+    let size_m = positive_length(doc, create.size, |problem| {
+        cut.invalid(&format!("{} {problem}", cut.names().1))
+    })?;
     let model = regenerated(doc, kernel)?;
     let selected = current_body(doc, &model)
         .map(|(target, body)| {
@@ -667,8 +680,10 @@ pub(crate) fn plan<K: GeometryKernel>(
             choice.limit_m * 1000.
         )));
     }
-    let (reference, adds_reference) =
-        reference(cut, doc, create.selection, &choice.target_feature)?;
+    let (reference, adds_reference) = {
+        let (kind, role) = create.selection.kind_and_role();
+        reference(doc, kind, &role, &choice.target_feature)?
+    };
     let length = Length::from_meters(size_m);
     let definition = cut.definition(
         reference.kind,
@@ -742,18 +757,25 @@ pub(crate) fn apply<K: GeometryKernel>(
     kernel: &K,
 ) -> Result<FeatureEditResult> {
     let plan = plan(cut, doc, create, kernel)?;
+    let label = format!("Create admitted {}", cut.names().0);
+    commit(doc, &plan.patch, plan.evidence, history, &label)
+}
+
+/// Apply a verified patch and record it, changing nothing on failure.
+pub(crate) fn commit(
+    doc: &mut OcadDocument,
+    patch: &DesignPatch,
+    evidence: EditorEvidence,
+    history: &mut DocumentHistory,
+    label: &str,
+) -> Result<FeatureEditResult> {
     let mut candidate = doc.clone();
     let mut next = history.clone();
-    apply_patch_with_history(
-        &mut candidate,
-        &plan.patch,
-        &mut next,
-        format!("Create admitted {}", cut.names().0),
-    )?;
+    apply_patch_with_history(&mut candidate, patch, &mut next, label)?;
     let result = FeatureEditResult {
         tree: feature_tree(&candidate)?,
         history: DocumentHistoryState::new(next.clone()),
-        evidence: plan.evidence,
+        evidence,
     };
     *doc = candidate;
     *history = next;
@@ -787,13 +809,23 @@ pub(crate) fn apply_document(
         &mut history.unwrap_or_default(),
         &opencad_kernel_occt::OcctGeometryKernel::new(),
     )?;
-    verify_editor_document_native(&doc)?;
-    let current = read_ocad(path)?;
-    if current.metadata.id.as_str() != create.document_id
-        || feature_tree(&current)?.revision != create.revision
-    {
-        return Err(cut.invalid("document changed during verification"));
-    }
-    write_ocad(path, &doc)?;
+    publish(path, &doc, create.document_id, create.revision)?;
     Ok(result)
+}
+
+/// Verify natively and write, unless the file changed since it was reviewed.
+pub(crate) fn publish(
+    path: &str,
+    doc: &OcadDocument,
+    document_id: &str,
+    revision: &str,
+) -> Result<()> {
+    verify_editor_document_native(doc)?;
+    let current = read_ocad(path)?;
+    if current.metadata.id.as_str() != document_id || feature_tree(&current)?.revision != revision {
+        return Err(OpenCadError::validation(
+            "document changed during verification",
+        ));
+    }
+    write_ocad(path, doc)
 }

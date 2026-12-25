@@ -315,6 +315,9 @@ fn tools() -> Vec<Tool> {
         Tool { name: "inspect_chamfer_creation", description: "Read document identity/revision, a free feature ID and the straight outer edges that can be cut on the current body: single top edges on the +x, -x, +y or -y side, single vertical edges at the four outer corners, and full perimeters of outer rectangular faces, with SI length, centre and distance limit. No source writes.", handler: Handler::Agent("opencad.inspect_chamfer_creation"), schema: path_schema },
         Tool { name: "plan_chamfer_create", description: "Review a chamfer with equal distances on both faces on one advertised selection. Require current document identity/revision and a distance with explicit units or a length parameter. Adds a semantic reference when needed; verifies the removed volume, its position, outer size, closed mesh and assertions without writing.", handler: Handler::Agent("opencad.plan_chamfer_create"), schema: chamfer_create_schema },
         Tool { name: "apply_chamfer_create", description: "Reverify and atomically create an admitted chamfer through the same DesignPatch/history gateway as Tauri. Existing features, references and parameters stay unchanged; stale, unit, selection, kernel and assertion failures refuse without publication.", handler: Handler::Agent("opencad.apply_chamfer_create"), schema: chamfer_create_schema },
+        Tool { name: "inspect_shell_creation", description: "Read document identity/revision, a free feature ID, the size and vertical corner radii of the current body, and the outer faces that can be opened when it is hollowed. Offered for a plain upright box, optionally with rounded vertical corners (then only top and bottom open). No source writes.", handler: Handler::Agent("opencad.inspect_shell_creation"), schema: path_schema },
+        Tool { name: "plan_shell_create", description: "Review hollowing the box to one inward wall thickness with the chosen faces open. Require current document identity/revision and a thickness with explicit units or a length parameter. Adds semantic face references when needed; verifies the hollow's volume and position, outer size, closed mesh and assertions without writing.", handler: Handler::Agent("opencad.plan_shell_create"), schema: shell_create_schema },
+        Tool { name: "apply_shell_create", description: "Reverify and atomically create an admitted shell through the same DesignPatch/history gateway as Tauri. Existing features, references and parameters stay unchanged; stale, unit, face, kernel and assertion failures refuse without publication.", handler: Handler::Agent("opencad.apply_shell_create"), schema: shell_create_schema },
         Tool { name: "plan_sketch_offset", description: "Review an independent analytic offset on the same source workplane. Require current document identity/revision, explicit ordered ordinary authored curve IDs, constant unit-bearing positive distance, outward/inward side and name. Backend assigns globally free sketch/owner/entity IDs; returns solved candidate and verified whole-document evidence without writing. Convex CCW/tangent joins or one circle only; no association or constraints copied.", handler: Handler::Agent("opencad.plan_sketch_offset"), schema: sketch_offset_schema },
         Tool { name: "apply_sketch_offset", description: "Reverify and atomically publish an independent offset sketch and owner using the same DesignPatch/history gateway as Tauri. Refuse stale identity/revision, unsupported topology, units, collapse or assertions without source/history writes.", handler: Handler::Agent("opencad.apply_sketch_offset"), schema: sketch_offset_schema },
         Tool { name: "inspect_sketch_creation", description: "Read part identity/revision, deterministic free sketch/owner IDs, global planes and source-bound regenerated datum-plane choices without writing.", handler: Handler::Agent("opencad.inspect_sketch_creation"), schema: path_schema },
@@ -582,6 +585,15 @@ fn chamfer_create_schema() -> Value {
     json!({"type":"object","properties":{"path":{"type":"string"},"create":{"type":"object",
         "required":["document_id","revision","selection","distance","name"],
         "properties":{"document_id":{"type":"string"},"revision":{"type":"string"},"selection":selection,"distance":{"type":"string","description":"Explicit length units or length parameter, e.g. 2 mm; below the advertised distance limit"},"name":{"type":"string","minLength":1}},"additionalProperties":false},
+        "history":{"type":["object","null"]}},"required":["path","create"],"additionalProperties":false})
+}
+
+fn shell_create_schema() -> Value {
+    json!({"type":"object","properties":{"path":{"type":"string"},"create":{"type":"object",
+        "required":["document_id","revision","open_faces","thickness","name"],
+        "properties":{"document_id":{"type":"string"},"revision":{"type":"string"},
+            "open_faces":{"type":"array","minItems":1,"maxItems":5,"uniqueItems":true,"items":{"type":"string","enum":["top","bottom","+x","-x","+y","-y"]},"description":"Faces returned by inspect_shell_creation that are removed to form openings"},
+            "thickness":{"type":"string","description":"Wall thickness measured inward, with explicit length units or a length parameter, e.g. 2 mm"},"name":{"type":"string","minLength":1}},"additionalProperties":false},
         "history":{"type":["object","null"]}},"required":["path","create"],"additionalProperties":false})
 }
 
@@ -951,7 +963,7 @@ mod tests {
     fn every_tool_is_listed_with_an_object_schema() {
         let listed = call("tools/list", json!({}));
         let tools = listed["result"]["tools"].as_array().expect("tools");
-        assert_eq!(tools.len(), 64);
+        assert_eq!(tools.len(), 67);
         assert!(tools.iter().any(|tool| tool["name"] == "bom_document"));
         for tool in tools {
             assert_eq!(tool["inputSchema"]["type"], "object", "{}", tool["name"]);

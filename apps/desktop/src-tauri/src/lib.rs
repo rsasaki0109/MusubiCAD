@@ -179,6 +179,29 @@ fn apply_chamfer_create_cmd(
 }
 
 #[tauri::command]
+fn inspect_shell_creation_cmd(
+    path: String,
+) -> Result<opencad_desktop::shell_creation::ShellCreationState, String> {
+    opencad_desktop::shell_creation::inspect_document_shell_creation(&path).map_err(map_error)
+}
+#[tauri::command]
+fn plan_shell_create_cmd(
+    path: String,
+    create: opencad_desktop::shell_creation::ShellCreate,
+) -> Result<opencad_desktop::shell_creation::ShellCreatePlan, String> {
+    opencad_desktop::shell_creation::plan_document_shell_create(&path, &create).map_err(map_error)
+}
+#[tauri::command]
+fn apply_shell_create_cmd(
+    path: String,
+    create: opencad_desktop::shell_creation::ShellCreate,
+    history: Option<DocumentHistory>,
+) -> Result<opencad_desktop::FeatureEditResult, String> {
+    opencad_desktop::shell_creation::apply_document_shell_create(&path, &create, history)
+        .map_err(map_error)
+}
+
+#[tauri::command]
 fn plan_sketch_offset_cmd(
     path: String,
     offset: opencad_desktop::sketch_offset::SketchOffset,
@@ -532,6 +555,9 @@ fn run_gui() {
             inspect_chamfer_creation_cmd,
             plan_chamfer_create_cmd,
             apply_chamfer_create_cmd,
+            inspect_shell_creation_cmd,
+            plan_shell_create_cmd,
+            apply_shell_create_cmd,
             inspect_sketch_creation_cmd,
             plan_sketch_create_cmd,
             apply_sketch_create_cmd,

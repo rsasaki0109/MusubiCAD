@@ -1,0 +1,11 @@
+{
+  "create": {
+    "document_id": "doc:native_hole_stock",
+    "revision": "READ_CURRENT_FROM_INSPECT_SHELL_CREATION",
+    "open_faces": [
+      "top"
+    ],
+    "thickness": "2 mm",
+    "name": "Reviewed box"
+  }
+}

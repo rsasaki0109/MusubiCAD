@@ -17,6 +17,12 @@ trial cut proves plain, plans and verifies one feature with its
 semantic reference, and publishes it through the shared DesignPatch/history
 gateway. `edge-controls.js` holds only form and review state.
 
+P17-016 / [ADR-120](../adr/ADR-120-reviewed-native-shell-controls.md) adds shell
+controls. `shell_creation` recognises a plain box, predicts the hollow exactly
+and verifies one `ShellFeature` against it. It shares references, commit and
+file publication with `edge_creation`. `shell-controls.js` holds only form and
+review state.
+
 P17-013 / [ADR-116](../adr/ADR-116-reviewed-native-revolve-controls.md) adds
 revolve controls. `revolve_creation` lists the admitted rectangle/axis pairs,
 plans and verifies one `RevolveFeature`, and publishes it through the shared

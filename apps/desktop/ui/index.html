@@ -211,6 +211,19 @@
           <button id="chamfer-apply" type="button">Create reviewed chamfer</button>
           <button id="chamfer-cancel" type="button">Cancel</button>
         </div>
+        <form id="shell-form">
+          <h3>Shell</h3>
+          <p id="shell-info" aria-live="polite"></p>
+          <fieldset id="shell-faces" aria-label="Open faces"></fieldset>
+          <label>Name <input id="shell-name" value="Shell" required /></label>
+          <label>Wall thickness (m, mm, cm, in, or length parameter) <input id="shell-thickness" value="2 mm" required /></label>
+          <button id="shell-review" type="submit" disabled>Review shell</button>
+        </form>
+        <div id="shell-preview" hidden>
+          <p id="shell-effect" aria-live="polite"></p>
+          <button id="shell-apply" type="button">Create reviewed shell</button>
+          <button id="shell-cancel" type="button">Cancel</button>
+        </div>
         <section id="library-panel" hidden>
           <h2>Libraries</h2>
           <p id="library-unavailable" hidden></p>
@@ -280,6 +293,7 @@
     <script src="hole-controls.js"></script>
     <script src="revolve-controls.js"></script>
     <script src="edge-controls.js"></script>
+    <script src="shell-controls.js"></script>
     <script src="library-controls.js"></script>
     <script src="main.js"></script>
   </body>
