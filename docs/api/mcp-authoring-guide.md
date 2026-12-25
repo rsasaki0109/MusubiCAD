@@ -1,5 +1,9 @@
 # MusubiCAD structural patch authoring guide
 
+MCAD-P17-019 adds [reviewed pattern creation](pattern-creation.md): call
+`inspect_pattern_creation`, choose a returned solid, then `plan_pattern_create`
+and `apply_pattern_create`. Extrude the solid to repeat as a new body first.
+
 MCAD-P17-016 adds [reviewed shell creation](shell-creation.md): call
 `inspect_shell_creation`, choose returned open faces, then `plan_shell_create`
 and `apply_shell_create`. Hollow the plain box before making holes in it.

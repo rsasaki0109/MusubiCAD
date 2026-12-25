@@ -202,6 +202,30 @@ fn apply_shell_create_cmd(
 }
 
 #[tauri::command]
+fn inspect_pattern_creation_cmd(
+    path: String,
+) -> Result<opencad_desktop::pattern_creation::PatternCreationState, String> {
+    opencad_desktop::pattern_creation::inspect_document_pattern_creation(&path).map_err(map_error)
+}
+#[tauri::command]
+fn plan_pattern_create_cmd(
+    path: String,
+    create: opencad_desktop::pattern_creation::PatternCreate,
+) -> Result<opencad_desktop::pattern_creation::PatternCreatePlan, String> {
+    opencad_desktop::pattern_creation::plan_document_pattern_create(&path, &create)
+        .map_err(map_error)
+}
+#[tauri::command]
+fn apply_pattern_create_cmd(
+    path: String,
+    create: opencad_desktop::pattern_creation::PatternCreate,
+    history: Option<DocumentHistory>,
+) -> Result<opencad_desktop::FeatureEditResult, String> {
+    opencad_desktop::pattern_creation::apply_document_pattern_create(&path, &create, history)
+        .map_err(map_error)
+}
+
+#[tauri::command]
 fn plan_sketch_offset_cmd(
     path: String,
     offset: opencad_desktop::sketch_offset::SketchOffset,
@@ -558,6 +582,9 @@ fn run_gui() {
             inspect_shell_creation_cmd,
             plan_shell_create_cmd,
             apply_shell_create_cmd,
+            inspect_pattern_creation_cmd,
+            plan_pattern_create_cmd,
+            apply_pattern_create_cmd,
             inspect_sketch_creation_cmd,
             plan_sketch_create_cmd,
             apply_sketch_create_cmd,

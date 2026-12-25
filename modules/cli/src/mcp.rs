@@ -318,6 +318,9 @@ fn tools() -> Vec<Tool> {
         Tool { name: "inspect_shell_creation", description: "Read document identity/revision, a free feature ID, the size and vertical corner radii of the current body, and the outer faces that can be opened when it is hollowed. Offered for a plain upright box, optionally with rounded vertical corners (then only top and bottom open). No source writes.", handler: Handler::Agent("opencad.inspect_shell_creation"), schema: path_schema },
         Tool { name: "plan_shell_create", description: "Review hollowing the box to one inward wall thickness with the chosen faces open. Require current document identity/revision and a thickness with explicit units or a length parameter. Adds semantic face references when needed; verifies the hollow's volume and position, outer size, closed mesh and assertions without writing.", handler: Handler::Agent("opencad.plan_shell_create"), schema: shell_create_schema },
         Tool { name: "apply_shell_create", description: "Reverify and atomically create an admitted shell through the same DesignPatch/history gateway as Tauri. Existing features, references and parameters stay unchanged; stale, unit, face, kernel and assertion failures refuse without publication.", handler: Handler::Agent("opencad.apply_shell_create"), schema: shell_create_schema },
+        Tool { name: "inspect_pattern_creation", description: "Read document identity/revision, a free feature ID, the largest count, and each separate extruded solid that can be repeated on an earlier body, with its volume and centre and the vertical axis through the middle of that body. Both bodies must be unused by other features. No source writes.", handler: Handler::Agent("opencad.inspect_pattern_creation"), schema: path_schema },
+        Tool { name: "plan_pattern_create", description: "Review cutting or joining equal copies of one advertised solid in a straight row or around the advertised vertical axis. Require current document identity/revision; a row also needs a spacing with explicit units or a length parameter. Count includes the original. Verifies that every copy changes the same volume at its place, the closed mesh and assertions without writing.", handler: Handler::Agent("opencad.plan_pattern_create"), schema: pattern_create_schema },
+        Tool { name: "apply_pattern_create", description: "Reverify and atomically create an admitted pattern through the same DesignPatch/history gateway as Tauri. Existing features, references and parameters stay unchanged; stale, unit, overlapping or missing copies, kernel and assertion failures refuse without publication.", handler: Handler::Agent("opencad.apply_pattern_create"), schema: pattern_create_schema },
         Tool { name: "plan_sketch_offset", description: "Review an independent analytic offset on the same source workplane. Require current document identity/revision, explicit ordered ordinary authored curve IDs, constant unit-bearing positive distance, outward/inward side and name. Backend assigns globally free sketch/owner/entity IDs; returns solved candidate and verified whole-document evidence without writing. Convex CCW/tangent joins or one circle only; no association or constraints copied.", handler: Handler::Agent("opencad.plan_sketch_offset"), schema: sketch_offset_schema },
         Tool { name: "apply_sketch_offset", description: "Reverify and atomically publish an independent offset sketch and owner using the same DesignPatch/history gateway as Tauri. Refuse stale identity/revision, unsupported topology, units, collapse or assertions without source/history writes.", handler: Handler::Agent("opencad.apply_sketch_offset"), schema: sketch_offset_schema },
         Tool { name: "inspect_sketch_creation", description: "Read part identity/revision, deterministic free sketch/owner IDs, global planes and source-bound regenerated datum-plane choices without writing.", handler: Handler::Agent("opencad.inspect_sketch_creation"), schema: path_schema },
@@ -594,6 +597,20 @@ fn shell_create_schema() -> Value {
         "properties":{"document_id":{"type":"string"},"revision":{"type":"string"},
             "open_faces":{"type":"array","minItems":1,"maxItems":5,"uniqueItems":true,"items":{"type":"string","enum":["top","bottom","+x","-x","+y","-y"]},"description":"Faces returned by inspect_shell_creation that are removed to form openings"},
             "thickness":{"type":"string","description":"Wall thickness measured inward, with explicit length units or a length parameter, e.g. 2 mm"},"name":{"type":"string","minLength":1}},"additionalProperties":false},
+        "history":{"type":["object","null"]}},"required":["path","create"],"additionalProperties":false})
+}
+
+fn pattern_create_schema() -> Value {
+    let layout = json!({"oneOf":[
+        {"type":"object","required":["type","direction","spacing"],"properties":{"type":{"const":"linear"},"direction":{"type":"string","enum":["+x","-x","+y","-y","+z","-z"]},"spacing":{"type":"string","description":"Distance between neighbours with explicit length units or a length parameter, e.g. 20 mm"}},"additionalProperties":false},
+        {"type":"object","required":["type"],"properties":{"type":{"const":"circular"}},"additionalProperties":false,"description":"Even steps of a full turn about the axis returned by inspect_pattern_creation"}
+    ]});
+    json!({"type":"object","properties":{"path":{"type":"string"},"create":{"type":"object",
+        "required":["document_id","revision","source_feature","target_feature","mode","layout","count","name"],
+        "properties":{"document_id":{"type":"string"},"revision":{"type":"string"},
+            "source_feature":{"type":"string","description":"Solid to repeat, from inspect_pattern_creation"},"target_feature":{"type":"string","description":"Body returned with that source"},
+            "mode":{"type":"string","enum":["cut","join"]},"layout":layout,
+            "count":{"type":"integer","minimum":2,"maximum":64,"description":"Number of copies including the original"},"name":{"type":"string","minLength":1}},"additionalProperties":false},
         "history":{"type":["object","null"]}},"required":["path","create"],"additionalProperties":false})
 }
 
@@ -963,7 +980,7 @@ mod tests {
     fn every_tool_is_listed_with_an_object_schema() {
         let listed = call("tools/list", json!({}));
         let tools = listed["result"]["tools"].as_array().expect("tools");
-        assert_eq!(tools.len(), 67);
+        assert_eq!(tools.len(), 70);
         assert!(tools.iter().any(|tool| tool["name"] == "bom_document"));
         for tool in tools {
             assert_eq!(tool["inputSchema"]["type"], "object", "{}", tool["name"]);

@@ -15,6 +15,7 @@ pub mod library_override;
 pub mod new_document;
 pub mod parameters;
 pub mod patch;
+pub mod pattern_creation;
 pub mod pick;
 pub mod preview;
 pub mod regen;

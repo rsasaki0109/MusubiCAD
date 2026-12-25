@@ -9,6 +9,10 @@ render/viewport layer and are not written to the document.
 
 ## Shared backend API
 
+P17-019 adds [reviewed pattern controls](pattern-creation.md):
+`inspect_document_pattern_creation`, `plan_document_pattern_create` and
+`apply_document_pattern_create` repeat a separate solid in a row or a ring.
+
 P17-016 adds [reviewed shell controls](shell-creation.md):
 `inspect_document_shell_creation`, `plan_document_shell_create` and
 `apply_document_shell_create` hollow a plain box with chosen faces open.

@@ -50,6 +50,12 @@ parameter. To round all four corners of a plate, create one fillet per corner. S
 `inspect_chamfer_creation`, `plan_chamfer_create` and `apply_chamfer_create` in
 the same way, with one distance for both faces.
 
+For a new pattern (P17-019), extrude the solid to repeat as a new body, then use
+`inspect_pattern_creation`, `plan_pattern_create` and `apply_pattern_create`.
+Give `cut` or `join`, a row (direction, spacing) or a ring, and a count that
+includes the original. See `docs/api/pattern-creation.md` and
+`examples/agent/create_native_pattern.json`.
+
 For a new shell (P17-016), use `inspect_shell_creation`, then
 `plan_shell_create` and `apply_shell_create`. Pick the open faces and give one
 wall thickness. Only plain boxes are offered, so round vertical corners before

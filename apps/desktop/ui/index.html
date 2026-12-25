@@ -224,6 +224,23 @@
           <button id="shell-apply" type="button">Create reviewed shell</button>
           <button id="shell-cancel" type="button">Cancel</button>
         </div>
+        <form id="pattern-form">
+          <h3>Pattern</h3>
+          <label>Solid to repeat <select id="pattern-source" aria-label="Pattern source and target"></select></label>
+          <p id="pattern-info" aria-live="polite"></p>
+          <label>Copies <select id="pattern-mode"><option value="cut">Cut from the target</option><option value="join">Join to the target</option></select></label>
+          <label>Layout <select id="pattern-layout"><option value="linear">Straight row</option><option value="circular">Around the target's middle</option></select></label>
+          <label id="pattern-direction-label">Direction <select id="pattern-direction"><option value="+x">+X</option><option value="-x">-X</option><option value="+y">+Y</option><option value="-y">-Y</option><option value="+z">+Z</option><option value="-z">-Z</option></select></label>
+          <label id="pattern-spacing-label">Spacing (m, mm, cm, in, or length parameter) <input id="pattern-spacing" value="20 mm" /></label>
+          <label>Count, including the original <input id="pattern-count" type="number" min="2" step="1" value="2" required /></label>
+          <label>Name <input id="pattern-name" value="Pattern" required /></label>
+          <button id="pattern-review" type="submit" disabled>Review pattern</button>
+        </form>
+        <div id="pattern-preview" hidden>
+          <p id="pattern-effect" aria-live="polite"></p>
+          <button id="pattern-apply" type="button">Create reviewed pattern</button>
+          <button id="pattern-cancel" type="button">Cancel</button>
+        </div>
         <section id="library-panel" hidden>
           <h2>Libraries</h2>
           <p id="library-unavailable" hidden></p>
@@ -294,6 +311,7 @@
     <script src="revolve-controls.js"></script>
     <script src="edge-controls.js"></script>
     <script src="shell-controls.js"></script>
+    <script src="pattern-controls.js"></script>
     <script src="library-controls.js"></script>
     <script src="main.js"></script>
   </body>

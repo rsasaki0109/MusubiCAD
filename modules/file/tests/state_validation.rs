@@ -15,7 +15,7 @@ fn every_example_is_a_valid_design_state() {
         .filter(|path| path.extension().is_some_and(|ext| ext == "d"))
         .collect();
     paths.sort();
-    assert_eq!(paths.len(), 58);
+    assert_eq!(paths.len(), 59);
     assert!(paths
         .iter()
         .any(|path| path.ends_with("physical_rectangular_revolve.ocad.d")));

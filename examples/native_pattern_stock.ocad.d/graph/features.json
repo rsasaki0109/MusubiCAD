@@ -1,0 +1,108 @@
+{
+  "feature_graph": {
+    "order": [
+      "feature:sketch_plate",
+      "feature:plate",
+      "feature:sketch_pin",
+      "feature:pin"
+    ],
+    "features": {
+      "feature:sketch_plate": {
+        "id": "feature:sketch_plate",
+        "name": "Plate outline",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:plate": {
+        "id": "feature:plate",
+        "name": "Plate",
+        "feature_type": "extrude",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:sketch_pin": {
+        "id": "feature:sketch_pin",
+        "name": "Pin circle",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:pin": {
+        "id": "feature:pin",
+        "name": "Pin",
+        "feature_type": "extrude",
+        "suppressed": false,
+        "dirty": false
+      }
+    },
+    "edges": [
+      {
+        "source": "feature:sketch_plate",
+        "target": "feature:plate",
+        "kind": "depends_on"
+      },
+      {
+        "source": "feature:sketch_pin",
+        "target": "feature:pin",
+        "kind": "depends_on"
+      }
+    ]
+  },
+  "feature_nodes": [
+    {
+      "id": "feature:pin",
+      "name": "Pin",
+      "definition": {
+        "type": "extrude",
+        "sketch_feature": "feature:sketch_pin",
+        "profile_ref": "sketch:pin/profile:outer",
+        "extent": {
+          "type": "distance",
+          "length": {
+            "value_si": 0.012
+          }
+        },
+        "operation": "new_body",
+        "length_expr": "pin_length"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:plate",
+      "name": "Plate",
+      "definition": {
+        "type": "extrude",
+        "sketch_feature": "feature:sketch_plate",
+        "profile_ref": "sketch:plate/profile:outer",
+        "extent": {
+          "type": "distance",
+          "length": {
+            "value_si": 0.008
+          }
+        },
+        "operation": "new_body",
+        "length_expr": "plate_height"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:sketch_pin",
+      "name": "Pin circle",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:pin"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:sketch_plate",
+      "name": "Plate outline",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:plate"
+      },
+      "suppressed": false
+    }
+  ]
+}
