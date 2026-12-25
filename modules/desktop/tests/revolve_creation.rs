@@ -141,13 +141,14 @@ fn measure<K: GeometryKernel>(doc: &OcadDocument, kernel: &K, sector: &Sector) {
     }
 }
 
-fn both(test: fn(&dyn Fn(&OcadDocument, &RevolveCreate) -> (OcadDocument, RevolveCreatePlan))) {
+type Create<'a> = &'a dyn Fn(&OcadDocument, &RevolveCreate) -> OcadDocument;
+
+fn both(test: fn(Create)) {
     fn create<K: GeometryKernel>(
         doc: &OcadDocument,
         create: &RevolveCreate,
         kernel: &K,
-    ) -> (OcadDocument, RevolveCreatePlan) {
-        let plan = plan_revolve_create_with_kernel(doc, create, kernel).unwrap();
+    ) -> OcadDocument {
         let mut edited = doc.clone();
         apply_revolve_create_with_kernel(
             &mut edited,
@@ -156,7 +157,7 @@ fn both(test: fn(&dyn Fn(&OcadDocument, &RevolveCreate) -> (OcadDocument, Revolv
             kernel,
         )
         .unwrap();
-        (edited, plan)
+        edited
     }
     test(&|d, c| create(d, c, &MockGeometryKernel::with_analytic_primitives()));
     test(&|d, c| create(d, c, &OcctGeometryKernel::new()));
@@ -245,7 +246,7 @@ fn each_global_plane_offers_its_own_axes_and_sweeps_right_handed() {
                 let mut request = intent(&doc);
                 request.axis = global(axis, reversed);
                 request.angle = "120 deg".into();
-                let (edited, _) = create(&doc, &request);
+                let edited = create(&doc, &request);
                 let sign = if reversed { -1. } else { 1. };
                 measure(
                     &edited,
@@ -269,7 +270,7 @@ fn each_global_plane_offers_its_own_axes_and_sweeps_right_handed() {
 fn a_datum_axis_and_an_angle_parameter_stay_live() {
     both(|create| {
         let doc = fixture();
-        let (mut edited, _) = create(&doc, &intent(&doc));
+        let mut edited = create(&doc, &intent(&doc));
         let node = edited
             .feature_nodes
             .iter()

@@ -60,8 +60,12 @@ fn authored(sketches: &[Sketch]) -> Vec<Sketch> {
         .collect()
 }
 
-/// Regenerate with OCCT and return `(volume_m3, bounds_min_m, bounds_max_m)`.
-fn occt_geometry(doc: &OcadDocument) -> (f64, [f64; 3], [f64; 3]) {
+/// Examples that hold only a sketch and datums, ready for a first feature.
+const BODY_FREE: [&str; 1] = ["native_revolve_profile.ocad.d"];
+
+/// Regenerate with OCCT and return `(volume_m3, bounds_min_m, bounds_max_m)`,
+/// or `None` when the document has no body.
+fn occt_geometry(doc: &OcadDocument) -> Option<(f64, [f64; 3], [f64; 3])> {
     let parameters = doc.parameters.clone();
     let semantic_refs = doc.semantic_refs.clone();
     let mut model = doc.clone().into_part_model();
@@ -74,12 +78,12 @@ fn occt_geometry(doc: &OcadDocument) -> (f64, [f64; 3], [f64; 3]) {
             Some(&semantic_refs),
         )
         .expect("regenerate");
-    let body = model.active_body().expect("body");
+    let body = model.active_body()?;
     let mass = kernel
         .mass_properties(body, DENSITY_KG_PER_M3)
         .expect("mass");
     let bounds = kernel.bounding_box(body).expect("bounds");
-    (mass.volume_m3, bounds.min, bounds.max)
+    Some((mass.volume_m3, bounds.min, bounds.max))
 }
 
 fn part_examples() -> Vec<(String, OcadDocument)> {
@@ -162,6 +166,12 @@ fn every_part_example_is_rebuilt_from_structural_patches() {
             continue;
         }
         let (expected, actual) = (occt_geometry(&source), occt_geometry(&rebuilt));
+        if BODY_FREE.contains(&name.as_str()) {
+            assert!(expected.is_none() && actual.is_none(), "{name}: body");
+            continue;
+        }
+        let expected = expected.unwrap_or_else(|| panic!("{name}: source body"));
+        let actual = actual.unwrap_or_else(|| panic!("{name}: rebuilt body"));
         assert!(expected.0 > 0.0, "{name}: empty source body");
         assert!(
             (expected.0 - actual.0).abs() <= VOLUME_TOLERANCE_M3,
