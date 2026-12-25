@@ -484,3 +484,5 @@ COM (10,3,-65/(3*pi)) mm. Preserve the datum/angle expressions and dependencies.
 The independently graded MCP eval is `edit_physical_rectangular_revolve`;
 `native_revolve_profile.ocad.d` holds the same rectangle and axis without a body, for
 the [reviewed creation controls](native_revolve_profile.md) (P17-013).
+`native_pattern_stock.ocad.d` holds a plate and one separate pin for the
+[reviewed pattern controls](native_pattern_stock.md) (P17-019).

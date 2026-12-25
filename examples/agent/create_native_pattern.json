@@ -1,0 +1,16 @@
+{
+  "create": {
+    "document_id": "doc:native_pattern_stock",
+    "revision": "READ_CURRENT_FROM_INSPECT_PATTERN_CREATION",
+    "source_feature": "feature:pin",
+    "target_feature": "feature:plate",
+    "mode": "cut",
+    "layout": {
+      "type": "linear",
+      "direction": "+x",
+      "spacing": "hole_pitch"
+    },
+    "count": 2,
+    "name": "Reviewed holes"
+  }
+}

@@ -595,6 +595,21 @@ def check(
                         if result.returncode==0 else ["shell physical export failed"])
             except (OSError,subprocess.TimeoutExpired):
                 problems.append("shell physical export unavailable")
+    if "expected_native_pattern" in task:
+        from native_pattern_eval import source_problems, placed_problems, graph_source
+        desired=task['expected_native_pattern']
+        problems.extend(source_problems(document,desired,graph_source(ROOT/task['source'])))
+        if musubicad is None:
+            problems.append("pattern grader requires fresh native physical export")
+        elif not problems:
+            try:
+                with tempfile.TemporaryDirectory(prefix="musubicad-pattern-grade-") as folder:
+                    target=Path(folder)/"actual.stl"
+                    result=subprocess.run([str(musubicad),"export",str(document),str(target)],capture_output=True,text=True,timeout=60)
+                    problems.extend(placed_problems(target.read_bytes(),desired)
+                        if result.returncode==0 else ["pattern physical export failed"])
+            except (OSError,subprocess.TimeoutExpired):
+                problems.append("pattern physical export unavailable")
     if "expected_selected_offset" in task:
         from selected_offset_eval import source_problems, placed_problems, graph_source
         desired=task['expected_selected_offset']

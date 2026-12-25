@@ -2410,6 +2410,23 @@
       "expected_volume_mm3": 4512.0
     },
     {
+      "id": "create_native_pattern",
+      "category": "desktop",
+      "source": "examples/native_pattern_stock.ocad.d",
+      "document": "native_pattern_stock.ocad.d",
+      "prompt": "For the part at {document}, use inspect_pattern_creation, then plan_pattern_create and apply_pattern_create to cut a straight row of 2 copies of feature:pin from feature:plate along +X. Count includes the original. Keep the spacing live as hole_pitch and name it Reviewed holes. Append exactly feature:pattern_1, and preserve every existing sketch, feature and parameter. Review first.",
+      "expected_native_pattern": {
+        "feature_id": "feature:pattern_1",
+        "mode": "cut",
+        "layout": "linear",
+        "direction": "+x",
+        "spacing": "hole_pitch",
+        "spacing_mm": 20,
+        "count": 2
+      },
+      "expected_volume_mm3": 18747.61065788307
+    },
+    {
       "id": "edit_physical_rectangular_revolve",
       "source": "examples/physical_rectangular_revolve.ocad.d",
       "document": "associated_revolve.ocad.d",

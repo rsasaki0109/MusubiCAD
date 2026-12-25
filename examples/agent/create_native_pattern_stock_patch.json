@@ -1,0 +1,229 @@
+{
+  "intent": "Author a plate and one separate pin, ready for a reviewed pattern",
+  "operations": [
+    {
+      "type": "add_parameter",
+      "id": "param:plate_height",
+      "name": "plate_height",
+      "expr": "8 mm"
+    },
+    {
+      "type": "add_parameter",
+      "id": "param:pin_length",
+      "name": "pin_length",
+      "expr": "12 mm"
+    },
+    {
+      "type": "add_parameter",
+      "id": "param:hole_pitch",
+      "name": "hole_pitch",
+      "expr": "20 mm"
+    },
+    {
+      "type": "add_sketch",
+      "id": "sketch:plate",
+      "name": "Plate outline",
+      "workplane": {
+        "type": "global",
+        "plane": "XY"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:plate",
+      "entity": {
+        "type": "point",
+        "id": "ent:plate_p0",
+        "construction": false,
+        "x": 0.0,
+        "y": 0.0
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:plate",
+      "entity": {
+        "type": "point",
+        "id": "ent:plate_p1",
+        "construction": false,
+        "x": 0.06,
+        "y": 0.0
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:plate",
+      "entity": {
+        "type": "point",
+        "id": "ent:plate_p2",
+        "construction": false,
+        "x": 0.06,
+        "y": 0.04
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:plate",
+      "entity": {
+        "type": "point",
+        "id": "ent:plate_p3",
+        "construction": false,
+        "x": 0.0,
+        "y": 0.04
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:plate",
+      "entity": {
+        "type": "line",
+        "id": "ent:plate_l0",
+        "construction": false,
+        "start": "ent:plate_p0",
+        "end": "ent:plate_p1"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:plate",
+      "entity": {
+        "type": "line",
+        "id": "ent:plate_l1",
+        "construction": false,
+        "start": "ent:plate_p1",
+        "end": "ent:plate_p2"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:plate",
+      "entity": {
+        "type": "line",
+        "id": "ent:plate_l2",
+        "construction": false,
+        "start": "ent:plate_p2",
+        "end": "ent:plate_p3"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:plate",
+      "entity": {
+        "type": "line",
+        "id": "ent:plate_l3",
+        "construction": false,
+        "start": "ent:plate_p3",
+        "end": "ent:plate_p0"
+      }
+    },
+    {
+      "type": "add_sketch",
+      "id": "sketch:pin",
+      "name": "Pin circle",
+      "workplane": {
+        "type": "global",
+        "plane": "XY"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:pin",
+      "entity": {
+        "type": "point",
+        "id": "ent:pin_center",
+        "construction": false,
+        "x": 0.018,
+        "y": 0.014
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:pin",
+      "entity": {
+        "type": "circle",
+        "id": "ent:pin_circle",
+        "construction": false,
+        "center": "ent:pin_center",
+        "radius": 0.003
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:sketch_plate",
+        "name": "Plate outline",
+        "definition": {
+          "type": "sketch",
+          "sketch_id": "sketch:plate"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:plate",
+        "name": "Plate",
+        "definition": {
+          "type": "extrude",
+          "sketch_feature": "feature:sketch_plate",
+          "profile_ref": "sketch:plate/profile:outer",
+          "extent": {
+            "type": "distance",
+            "length": {
+              "value_si": 0.008
+            }
+          },
+          "operation": "new_body",
+          "length_expr": "plate_height"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:sketch_pin",
+        "name": "Pin circle",
+        "definition": {
+          "type": "sketch",
+          "sketch_id": "sketch:pin"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:pin",
+        "name": "Pin",
+        "definition": {
+          "type": "extrude",
+          "sketch_feature": "feature:sketch_pin",
+          "profile_ref": "sketch:pin/profile:outer",
+          "extent": {
+            "type": "distance",
+            "length": {
+              "value_si": 0.012
+            }
+          },
+          "operation": "new_body",
+          "length_expr": "pin_length"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    }
+  ]
+}

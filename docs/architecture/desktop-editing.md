@@ -23,6 +23,13 @@ and verifies one `ShellFeature` against it. It shares references, commit and
 file publication with `edge_creation`. `shell-controls.js` holds only form and
 review state.
 
+P17-019 / [ADR-122](../adr/ADR-122-reviewed-native-pattern-controls.md) adds
+pattern controls. `pattern_creation` lists unused solids, applies the copies one
+by one to prove that each changes the same volume, and verifies one
+`LinearPatternFeature` or `CircularPatternFeature` against that result. It shares
+commit and file publication with `edge_creation`. `pattern-controls.js` holds only
+form and review state.
+
 P17-013 / [ADR-116](../adr/ADR-116-reviewed-native-revolve-controls.md) adds
 revolve controls. `revolve_creation` lists the admitted rectangle/axis pairs,
 plans and verifies one `RevolveFeature`, and publishes it through the shared

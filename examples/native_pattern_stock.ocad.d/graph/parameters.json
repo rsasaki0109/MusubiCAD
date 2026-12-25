@@ -1,0 +1,23 @@
+{
+  "parameters": {
+    "param:plate_height": {
+      "id": "param:plate_height",
+      "name": "plate_height",
+      "expr": "8 mm",
+      "dirty": false
+    },
+    "param:pin_length": {
+      "id": "param:pin_length",
+      "name": "pin_length",
+      "expr": "12 mm",
+      "dirty": false
+    },
+    "param:hole_pitch": {
+      "id": "param:hole_pitch",
+      "name": "hole_pitch",
+      "expr": "20 mm",
+      "dirty": false
+    }
+  },
+  "edges": []
+}

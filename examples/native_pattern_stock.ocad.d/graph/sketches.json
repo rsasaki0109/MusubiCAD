@@ -1,0 +1,127 @@
+{
+  "sketches": [
+    {
+      "id": "sketch:plate",
+      "name": "Plate outline",
+      "workplane": {
+        "type": "global",
+        "plane": "XY"
+      },
+      "entities": [
+        {
+          "type": "point",
+          "id": "ent:plate_p0",
+          "construction": false,
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "type": "point",
+          "id": "ent:plate_p1",
+          "construction": false,
+          "x": 0.06,
+          "y": 0.0
+        },
+        {
+          "type": "point",
+          "id": "ent:plate_p2",
+          "construction": false,
+          "x": 0.06,
+          "y": 0.04
+        },
+        {
+          "type": "point",
+          "id": "ent:plate_p3",
+          "construction": false,
+          "x": 0.0,
+          "y": 0.04
+        },
+        {
+          "type": "line",
+          "id": "ent:plate_l0",
+          "construction": false,
+          "start": "ent:plate_p0",
+          "end": "ent:plate_p1"
+        },
+        {
+          "type": "line",
+          "id": "ent:plate_l1",
+          "construction": false,
+          "start": "ent:plate_p1",
+          "end": "ent:plate_p2"
+        },
+        {
+          "type": "line",
+          "id": "ent:plate_l2",
+          "construction": false,
+          "start": "ent:plate_p2",
+          "end": "ent:plate_p3"
+        },
+        {
+          "type": "line",
+          "id": "ent:plate_l3",
+          "construction": false,
+          "start": "ent:plate_p3",
+          "end": "ent:plate_p0"
+        }
+      ],
+      "constraints": [],
+      "dimensions": [],
+      "solve_state": {
+        "status": "unknown"
+      },
+      "profiles": [
+        {
+          "id": "profile:loop:0",
+          "entity_ids": [
+            "ent:plate_l0",
+            "ent:plate_l1",
+            "ent:plate_l2",
+            "ent:plate_l3"
+          ],
+          "kind": "closed",
+          "profile_ref": "sketch:plate/profile:outer"
+        }
+      ]
+    },
+    {
+      "id": "sketch:pin",
+      "name": "Pin circle",
+      "workplane": {
+        "type": "global",
+        "plane": "XY"
+      },
+      "entities": [
+        {
+          "type": "point",
+          "id": "ent:pin_center",
+          "construction": false,
+          "x": 0.018,
+          "y": 0.014
+        },
+        {
+          "type": "circle",
+          "id": "ent:pin_circle",
+          "construction": false,
+          "center": "ent:pin_center",
+          "radius": 0.003
+        }
+      ],
+      "constraints": [],
+      "dimensions": [],
+      "solve_state": {
+        "status": "unknown"
+      },
+      "profiles": [
+        {
+          "id": "profile:circle:ent:pin_circle",
+          "entity_ids": [
+            "ent:pin_circle"
+          ],
+          "kind": "closed",
+          "profile_ref": "sketch:pin/profile:outer"
+        }
+      ]
+    }
+  ]
+}
