@@ -78,12 +78,45 @@ impl BodySide {
     }
 }
 
+/// Corner where two lateral outer sides of the body meet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum BodyCorner {
+    #[serde(rename = "+x+y")]
+    PlusXPlusY,
+    #[serde(rename = "-x+y")]
+    MinusXPlusY,
+    #[serde(rename = "+x-y")]
+    PlusXMinusY,
+    #[serde(rename = "-x-y")]
+    MinusXMinusY,
+}
+
+impl BodyCorner {
+    const ALL: [Self; 4] = [
+        Self::PlusXPlusY,
+        Self::MinusXPlusY,
+        Self::PlusXMinusY,
+        Self::MinusXMinusY,
+    ];
+
+    fn sides(self) -> [BodySide; 2] {
+        match self {
+            Self::PlusXPlusY => [BodySide::PlusX, BodySide::PlusY],
+            Self::MinusXPlusY => [BodySide::MinusX, BodySide::PlusY],
+            Self::PlusXMinusY => [BodySide::PlusX, BodySide::MinusY],
+            Self::MinusXMinusY => [BodySide::MinusX, BodySide::MinusY],
+        }
+    }
+}
+
 /// Which edges to cut. Kernel edge numbers and coordinates are never accepted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum EdgeSelection {
     /// The straight edge where the top of the body meets one lateral side.
     TopEdge { side: BodySide },
+    /// The straight vertical edge at one outer corner.
+    VerticalEdge { corner: BodyCorner },
     /// All four edges of one outer rectangular face.
     FacePerimeter { face: BodySide },
 }
@@ -92,6 +125,10 @@ impl EdgeSelection {
     fn kind_and_role(self) -> (TopoRefKind, String) {
         match self {
             Self::TopEdge { side } => (TopoRefKind::Edge, format!("top@{}", side.role().0)),
+            Self::VerticalEdge { corner } => {
+                let [x, y] = corner.sides().map(|side| side.role().0);
+                (TopoRefKind::Edge, format!("{x}@{y}"))
+            }
             Self::FacePerimeter { face } => (TopoRefKind::Face, face.role().0.into()),
         }
     }
@@ -251,7 +288,9 @@ impl Edges {
     fn removal(&self, size: f64) -> Removal {
         let (area, first) = self.cut.section(size);
         let (volume_m3, depth_moment) = match self.choice.selection {
-            EdgeSelection::TopEdge { .. } => (area * self.sides[0], first * self.sides[0]),
+            EdgeSelection::TopEdge { .. } | EdgeSelection::VerticalEdge { .. } => {
+                (area * self.sides[0], first * self.sides[0])
+            }
             // Integrating the shrinking rectangle through the depth of the cut
             // gives the edge sections less the overlaps at the four corners.
             EdgeSelection::FacePerimeter { .. } => {
@@ -328,7 +367,7 @@ fn edges<K: GeometryKernel>(
     body: &KernelBody,
     bounds: &BoundingBox,
     faces: &[opencad_geometry::FaceRefDiscovery],
-    top_edges: &[opencad_geometry::EdgeRefDiscovery],
+    edge_roles: &[opencad_geometry::EdgeRefDiscovery],
     selection: EdgeSelection,
 ) -> Option<Edges> {
     let extent = |i: usize| bounds.max[i] - bounds.min[i];
@@ -349,7 +388,7 @@ fn edges<K: GeometryKernel>(
             let along = 1 - axis;
             // Regeneration picks the longest edge with this role, so a tie or a
             // longer inner edge must not be offered.
-            let mut matching: Vec<_> = top_edges.iter().filter(|e| e.role == role).collect();
+            let mut matching: Vec<_> = edge_roles.iter().filter(|e| e.role == role).collect();
             matching.sort_by(|a, b| b.length_m.total_cmp(&a.length_m));
             let edge = matching.first()?;
             if matching
@@ -374,6 +413,30 @@ fn edges<K: GeometryKernel>(
                 std::array::from_fn(|i| (ends[0][i] + ends[1][i]) / 2.),
                 extent(axis).min(extent(2)),
                 vec![direction(side), direction(BodySide::Top)],
+                FilletEdgeSelector::EdgeRole { role },
+            )
+        }
+        EdgeSelection::VerticalEdge { corner } => {
+            let mut matching = edge_roles.iter().filter(|e| e.role == role);
+            let (Some(edge), None) = (matching.next(), matching.next()) else {
+                return None;
+            };
+            let ends = kernel
+                .straight_edge_endpoints(body, edge.kernel_edge_id)
+                .ok()?;
+            let sides = corner.sides();
+            if ends.iter().any(|p| {
+                sides.iter().any(|side| {
+                    (p[side.role().1] - side.plane(bounds)).abs() > POSITION_TOLERANCE_M
+                })
+            }) {
+                return None;
+            }
+            (
+                [(ends[1][2] - ends[0][2]).abs(), 0.],
+                std::array::from_fn(|i| (ends[0][i] + ends[1][i]) / 2.),
+                extent(0).min(extent(1)),
+                sides.map(direction).to_vec(),
                 FilletEdgeSelector::EdgeRole { role },
             )
         }
@@ -403,7 +466,7 @@ fn edges<K: GeometryKernel>(
         }
     };
     let length_m = match selection {
-        EdgeSelection::TopEdge { .. } => sides[0],
+        EdgeSelection::TopEdge { .. } | EdgeSelection::VerticalEdge { .. } => sides[0],
         EdgeSelection::FacePerimeter { .. } => 2. * (sides[0] + sides[1]),
     };
     (length_m > POSITION_TOLERANCE_M && limit_m > POSITION_TOLERANCE_M).then_some(Edges {
@@ -441,14 +504,14 @@ fn admitted<K: GeometryKernel>(
 ) -> Result<Vec<Edges>> {
     let nodes: Vec<FeatureNode> = model.nodes.values().cloned().collect();
     let faces = opencad_feature::face_discover::discover_face_refs_from_body(kernel, body, &nodes)?;
-    let top_edges = kernel.discover_body_edges(body)?;
+    let edge_roles = kernel.discover_body_edges(body)?;
     let Some(bounds) = corner_bounds(kernel, body) else {
         return Ok(Vec::new());
     };
     let before = kernel.mass_properties(body, 1.)?;
     let mut found = Vec::new();
     for selection in wanted {
-        let Some(mut item) = edges(cut, kernel, body, &bounds, &faces, &top_edges, *selection)
+        let Some(mut item) = edges(cut, kernel, body, &bounds, &faces, &edge_roles, *selection)
         else {
             continue;
         };
@@ -472,6 +535,11 @@ fn every_selection() -> Vec<EdgeSelection> {
     BodySide::LATERAL
         .into_iter()
         .map(|side| EdgeSelection::TopEdge { side })
+        .chain(
+            BodyCorner::ALL
+                .into_iter()
+                .map(|corner| EdgeSelection::VerticalEdge { corner }),
+        )
         .chain(
             BodySide::ALL
                 .into_iter()
@@ -553,6 +621,7 @@ fn reference(
     let owner = target.strip_prefix("feature:").unwrap_or(target);
     let slug = role
         .replace("top@", "top_")
+        .replace('@', "_")
         .replace('+', "plus_")
         .replace('-', "minus_");
     let (group, build): (_, fn(TopoRefId, String, String) -> TopoRef) = match kind {

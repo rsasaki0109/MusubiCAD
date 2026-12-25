@@ -2,8 +2,9 @@
 const createEdgeControls = ({kind, size, plan: planCreate, apply: applyCreate, context, clearOtherDrafts, acceptHistory, reload, setBusy, setStatus}) => {
   const control = id => document.getElementById(`${kind}-${id}`), title = kind[0].toUpperCase() + kind.slice(1);
   let state = null, reviewed = null, sequence = 0, working = false;
-  const key = s => s.type === "top_edge" ? `edge:${s.side}` : `face:${s.face}`;
+  const key = s => s.type === "top_edge" ? `edge:${s.side}` : s.type === "vertical_edge" ? `corner:${s.corner}` : `face:${s.face}`;
   const label = s => s.type === "top_edge" ? `Top edge, ${s.side.toUpperCase()} side`
+    : s.type === "vertical_edge" ? `Vertical edge, ${s.corner.slice(0, 2).toUpperCase()} ${s.corner.slice(2).toUpperCase()} corner`
     : `All edges of the ${s.face.length === 2 ? `${s.face.toUpperCase()} side` : s.face} face`;
   const choice = () => state?.choices.find(c => key(c.selection) === control("edges").value);
   const mm = value => (value * 1000).toFixed(6);
@@ -11,8 +12,8 @@ const createEdgeControls = ({kind, size, plan: planCreate, apply: applyCreate, c
   function cancel() { sequence++; reviewed = null; control("preview").hidden = true; }
   function showEdges() {
     const c = choice();
-    control("info").textContent = c ? `${c.selection.type === "top_edge" ? "Length" : "Total length"} ${mm(c.length_m)} mm, centre (${point(c.center_m)}) mm, on ${c.target_name}. The ${size} must be below ${mm(c[`${size}_limit_m`])} mm.`
-      : "Needs a body with a straight, sharp edge at its very top, or a plain rectangular outer face. Edges that touch an earlier fillet or chamfer are not offered.";
+    control("info").textContent = c ? `${c.selection.type === "face_perimeter" ? "Total length" : "Length"} ${mm(c.length_m)} mm, centre (${point(c.center_m)}) mm, on ${c.target_name}. The ${size} must be below ${mm(c[`${size}_limit_m`])} mm.`
+      : "Needs a body with a straight, sharp edge at its very top or at an outer corner, or a plain rectangular outer face. Edges that touch an earlier fillet or chamfer are not offered.";
     control("review").disabled = !c;
   }
   function render(next) {

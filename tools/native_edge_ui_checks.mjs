@@ -8,9 +8,10 @@ export async function checkNativeEdges({evaluate,until,source,logicalSource,part
   // and the 140 mm top outline at 3 mm.
   //   fillet:  30*2^2*(1-pi/4), 140*3^2*(1-pi/4) - 4*3^3*(5/3-pi/2)
   //   chamfer: 30*2^2/2,        140*3^2/2        - 4*3^3/3
-  const {size,edge,rest,outline}={
-    fillet:{size:'radius',edge:'25.752220',rest:'11974.247780',outline:'260.044317'},
-    chamfer:{size:'distance',edge:'60.000000',rest:'11940.000000',outline:'594.000000'},
+  // One 10 mm vertical edge at 5 mm removes 250*(1-pi/4) or 125.
+  const {size,edge,rest,outline,corner}={
+    fillet:{size:'radius',edge:'25.752220',rest:'11974.247780',outline:'260.044317',corner:'53.650459'},
+    chamfer:{size:'distance',edge:'60.000000',rest:'11940.000000',outline:'594.000000',corner:'125.000000'},
   }[kind], title=kind[0].toUpperCase()+kind.slice(1);
   const checks=[], fixture=fileURLToPath(new URL('../examples/native_hole_stock.ocad.d',import.meta.url));
   assert.notEqual(realpathSync(partPath),realpathSync(fixture));
@@ -39,6 +40,7 @@ export async function checkNativeEdges({evaluate,until,source,logicalSource,part
   }
 
   assert.deepEqual(await options(),['Top edge, +X side','Top edge, -X side','Top edge, +Y side','Top edge, -Y side',
+    'Vertical edge, +X +Y corner','Vertical edge, -X +Y corner','Vertical edge, +X -Y corner','Vertical edge, -X -Y corner',
     'All edges of the top face','All edges of the bottom face','All edges of the +X side face','All edges of the -X side face','All edges of the +Y side face','All edges of the -Y side face']);
   await choose('edge:+x','2 mm');assert.match(await text(`${kind}-info`),/Length 30\.000000 mm, centre \(40\.000000, 15\.000000, 10\.000000\) mm.*below 10\.000000 mm/);
   await review();
@@ -57,6 +59,12 @@ export async function checkNativeEdges({evaluate,until,source,logicalSource,part
   assert(!(await options()).includes('Top edge, +X side'));assert((await options()).includes('Top edge, -X side'));
   await history('undo');assert.deepEqual(logicalSource(),initial);await history('redo');assert.deepEqual(logicalSource(),now);await history('undo');
   checks.push(`native Create appends one ${kind} with a live ${size} and a semantic edge reference, refreshes the choices and supports canonical Undo/Redo`);
+
+  await choose('corner:-x+y','5 mm');assert.match(await text(`${kind}-info`),/^Length 10\.000000 mm, centre \(0\.000000, 30\.000000, 5\.000000\) mm.*below 30\.000000 mm/);
+  await review();assert.match(await text(`${kind}-effect`),new RegExp(`Vertical edge, -X \\+Y corner, ${size} 5\\.000000 mm.*Removes ${corner} mm³`));
+  await create();assert(!(await options()).includes('Vertical edge, -X +Y corner'));assert((await options()).includes('Vertical edge, +X +Y corner'));
+  await history('undo');assert.deepEqual(logicalSource(),initial);
+  checks.push(`native vertical-corner ${kind} removes ${corner} mm3 and Undo restores the source`);
 
   await choose('face:top','3 mm');await review();
   assert.match(await text(`${kind}-effect`),new RegExp(`All edges of the top face.*Removes ${outline} mm³`));

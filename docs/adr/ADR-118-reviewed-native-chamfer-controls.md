@@ -1,6 +1,6 @@
 # ADR-118: Reviewed native controls for admitted chamfers
 
-Status: Accepted for MCAD-P17-018.
+Status: Accepted for MCAD-P17-018; ADR-119 adds single vertical edges.
 Date: 2026-12-25.
 
 ## Context

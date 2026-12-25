@@ -13,9 +13,10 @@ from test_cylindrical_draft_mcp import Client, canonical_digest, digest
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT/'examples/native_hole_stock.ocad.d'
 def edge(side): return {'type': 'top_edge', 'side': side}
+def corner(name): return {'type': 'vertical_edge', 'corner': name}
 def face(name): return {'type': 'face_perimeter', 'face': name}
-ALL = [edge(s) for s in ['+x', '-x', '+y', '-y']]+[face(f) for f in ['top', 'bottom', '+x', '-x', '+y', '-y']]
-CASES = [(edge('+x'), '2 mm', 2), (edge('-y'), 'seat_depth / 2', 2), (face('top'), '3 mm', 3), (face('-x'), '0.1 cm', 1)]
+ALL = [edge(s) for s in ['+x', '-x', '+y', '-y']]+[corner(c) for c in ['+x+y', '-x+y', '+x-y', '-x-y']]+[face(f) for f in ['top', 'bottom', '+x', '-x', '+y', '-y']]
+CASES = [(edge('+x'), '2 mm', 2), (edge('-y'), 'seat_depth / 2', 2), (corner('-x+y'), '5 mm', 5), (face('top'), '3 mm', 3), (face('-x'), '0.1 cm', 1)]
 
 
 def exercise(binary, root, cut, selection, size, size_mm):
@@ -39,9 +40,9 @@ def exercise(binary, root, cut, selection, size, size_mm):
         assert [c['selection'] for c in state['choices']] == ALL
         create = json.loads((ROOT/'examples/agent'/f'create_native_{cut}.json').read_text())['create']
         create.update(revision=state['revision'], **{'selection': selection, size_name: size})
-        for key, value in [('document_id', 'doc:foreign'), ('revision', 'stale'), ('selection', edge('top')), ('selection', face('left')),
+        for key, value in [('document_id', 'doc:foreign'), ('revision', 'stale'), ('selection', edge('top')), ('selection', face('left')), ('selection', corner('+y+x')),
                            ('selection', {**edge('+x'), 'kernel_edge_id': 4}), (size_name, '2'), (size_name, '2 deg'), (size_name, 'seat_angle'),
-                           (size_name, '0 mm'), (size_name, '-2 mm'), (size_name, '11 mm'), ('cached_length', 1), ('name', ' ')]:
+                           (size_name, '0 mm'), (size_name, '-2 mm'), (size_name, '31 mm'), ('cached_length', 1), ('name', ' ')]:
             bad = {**create, key: value}
             mcp.tool(f'apply_{cut}_create', {'path': str(doc), 'create': bad}, error=True)
             assert 'error' in agent.call(f'opencad.apply_{cut}_create', {'path': str(peer), 'create': bad})

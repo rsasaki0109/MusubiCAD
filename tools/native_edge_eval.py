@@ -34,8 +34,11 @@ def source_problems(document, desired, baseline, cut):
             return [f'{cut} target or radius source differs']
         if not math.isfinite(d[SIZES[cut]]['value_si']) or abs(d[SIZES[cut]]['value_si']*1000-desired['size_mm']) > 1e-9:
             return [f'{cut} resolved radius differs']
-        single = selection['type'] == 'top_edge'
-        kind, role = ('edge', 'top@'+selection['side']) if single else ('face', selection['face'])
+        single = selection['type'] != 'face_perimeter'
+        if selection['type'] == 'vertical_edge':
+            kind, role = 'edge', selection['corner'][:2]+'@'+selection['corner'][2:]
+        else:
+            kind, role = ('edge', 'top@'+selection['side']) if single else ('face', selection['face'])
         if d.get('face_ref' if single else 'edge_ref') is not None:
             return [f'{cut} must use one reference']
         refs, old = current['semantic_refs']['semantic_refs'], before['semantic_refs']['semantic_refs']
@@ -52,10 +55,12 @@ def source_problems(document, desired, baseline, cut):
 def placed_problems(data, desired, cut):
     """Integrate the remaining cross-sections, then check the exported surface."""
     selection, r = desired['selection'], desired['size_mm']/1000
-    single = selection['type'] == 'top_edge'
-    axis, sign = SIDES['top' if single else selection['face']]
+    single = selection['type'] != 'face_perimeter'
+    # A vertical edge is the same cut, seen from the x side of its corner.
+    corner = selection.get('corner')
+    axis, sign = SIDES[corner[:2] if corner else 'top' if single else selection['face']]
     across = [i for i in range(3) if i != axis]
-    rounded = [SIDES[selection['side']]] if single else [(i, s) for i in across for s in [-1, 1]]
+    rounded = [SIDES[corner[2:] if corner else selection['side']]] if single else [(i, s) for i in across for s in [-1, 1]]
     full = PLATE[across[0]]*PLATE[across[1]]
     volume = PLATE[0]*PLATE[1]*PLATE[2]
     moment = [volume*v/2 for v in PLATE]

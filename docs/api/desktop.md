@@ -15,7 +15,7 @@ P17-018 adds [reviewed chamfer controls](chamfer-creation.md):
 
 P17-017 adds [reviewed fillet controls](fillet-creation.md):
 `inspect_document_fillet_creation`, `plan_document_fillet_create` and
-`apply_document_fillet_create` round one top edge or a whole face outline,
+`apply_document_fillet_create` round one top edge, vertical corner edge or whole face outline,
 shared by Tauri, Agent and MCP.
 
 P17-013 adds [reviewed revolve controls](revolve-creation.md):
