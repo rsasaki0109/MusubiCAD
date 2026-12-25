@@ -198,6 +198,19 @@
           <button id="fillet-apply" type="button">Create reviewed fillet</button>
           <button id="fillet-cancel" type="button">Cancel</button>
         </div>
+        <form id="chamfer-form">
+          <h3>Chamfer</h3>
+          <label>Edges <select id="chamfer-edges" aria-label="Chamfer edges"></select></label>
+          <p id="chamfer-info" aria-live="polite"></p>
+          <label>Name <input id="chamfer-name" value="Chamfer" required /></label>
+          <label>Distance on each face (m, mm, cm, in, or length parameter) <input id="chamfer-distance" value="1 mm" required /></label>
+          <button id="chamfer-review" type="submit" disabled>Review chamfer</button>
+        </form>
+        <div id="chamfer-preview" hidden>
+          <p id="chamfer-effect" aria-live="polite"></p>
+          <button id="chamfer-apply" type="button">Create reviewed chamfer</button>
+          <button id="chamfer-cancel" type="button">Cancel</button>
+        </div>
         <section id="library-panel" hidden>
           <h2>Libraries</h2>
           <p id="library-unavailable" hidden></p>
@@ -266,7 +279,7 @@
     <script src="new-part-controls.js"></script>
     <script src="hole-controls.js"></script>
     <script src="revolve-controls.js"></script>
-    <script src="fillet-controls.js"></script>
+    <script src="edge-controls.js"></script>
     <script src="library-controls.js"></script>
     <script src="main.js"></script>
   </body>

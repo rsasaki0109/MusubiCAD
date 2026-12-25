@@ -2372,9 +2372,26 @@
           "side": "+x"
         },
         "radius": "2 mm",
-        "radius_mm": 2
+        "size_mm": 2
       },
       "expected_volume_mm3": 11974.247779607695
+    },
+    {
+      "id": "create_native_chamfer",
+      "category": "desktop",
+      "source": "examples/native_hole_stock.ocad.d",
+      "document": "native_hole_stock.ocad.d",
+      "prompt": "For the part at {document}, use inspect_chamfer_creation, then plan_chamfer_create and apply_chamfer_create to chamfer one edge. Select the top edge on the +x side with distance 2 mm and name it Reviewed top edge. Append exactly feature:chamfer_1 with one semantic edge reference, and preserve every existing sketch, feature, reference and parameter. Review first; do not submit edge numbers or coordinates.",
+      "expected_native_chamfer": {
+        "feature_id": "feature:chamfer_1",
+        "selection": {
+          "type": "top_edge",
+          "side": "+x"
+        },
+        "distance": "2 mm",
+        "size_mm": 2
+      },
+      "expected_volume_mm3": 11940.0
     },
     {
       "id": "edit_physical_rectangular_revolve",

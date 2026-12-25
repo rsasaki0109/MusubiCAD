@@ -563,21 +563,23 @@ def check(
                         if result.returncode==0 else ["revolve physical export failed"])
             except (OSError,subprocess.TimeoutExpired):
                 problems.append("revolve physical export unavailable")
-    if "expected_native_fillet" in task:
-        from native_fillet_eval import source_problems, placed_problems, graph_source
-        desired=task['expected_native_fillet']
-        problems.extend(source_problems(document,desired,graph_source(ROOT/task['source'])))
+    for cut in ["fillet","chamfer"]:
+        if f"expected_native_{cut}" not in task:
+            continue
+        from native_edge_eval import source_problems, placed_problems, graph_source
+        desired=task[f"expected_native_{cut}"]
+        problems.extend(source_problems(document,desired,graph_source(ROOT/task['source']),cut))
         if musubicad is None:
-            problems.append("fillet grader requires fresh native physical export")
+            problems.append(f"{cut} grader requires fresh native physical export")
         elif not problems:
             try:
-                with tempfile.TemporaryDirectory(prefix="musubicad-fillet-grade-") as folder:
+                with tempfile.TemporaryDirectory(prefix="musubicad-edge-grade-") as folder:
                     target=Path(folder)/"actual.stl"
                     result=subprocess.run([str(musubicad),"export",str(document),str(target)],capture_output=True,text=True,timeout=60)
-                    problems.extend(placed_problems(target.read_bytes(),desired)
-                        if result.returncode==0 else ["fillet physical export failed"])
+                    problems.extend(placed_problems(target.read_bytes(),desired,cut)
+                        if result.returncode==0 else [f"{cut} physical export failed"])
             except (OSError,subprocess.TimeoutExpired):
-                problems.append("fillet physical export unavailable")
+                problems.append(f"{cut} physical export unavailable")
     if "expected_selected_offset" in task:
         from selected_offset_eval import source_problems, placed_problems, graph_source
         desired=task['expected_selected_offset']

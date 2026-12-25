@@ -60,7 +60,22 @@ the current revision with `inspect_fillet_creation` first.
 | All edges of the top face | 3 mm | 1260(1 - π/4) - 108(5/3 - π/2) = 260.044 |
 
 ```sh
-python tools/test_native_fillet_mcp.py --musubicad target/debug/musubicad
+python tools/test_native_edge_mcp.py --musubicad target/debug/musubicad
 ```
 
 See the [API](../docs/api/fillet-creation.md) and ADR-117.
+
+## Cutting an edge
+
+**Chamfer** works the same way with a distance on each face (P17-018). The typed
+request is `agent/create_native_chamfer.json`; read the current revision with
+`inspect_chamfer_creation` first.
+
+| Edges | Distance | Removed (mm³) |
+|---|---|---|
+| Top edge, +X side (30 mm) | 2 mm | 30 × 2²/2 = 60 |
+| Top edge, -Y side (40 mm) | `seat_depth / 2` = 2 mm | 40 × 2²/2 = 80 |
+| All edges of the top face | 3 mm | 140 × 3²/2 - 4 × 3³/3 = 594 |
+
+The MCP check above covers both features. See the
+[API](../docs/api/chamfer-creation.md) and ADR-118.

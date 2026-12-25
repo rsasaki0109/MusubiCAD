@@ -37,12 +37,12 @@ below `radius_limit_m`. A nearby hole can limit it further. Unknown fields are
 rejected.
 
 Not offered: single vertical or bottom edges, edges that touch an earlier
-fillet, faces with holes, walls that are not at right angles, and edges of a
-plate below a higher boss.
+fillet or chamfer, faces with holes, walls that are not at right angles, and
+edges of a plate below a higher boss.
 
 Creation needs native OCCT. See the
 [runnable example](../../examples/native_hole_stock.md#rounding-an-edge).
 Regressions: `cargo test -p opencad-desktop --test fillet_creation` and
-`python tools/test_native_fillet_mcp.py --musubicad target/debug/musubicad`.
+`python tools/test_native_edge_mcp.py --musubicad target/debug/musubicad`.
 The `create_native_fillet` eval checks the preserved source and a fresh native
 export.

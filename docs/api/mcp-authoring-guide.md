@@ -1,5 +1,10 @@
 # MusubiCAD structural patch authoring guide
 
+MCAD-P17-018 adds [reviewed chamfer creation](chamfer-creation.md): call
+`inspect_chamfer_creation`, choose a returned selection, then
+`plan_chamfer_create` and `apply_chamfer_create`. The distance is the same on
+both faces and needs units or a length parameter.
+
 MCAD-P17-017 adds [reviewed fillet creation](fillet-creation.md): call
 `inspect_fillet_creation`, choose a returned selection, then
 `plan_fillet_create` and `apply_fillet_create`. The radius needs units or a

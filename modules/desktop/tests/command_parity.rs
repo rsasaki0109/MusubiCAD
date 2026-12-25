@@ -9,7 +9,6 @@ const UI_SOURCE: &str = include_str!("../../../apps/desktop/ui/main.js");
 const HOLE_UI_SOURCE: &str = include_str!("../../../apps/desktop/ui/hole-controls.js");
 const NEW_PART_UI_SOURCE: &str = include_str!("../../../apps/desktop/ui/new-part-controls.js");
 const REVOLVE_UI_SOURCE: &str = include_str!("../../../apps/desktop/ui/revolve-controls.js");
-const FILLET_UI_SOURCE: &str = include_str!("../../../apps/desktop/ui/fillet-controls.js");
 const LIBRARY_UI_SOURCE: &str = include_str!("../../../apps/desktop/ui/library-controls.js");
 const CLI_SOURCE: &str = include_str!("../../../modules/cli/src/commands.rs");
 const CLI_PATCH_SOURCE: &str = include_str!("../../../modules/cli/src/patch.rs");
@@ -98,6 +97,21 @@ fn every_ui_model_command_has_a_tauri_handler_and_cli_or_agent_route() {
             "apply_fillet_create_cmd",
             "apply_fillet_create_cmd",
             "opencad.apply_fillet_create",
+        ),
+        (
+            "inspect_chamfer_creation_cmd",
+            "inspect_chamfer_creation_cmd",
+            "opencad.inspect_chamfer_creation",
+        ),
+        (
+            "plan_chamfer_create_cmd",
+            "plan_chamfer_create_cmd",
+            "opencad.plan_chamfer_create",
+        ),
+        (
+            "apply_chamfer_create_cmd",
+            "apply_chamfer_create_cmd",
+            "opencad.apply_chamfer_create",
         ),
         (
             "inspect_sketch_creation_cmd",
@@ -227,7 +241,6 @@ fn every_ui_model_command_has_a_tauri_handler_and_cli_or_agent_route() {
                 || HOLE_UI_SOURCE.contains(&format!("invoke(\"{ui_command}\""))
                 || NEW_PART_UI_SOURCE.contains(&format!("invoke(\"{ui_command}\""))
                 || REVOLVE_UI_SOURCE.contains(&format!("invoke(\"{ui_command}\""))
-                || FILLET_UI_SOURCE.contains(&format!("invoke(\"{ui_command}\""))
                 || LIBRARY_UI_SOURCE.contains(&format!("invoke(\"{ui_command}\"")),
             "UI command '{ui_command}' is not invoked by the product UI"
         );
