@@ -241,6 +241,21 @@
           <button id="pattern-apply" type="button">Create reviewed pattern</button>
           <button id="pattern-cancel" type="button">Cancel</button>
         </div>
+        <form id="loft-form">
+          <h3>Loft</h3>
+          <p id="loft-info" aria-live="polite"></p>
+          <label>Section <select id="loft-choice" aria-label="Loft section"></select></label>
+          <button id="loft-add" type="button" disabled>Add section</button>
+          <ol id="loft-sections" aria-label="Chosen sections in order"></ol>
+          <label>Result <select id="loft-mode"></select></label>
+          <label>Name <input id="loft-name" value="Loft" required /></label>
+          <button id="loft-review" type="submit" disabled>Review loft</button>
+        </form>
+        <div id="loft-preview" hidden>
+          <p id="loft-effect" aria-live="polite"></p>
+          <button id="loft-apply" type="button">Create reviewed loft</button>
+          <button id="loft-cancel" type="button">Cancel</button>
+        </div>
         <section id="library-panel" hidden>
           <h2>Libraries</h2>
           <p id="library-unavailable" hidden></p>
@@ -312,6 +327,7 @@
     <script src="edge-controls.js"></script>
     <script src="shell-controls.js"></script>
     <script src="pattern-controls.js"></script>
+    <script src="loft-controls.js"></script>
     <script src="library-controls.js"></script>
     <script src="main.js"></script>
   </body>

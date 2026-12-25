@@ -40,6 +40,7 @@ on:
       - tools/native_edge_ui_checks.mjs
       - tools/native_shell_ui_checks.mjs
       - tools/native_pattern_ui_checks.mjs
+      - tools/native_loft_ui_checks.mjs
       - tools/new_part_ui_checks.mjs
       - tools/library_panel_ui_checks.mjs
   push:

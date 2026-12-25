@@ -17,6 +17,7 @@ import {checkNativeRevolves} from './native_revolve_ui_checks.mjs';
 import {checkNativeEdges} from './native_edge_ui_checks.mjs';
 import {checkNativeShell} from './native_shell_ui_checks.mjs';
 import {checkNativePattern} from './native_pattern_ui_checks.mjs';
+import {checkNativeLoft} from './native_loft_ui_checks.mjs';
 import {checkNewPart} from './new_part_ui_checks.mjs';
 import {checkLibraryPanel} from './library_panel_ui_checks.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -122,6 +123,7 @@ try {
   results.push(...await checkNativeEdges({evaluate,until,source,logicalSource,partPath,kind:'chamfer'}));
   results.push(...await checkNativeShell({evaluate,until,source,logicalSource,partPath}));
   results.push(...await checkNativePattern({evaluate,until,source,logicalSource,partPath}));
+  results.push(...await checkNativeLoft({evaluate,until,source,logicalSource,partPath}));
   results.push(...await checkLibraryPanel({evaluate,until,partPath}));
   results.push(...await checkNewPart({evaluate,until,partPath}));
   console.log(JSON.stringify({actual_tauri_editor_interactions_match_verified_backend_results:'passed',results}, null, 2));

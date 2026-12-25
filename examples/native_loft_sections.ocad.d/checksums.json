@@ -1,0 +1,15 @@
+{
+  "algorithm": "sha256",
+  "files": {
+    "document.ocad.json": "2e67a882ba0f2a2a95be01d28637383fa653644cbfa0dc576d131b3a20e43b4d",
+    "graph/assemblies.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "graph/constraints.json": "6471ad7d98dc0235da614a438f37c47e96cc355347a57c77c3e44d4d4abb894b",
+    "graph/drawings.json": "ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356",
+    "graph/features.json": "5c0dcc58c04ec26357c8a8be704bfef26fa82f4378c752ec0c033c5569d1cdb1",
+    "graph/materials.json": "75431017e3a6c79d0a8d746428bfc31df6aa40b8a44aa72ca4b9459ec5c79f44",
+    "graph/parameters.json": "cd7a09f4c399c875bfcaa87e9aa3351265b8251ccc18c91668b206468cc50eea",
+    "graph/semantic_refs.json": "7ec2c65ddfbdf5010dab75c349b4d7cc17795eb01badbf8a94ef84ad6d223927",
+    "graph/sketches.json": "0e0fcf27dac215ef91dfe0039035dcb53e5d8c540ca2193efaf8f4055109fa69",
+    "manifest.ocad.json": "832789a94cb7ea788534ef7d752731da0efda74918482296e0988e769cd3a56f"
+  }
+}

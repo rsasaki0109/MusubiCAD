@@ -2427,6 +2427,28 @@
       "expected_volume_mm3": 18747.61065788307
     },
     {
+      "id": "create_native_loft",
+      "category": "desktop",
+      "source": "examples/native_loft_sections.ocad.d",
+      "document": "native_loft_sections.ocad.d",
+      "prompt": "For the part at {document}, use inspect_loft_creation, then plan_loft_create and apply_loft_create to make a new body through the three block outlines in order: feature:block_low, feature:block_mid, feature:block_top. Name it Reviewed block. Append exactly feature:loft_1, and preserve every existing sketch, feature and parameter. Review first.",
+      "expected_native_loft": {
+        "lofts": [
+          {
+            "feature_id": "feature:loft_1",
+            "outline": "block",
+            "sections": [
+              "low",
+              "mid",
+              "top"
+            ],
+            "mode": "new_body"
+          }
+        ]
+      },
+      "expected_volume_mm3": 24038.460776
+    },
+    {
       "id": "edit_physical_rectangular_revolve",
       "source": "examples/physical_rectangular_revolve.ocad.d",
       "document": "associated_revolve.ocad.d",
