@@ -848,7 +848,8 @@ and Tauri workflows, ADR-027 plugin distribution and ADR-005 desktop trust.
 | MCAD-P15-015 | Show sketch freedom warnings on every command-line and agent path | CLI `patch` and `validate` print them; Agent API and MCP return them from validate and apply; no false warning for bare rectangles; exit codes and refusals unchanged | Complete: PR #186 |
 | MCAD-P15-016 | Show sketch freedom warnings in the desktop app | The parameter panel lists the same warnings as `opencad.validate` on open, refresh and after every edit, undo and redo; the UI makes no decisions of its own | Complete: PR #187 |
 | MCAD-P15-017 | Bring the v0.4.0 release notes up to date | Notes cover material comparison, sketch freedom warnings and the corrected examples; documentation only, still unpublished | Complete: PR #188 |
-| MCAD-P15-018 | Start an empty part in the desktop app | Name and location create an empty part that opens ready for its first sketch; one writer shared with Agent API and MCP; existing paths never overwritten; valid IDs for names in any script | In review |
+| MCAD-P15-018 | Start an empty part in the desktop app | Name and location create an empty part that opens ready for its first sketch; one writer shared with Agent API and MCP; existing paths never overwritten; valid IDs for names in any script | Complete: PR #190 |
+| MCAD-P15-019 | Explain a missing preview | A part without a body names the next step; a failed part and an unavailable preview show their reason; no broken image icon; the UI only reads backend results | In review |
 
 **Completion definition:** each task has a single main-target PR, applicable
 examples/evals/docs, all four pre-push checks and all applicable CI. Tutorials

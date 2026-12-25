@@ -158,6 +158,33 @@ button:disabled:hover {
   display: block;
 }
 
+#preview[hidden],
+.preview-message[hidden] {
+  display: none;
+}
+
+.preview-message {
+  display: grid;
+  gap: 0.5rem;
+  place-content: center;
+  min-height: 12rem;
+  padding: 1.5rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: #9aa8bd;
+  background: #0d1117;
+  border: 1px dashed #3a4a63;
+  border-radius: 8px;
+}
+
+.preview-message strong {
+  color: #e6edf7;
+}
+
+.preview-message.failed {
+  border: 1px solid #e06c6c;
+}
+
 .highlight-overlay {
   position: absolute;
   inset: 0;

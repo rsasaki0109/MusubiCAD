@@ -104,6 +104,14 @@ there is no separate UI regenerate or export command. The test also checks that
 the UI keeps document path state separate from viewport preview synchronization
 and does not contain direct Design Graph mutation expressions.
 
+### Preview without an image
+
+When there is nothing to draw, the preview area says why (MCAD-P15-019). A part
+that regenerates but has no body shows **No solid body yet** and the next step.
+A failed part shows the error, and other documents show the preview error. The
+UI reads `failure` and `body_feature` from `inspect_regeneration_cmd`; it does
+not judge the model itself.
+
 ### New part
 
 **New part…** asks for a name and a location, writes an empty part and opens it
