@@ -1,6 +1,6 @@
 //! ADR-117: backend-owned edge choices and verified constant-radius fillets.
 use crate::edge_creation::{self as shared, EdgeChoice, EdgeCreate, EdgeCut, EdgeState};
-pub use crate::edge_creation::{BodySide, EdgeSelection as FilletSelection};
+pub use crate::edge_creation::{BodyCorner, BodySide, EdgeSelection as FilletSelection};
 use crate::editor::{EditorEvidence, FeatureEditResult};
 use opencad_ai::DesignPatch;
 use opencad_core::Result;

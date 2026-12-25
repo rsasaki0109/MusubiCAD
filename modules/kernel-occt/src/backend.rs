@@ -251,6 +251,21 @@ fn collect_edges(solid: &Solid, selector: FilletEdgeSelector) -> Vec<&Edge> {
         FilletEdgeSelector::EdgeRole { role } => {
             let bb = solid.bounding_box();
             let bbox = [[bb[0].x, bb[0].y, bb[0].z], [bb[1].x, bb[1].y, bb[1].z]];
+            if !role.starts_with("top@") {
+                // ADR-119: a corner role names one edge. A corner split by a
+                // slot has several, and none of them may stand in for it.
+                let corners: Vec<&Edge> = solid
+                    .iter_edge()
+                    .filter(|edge| {
+                        vertical_corner_role(edge, &bbox).as_deref() == Some(role.as_str())
+                    })
+                    .collect();
+                return if corners.len() == 1 {
+                    corners
+                } else {
+                    Vec::new()
+                };
+            }
             // Same admission as `discover_edges_from_solid`: these roles name
             // edges at the top of the body. A closed edge has no chord to
             // orient, so it carries no role here.
@@ -310,7 +325,8 @@ fn discover_edges_from_solid(solid: &Solid) -> Vec<EdgeRefDiscovery> {
                 (start.y + end.y) * 0.5,
                 (start.z + end.z) * 0.5,
             ];
-            if (midpoint[2] - z_max).abs() > eps {
+            let vertical = vertical_corner_role(edge, &bbox);
+            if vertical.is_none() && (midpoint[2] - z_max).abs() > eps {
                 return None;
             }
             let tangent = normalize_vec3([end.x - start.x, end.y - start.y, end.z - start.z]);
@@ -318,7 +334,7 @@ fn discover_edges_from_solid(solid: &Solid) -> Vec<EdgeRefDiscovery> {
             let length =
                 (length_m[0] * length_m[0] + length_m[1] * length_m[1] + length_m[2] * length_m[2])
                     .sqrt();
-            let role = top_edge_role(&midpoint, &tangent, &bbox);
+            let role = vertical.unwrap_or_else(|| top_edge_role(&midpoint, &tangent, &bbox));
             Some(EdgeRefDiscovery {
                 kernel_edge_id: index as u64 + 1,
                 role,
@@ -338,6 +354,30 @@ fn normalize_vec3(vector: [f64; 3]) -> [f64; 3] {
         return [1.0, 0.0, 0.0];
     }
     [vector[0] / len, vector[1] / len, vector[2] / len]
+}
+
+/// ADR-119: `+x@+y` and the like name a straight edge parallel to Z where two
+/// lateral sides of the body's bounding box meet.
+#[cfg(feature = "occt")]
+fn vertical_corner_role(edge: &Edge, bb: &[[f64; 3]; 2]) -> Option<String> {
+    let eps = 1e-6;
+    let (start, end) = (edge.start_point(), edge.end_point());
+    let side = |a: f64, b: f64, axis: usize, name: &str| {
+        let on = |plane: f64| (a - plane).abs() <= eps && (b - plane).abs() <= eps;
+        if on(bb[1][axis]) {
+            Some(format!("+{name}"))
+        } else if on(bb[0][axis]) {
+            Some(format!("-{name}"))
+        } else {
+            None
+        }
+    };
+    let (x, y) = (side(start.x, end.x, 0, "x")?, side(start.y, end.y, 1, "y")?);
+    // An arc between the same points leaves the corner at an angle.
+    let straight = [edge.start_tangent(), edge.end_tangent()]
+        .iter()
+        .all(|t| t.x.hypot(t.y) <= 1e-9 * t.length());
+    ((end.z - start.z).abs() > eps && straight).then(|| format!("{x}@{y}"))
 }
 
 #[cfg(feature = "occt")]

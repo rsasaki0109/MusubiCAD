@@ -70,6 +70,22 @@ fn offered(doc: &OcadDocument) -> Vec<ChamferSelection> {
         .collect()
 }
 
+const CORNERS: [BodyCorner; 4] = [
+    BodyCorner::PlusXPlusY,
+    BodyCorner::MinusXPlusY,
+    BodyCorner::PlusXMinusY,
+    BodyCorner::MinusXMinusY,
+];
+
+fn corner_sides(corner: BodyCorner) -> [BodySide; 2] {
+    match corner {
+        BodyCorner::PlusXPlusY => [BodySide::PlusX, BodySide::PlusY],
+        BodyCorner::MinusXPlusY => [BodySide::MinusX, BodySide::PlusY],
+        BodyCorner::PlusXMinusY => [BodySide::PlusX, BodySide::MinusY],
+        BodyCorner::MinusXMinusY => [BodySide::MinusX, BodySide::MinusY],
+    }
+}
+
 fn axis_of(side: BodySide) -> (usize, bool) {
     match side {
         BodySide::PlusX => (0, true),
@@ -87,6 +103,11 @@ fn axis_of(side: BodySide) -> (usize, bool) {
 fn bevelled_plate(selection: ChamferSelection, r: f64) -> (f64, [f64; 3]) {
     let (face, one_side) = match selection {
         ChamferSelection::TopEdge { side } => (BodySide::Top, Some(side)),
+        // The same cut, seen from the x side of the corner.
+        ChamferSelection::VerticalEdge { corner } => {
+            let [x, y] = corner_sides(corner);
+            (x, Some(y))
+        }
         ChamferSelection::FacePerimeter { face } => (face, None),
     };
     let (axis, positive) = axis_of(face);
@@ -142,6 +163,7 @@ fn every_offered_selection_matches_an_independent_integral() {
     let kernel = OcctGeometryKernel::new();
     let state = chamfer_creation_state_with_kernel(&base, &kernel).unwrap();
     let mut expected: Vec<_> = SIDES.map(edge).to_vec();
+    expected.extend(CORNERS.map(|corner| ChamferSelection::VerticalEdge { corner }));
     expected.extend(
         [
             BodySide::Top,
@@ -277,6 +299,40 @@ fn further_chamfers_build_on_the_current_body() {
 }
 
 #[test]
+fn all_four_vertical_corners_can_be_cut_and_follow_the_height() {
+    let mut doc = fixture();
+    let kernel = OcctGeometryKernel::new();
+    let mut history = DocumentHistory::default();
+    for corner in CORNERS {
+        let create = ChamferCreate {
+            selection: ChamferSelection::VerticalEdge { corner },
+            distance: "5 mm".into(),
+            ..intent(&doc)
+        };
+        apply_chamfer_create_with_kernel(&mut doc, &create, &mut history, &kernel).unwrap();
+    }
+    let role = |id: &str| {
+        let reference = doc.semantic_refs.iter().find(|r| r.ref_id.as_str() == id);
+        reference.unwrap().semantic.role.clone().unwrap()
+    };
+    assert_eq!(role("ref:edge:extrude_base_plus_x_plus_y"), "+x@+y");
+    assert_eq!(role("ref:edge:chamfer_1_minus_x_plus_y"), "-x@+y");
+    let expected = |height: f64| (40. * 30. - 4. * 0.5 * 25.) * height;
+    let check = |doc: &OcadDocument, height: f64| {
+        let mass = mass(doc);
+        assert!((mass.volume_m3 * 1e9 - expected(height)).abs() < 1e-3);
+        for (actual, wanted) in mass.center_of_mass.into_iter().zip([20., 15., height / 2.]) {
+            assert!((actual * 1e3 - wanted).abs() < 1e-6);
+        }
+    };
+    check(&doc, 10.);
+    doc.parameters
+        .set_expr("param:stock_height", "14 mm")
+        .unwrap();
+    check(&doc, 14.);
+}
+
+#[test]
 fn a_distance_that_reaches_a_hole_is_refused() {
     let mut doc = fixture();
     let kernel = OcctGeometryKernel::new();
@@ -394,11 +450,7 @@ fn unsupported_bodies_offer_nothing() {
         &MockGeometryKernel::with_analytic_primitives(),
     );
     assert!(!state.is_ok_and(|state| !state.choices.is_empty()));
-    for name in [
-        "native_revolve_profile",
-        "bracket_boss_join",
-        "revolve_bushing",
-    ] {
+    for name in ["native_revolve_profile", "revolve_bushing"] {
         let path = format!(
             "{}/../../examples/{name}.ocad.d",
             env!("CARGO_MANIFEST_DIR")
@@ -406,6 +458,16 @@ fn unsupported_bodies_offer_nothing() {
         let state = inspect_document_chamfer_creation(&path).unwrap();
         assert!(state.choices.is_empty(), "{name}: {:?}", state.choices);
     }
+    // The plate's top edges lie below the boss, but its corners are plain.
+    let path = format!(
+        "{}/../../examples/bracket_boss_join.ocad.d",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let doc = opencad_file::read_ocad(&path).unwrap();
+    assert_eq!(
+        offered(&doc),
+        CORNERS.map(|corner| ChamferSelection::VerticalEdge { corner })
+    );
 }
 
 #[test]

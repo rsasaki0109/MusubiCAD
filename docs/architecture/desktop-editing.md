@@ -12,7 +12,7 @@ by regenerating it with its project libraries.
 P17-017 / [ADR-117](../adr/ADR-117-reviewed-native-fillet-controls.md) and
 P17-018 / [ADR-118](../adr/ADR-118-reviewed-native-chamfer-controls.md) add
 fillet and chamfer controls. The private `edge_creation` module, used by
-`fillet_creation` and `chamfer_creation`, lists the top edges and face outlines that a
+`fillet_creation` and `chamfer_creation`, lists the top edges, vertical corner edges and face outlines that a
 trial cut proves plain, plans and verifies one feature with its
 semantic reference, and publishes it through the shared DesignPatch/history
 gateway. `edge-controls.js` holds only form and review state.

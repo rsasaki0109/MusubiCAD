@@ -43,9 +43,9 @@ the CLI commands in section 7 instead; they enforce the same checks.
 ## 2. Edit an existing design (the common case)
 
 For a new fillet (P17-017), use `inspect_fillet_creation`, then
-`plan_fillet_create` and `apply_fillet_create`. Pick a returned top edge or face
-outline; give the radius with units or a length parameter. Single vertical edges
-are not offered. See `docs/api/fillet-creation.md` and
+`plan_fillet_create` and `apply_fillet_create`. Pick a returned top edge,
+vertical corner edge or face outline; give the radius with units or a length
+parameter. To round all four corners of a plate, create one fillet per corner. See `docs/api/fillet-creation.md` and
 `examples/agent/create_native_fillet.json`. For a chamfer (P17-018), use
 `inspect_chamfer_creation`, `plan_chamfer_create` and `apply_chamfer_create` in
 the same way, with one distance for both faces.

@@ -1,6 +1,6 @@
 //! ADR-118: backend-owned edge choices and verified equal-distance chamfers.
 use crate::edge_creation::{self as shared, EdgeChoice, EdgeCreate, EdgeCut, EdgeState};
-pub use crate::edge_creation::{BodySide, EdgeSelection as ChamferSelection};
+pub use crate::edge_creation::{BodyCorner, BodySide, EdgeSelection as ChamferSelection};
 use crate::editor::{EditorEvidence, FeatureEditResult};
 use opencad_ai::DesignPatch;
 use opencad_core::Result;

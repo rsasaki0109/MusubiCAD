@@ -57,6 +57,7 @@ the current revision with `inspect_fillet_creation` first.
 |---|---|---|
 | Top edge, +X side (30 mm) | 2 mm | 120(1 - π/4) = 25.752 |
 | Top edge, -Y side (40 mm) | `seat_depth / 2` = 2 mm | 160(1 - π/4) = 34.336 |
+| Vertical edge, one corner (10 mm) | 5 mm | 250(1 - π/4) = 53.650 |
 | All edges of the top face | 3 mm | 1260(1 - π/4) - 108(5/3 - π/2) = 260.044 |
 
 ```sh
@@ -75,6 +76,7 @@ request is `agent/create_native_chamfer.json`; read the current revision with
 |---|---|---|
 | Top edge, +X side (30 mm) | 2 mm | 30 × 2²/2 = 60 |
 | Top edge, -Y side (40 mm) | `seat_depth / 2` = 2 mm | 40 × 2²/2 = 80 |
+| Vertical edge, one corner (10 mm) | 5 mm | 10 × 5²/2 = 125 |
 | All edges of the top face | 3 mm | 140 × 3²/2 - 4 × 3³/3 = 594 |
 
 The MCP check above covers both features. See the

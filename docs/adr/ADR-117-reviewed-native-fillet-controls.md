@@ -1,6 +1,6 @@
 # ADR-117: Reviewed native controls for admitted fillets
 
-Status: Accepted for MCAD-P17-017.
+Status: Accepted for MCAD-P17-017; ADR-119 adds single vertical edges.
 Date: 2026-12-25.
 
 ## Context

@@ -29,6 +29,8 @@ in `opencad_desktop::fillet_creation`, with `_with_kernel` variants.
 Use a selection from `choices`:
 
 - `{"type": "top_edge", "side": "+x"}` with side `+x`, `-x`, `+y` or `-y`;
+- `{"type": "vertical_edge", "corner": "+x+y"}` with corner `+x+y`, `-x+y`,
+  `+x-y` or `-x-y` ([ADR-119](../adr/ADR-119-vertical-corner-edge-roles.md));
 - `{"type": "face_perimeter", "face": "top"}` with face `top`, `bottom`, `+x`,
   `-x`, `+y` or `-y`.
 
@@ -36,7 +38,7 @@ Use a selection from `choices`:
 below `radius_limit_m`. A nearby hole can limit it further. Unknown fields are
 rejected.
 
-Not offered: single vertical or bottom edges, edges that touch an earlier
+Not offered: single bottom edges, inner corners, corners split by a slot, edges that touch an earlier
 fillet or chamfer, faces with holes, walls that are not at right angles, and
 edges of a plate below a higher boss.
 
