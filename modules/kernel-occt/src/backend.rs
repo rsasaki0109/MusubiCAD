@@ -251,6 +251,10 @@ fn collect_edges(solid: &Solid, selector: FilletEdgeSelector) -> Vec<&Edge> {
         FilletEdgeSelector::EdgeRole { role } => {
             let bb = solid.bounding_box();
             let bbox = [[bb[0].x, bb[0].y, bb[0].z], [bb[1].x, bb[1].y, bb[1].z]];
+            // Same admission as `discover_edges_from_solid`: these roles name
+            // edges at the top of the body. A closed edge has no chord to
+            // orient, so it carries no role here.
+            let (z_max, eps) = (bb[1].z, 1e-6);
             let mut matches: Vec<(&Edge, f64)> = solid
                 .iter_edge()
                 .filter_map(|edge| {
@@ -261,6 +265,9 @@ fn collect_edges(solid: &Solid, selector: FilletEdgeSelector) -> Vec<&Edge> {
                         (start.y + end.y) * 0.5,
                         (start.z + end.z) * 0.5,
                     ];
+                    if (midpoint[2] - z_max).abs() > eps || (end - start).length() <= eps {
+                        return None;
+                    }
                     let tangent =
                         normalize_vec3([end.x - start.x, end.y - start.y, end.z - start.z]);
                     let edge_role = top_edge_role(&midpoint, &tangent, &bbox);

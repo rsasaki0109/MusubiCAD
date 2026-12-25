@@ -225,6 +225,9 @@ Sketches may use a `face_ref` workplane so profile coordinates are local to a re
 ### Edge ref for fillet / chamfer
 
 Fillet and chamfer features may target a single persisted edge via `edge_ref`. During regeneration, edge discoveries match the semantic role (e.g. `top@+y` for the front top perimeter edge on the bracket plate).
+A `top@...` role names the longest open edge at the highest Z of the target body
+on that side. If there is none, regeneration fails; no lower edge is used
+instead (MCAD-P17-023).
 
 ```json
 {
