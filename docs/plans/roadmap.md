@@ -849,7 +849,7 @@ and Tauri workflows, ADR-027 plugin distribution and ADR-005 desktop trust.
 | MCAD-P15-016 | Show sketch freedom warnings in the desktop app | The parameter panel lists the same warnings as `opencad.validate` on open, refresh and after every edit, undo and redo; the UI makes no decisions of its own | Complete: PR #187 |
 | MCAD-P15-017 | Bring the v0.4.0 release notes up to date | Notes cover material comparison, sketch freedom warnings and the corrected examples; documentation only, still unpublished | Complete: PR #188 |
 | MCAD-P15-018 | Start an empty part in the desktop app | Name and location create an empty part that opens ready for its first sketch; one writer shared with Agent API and MCP; existing paths never overwritten; valid IDs for names in any script | Complete: PR #190 |
-| MCAD-P15-019 | Explain a missing preview | A part without a body names the next step; a failed part and an unavailable preview show their reason; no broken image icon; the UI only reads backend results | In review |
+| MCAD-P15-019 | Explain a missing preview | A part without a body names the next step; a failed part and an unavailable preview show their reason; no broken image icon; the UI only reads backend results | Complete: PR #191 |
 
 **Completion definition:** each task has a single main-target PR, applicable
 examples/evals/docs, all four pre-push checks and all applicable CI. Tutorials
@@ -1094,6 +1094,7 @@ ADR rather than silently broadening a UI task.
 | MCAD-P17-014 | Create admitted lofts through native controls | Explicit ordered source sections and existing compatible section/operation admission; independently checked section contacts/volume, reorder and invalid-section refusal | Planned |
 | MCAD-P17-015 | Create admitted sweeps through native controls | Explicit admitted profile/path/frame and existing backend representation; independent path/contact/dimension/volume evidence and unsupported path refusal | Planned |
 | MCAD-P17-016 | Create admitted shells through native controls | Body-owned face selection and explicit thickness with backend admission; independent wall/removal measurements and protected failure/history | Planned |
+| MCAD-P17-023 | Round and cut the referenced top edge | Prerequisite to P17-017/P17-018: constant fillets and chamfers with a `top@...` edge reference select only edges at the top of the body; first-moment checks tell the top edge from the bottom one; closed rims refuse | In review |
 | MCAD-P17-017 | Create admitted fillets through native controls | Owned edge/face choices and explicit radius within existing backend admission; independently checked physical dimensions/volume and refusal; no general smooth variable-contour claim | Planned |
 | MCAD-P17-018 | Create admitted chamfers through native controls | Owned edge/face choices and explicit distance within existing backend admission; independent contact/removal measurements and protected history | Planned |
 | MCAD-P17-019 | Create admitted patterns through native controls | Explicit source/axis/direction/count/spacing for advertised linear/circular admission; independent instance/contact/bounds/volume evidence and collision/dependency/refusal controls | Planned |
