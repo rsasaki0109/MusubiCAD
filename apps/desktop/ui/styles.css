@@ -362,10 +362,10 @@ button:disabled:hover {
 .feature-row input, #feature-create input, #feature-create select { width: 100%; box-sizing: border-box; }
 .feature-row button { margin: 3px; }
 #feature-create, #feature-review { border: 1px solid #596574; padding: 10px; margin-bottom: 14px; }
-#hole-form, #hole-preview, #revolve-form, #revolve-preview, #fillet-form, #fillet-preview, #chamfer-form, #chamfer-preview, #shell-form, #shell-preview, #pattern-form, #pattern-preview, #loft-form, #loft-preview { border: 1px solid #596574; padding: 10px; margin-bottom: 14px; }
-#hole-form label:not([hidden]), #revolve-form label, #fillet-form label, #chamfer-form label, #shell-form > label, #pattern-form label:not([hidden]), #loft-form label { display: grid; gap: .2rem; margin-bottom: 6px; }
-#hole-form input, #hole-form select, #revolve-form input, #revolve-form select, #fillet-form input, #fillet-form select, #chamfer-form input, #chamfer-form select, #shell-form > label input, #pattern-form input, #pattern-form select, #loft-form input, #loft-form select { width: 100%; box-sizing: border-box; }
-#hole-info, #hole-effect, #revolve-info, #revolve-effect, #fillet-info, #fillet-effect, #chamfer-info, #chamfer-effect, #shell-info, #shell-effect, #pattern-info, #pattern-effect, #loft-info, #loft-effect, #loft-sections { overflow-wrap: anywhere; }
+#hole-form, #hole-preview, #revolve-form, #revolve-preview, #fillet-form, #fillet-preview, #chamfer-form, #chamfer-preview, #shell-form, #shell-preview, #pattern-form, #pattern-preview, #loft-form, #loft-preview, #sweep-form, #sweep-preview { border: 1px solid #596574; padding: 10px; margin-bottom: 14px; }
+#hole-form label:not([hidden]), #revolve-form label, #fillet-form label, #chamfer-form label, #shell-form > label, #pattern-form label:not([hidden]), #loft-form label, #sweep-form label { display: grid; gap: .2rem; margin-bottom: 6px; }
+#hole-form input, #hole-form select, #revolve-form input, #revolve-form select, #fillet-form input, #fillet-form select, #chamfer-form input, #chamfer-form select, #shell-form > label input, #pattern-form input, #pattern-form select, #loft-form input, #loft-form select, #sweep-form input, #sweep-form select { width: 100%; box-sizing: border-box; }
+#hole-info, #hole-effect, #revolve-info, #revolve-effect, #fillet-info, #fillet-effect, #chamfer-info, #chamfer-effect, #shell-info, #shell-effect, #pattern-info, #pattern-effect, #sweep-info, #sweep-effect, #loft-info, #loft-effect, #loft-sections { overflow-wrap: anywhere; }
 #shell-faces { display: flex; flex-wrap: wrap; gap: .4rem 1rem; border: 0; padding: 0; margin: 0 0 10px; }
 #feature-limit { font-size: 12px; }
 

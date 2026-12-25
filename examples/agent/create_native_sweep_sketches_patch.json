@@ -1,0 +1,458 @@
+{
+  "intent": "Author pipe, bore and rail outlines with a bent and a sharp path, ready for reviewed sweeps",
+  "operations": [
+    {
+      "type": "add_parameter",
+      "id": "param:pipe_radius",
+      "name": "pipe_radius",
+      "expr": "5 mm"
+    },
+    {
+      "type": "add_parameter",
+      "id": "param:bore_radius",
+      "name": "bore_radius",
+      "expr": "3 mm"
+    },
+    {
+      "type": "add_parameter",
+      "id": "param:straight_length",
+      "name": "straight_length",
+      "expr": "30 mm"
+    },
+    {
+      "type": "add_parameter",
+      "id": "param:bend_radius",
+      "name": "bend_radius",
+      "expr": "20 mm"
+    },
+    {
+      "type": "add_sketch",
+      "id": "sketch:pipe",
+      "name": "Pipe outline",
+      "workplane": {
+        "type": "global",
+        "plane": "XY"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:pipe",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:pipe_center",
+        "x": "0 mm",
+        "y": "0 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:pipe",
+      "entity": {
+        "construction": false,
+        "type": "circle",
+        "id": "ent:pipe_circle",
+        "center": "ent:pipe_center",
+        "radius": 0.005
+      }
+    },
+    {
+      "type": "add_sketch_constraint",
+      "sketch_id": "sketch:pipe",
+      "constraint": {
+        "type": "radius",
+        "id": "con:pipe_radius",
+        "target": "ent:pipe_circle",
+        "expr": "pipe_radius"
+      }
+    },
+    {
+      "type": "add_sketch",
+      "id": "sketch:bore",
+      "name": "Bore outline",
+      "workplane": {
+        "type": "global",
+        "plane": "XY"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:bore",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:bore_center",
+        "x": "0 mm",
+        "y": "0 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:bore",
+      "entity": {
+        "construction": false,
+        "type": "circle",
+        "id": "ent:bore_circle",
+        "center": "ent:bore_center",
+        "radius": 0.003
+      }
+    },
+    {
+      "type": "add_sketch_constraint",
+      "sketch_id": "sketch:bore",
+      "constraint": {
+        "type": "radius",
+        "id": "con:bore_radius",
+        "target": "ent:bore_circle",
+        "expr": "bore_radius"
+      }
+    },
+    {
+      "type": "add_sketch",
+      "id": "sketch:rail",
+      "name": "Rail outline",
+      "workplane": {
+        "type": "global",
+        "plane": "XY"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:rail",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:rail_p0",
+        "x": "4 mm",
+        "y": "-3 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:rail",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:rail_p1",
+        "x": "8 mm",
+        "y": "-3 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:rail",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:rail_p2",
+        "x": "8 mm",
+        "y": "3 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:rail",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:rail_p3",
+        "x": "4 mm",
+        "y": "3 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:rail",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:rail_l0",
+        "start": "ent:rail_p0",
+        "end": "ent:rail_p1"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:rail",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:rail_l1",
+        "start": "ent:rail_p1",
+        "end": "ent:rail_p2"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:rail",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:rail_l2",
+        "start": "ent:rail_p2",
+        "end": "ent:rail_p3"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:rail",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:rail_l3",
+        "start": "ent:rail_p3",
+        "end": "ent:rail_p0"
+      }
+    },
+    {
+      "type": "add_sketch",
+      "id": "sketch:path",
+      "name": "Bent path",
+      "workplane": {
+        "type": "global",
+        "plane": "XZ"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:path",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:p0",
+        "x": "0 mm",
+        "y": "0 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:path",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:p1",
+        "x": "0 mm",
+        "y": "straight_length"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:path",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:p2",
+        "x": "bend_radius",
+        "y": "straight_length + bend_radius"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:path",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:p3",
+        "x": "bend_radius + 25 mm",
+        "y": "straight_length + bend_radius"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:path",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:bend_center",
+        "x": "bend_radius",
+        "y": "straight_length"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:path",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:rise",
+        "start": "ent:p0",
+        "end": "ent:p1"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:path",
+      "entity": {
+        "construction": false,
+        "type": "arc",
+        "id": "ent:bend",
+        "center": "ent:bend_center",
+        "radius": 0.02,
+        "start_angle": "90 deg",
+        "end_angle": "180 deg",
+        "start_point": "ent:p2",
+        "end_point": "ent:p1"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:path",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:run",
+        "start": "ent:p2",
+        "end": "ent:p3"
+      }
+    },
+    {
+      "type": "add_sketch_constraint",
+      "sketch_id": "sketch:path",
+      "constraint": {
+        "type": "radius",
+        "id": "con:bend_radius",
+        "target": "ent:bend",
+        "expr": "bend_radius"
+      }
+    },
+    {
+      "type": "add_sketch",
+      "id": "sketch:corner",
+      "name": "Sharp path",
+      "workplane": {
+        "type": "global",
+        "plane": "XZ"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:corner",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:c0",
+        "x": "0 mm",
+        "y": "0 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:corner",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:c1",
+        "x": "0 mm",
+        "y": "30 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:corner",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:c2",
+        "x": "30 mm",
+        "y": "30 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:corner",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:corner_rise",
+        "start": "ent:c0",
+        "end": "ent:c1"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:corner",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:corner_run",
+        "start": "ent:c1",
+        "end": "ent:c2"
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:pipe",
+        "name": "Pipe outline",
+        "definition": {
+          "type": "sketch",
+          "sketch_id": "sketch:pipe"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:bore",
+        "name": "Bore outline",
+        "definition": {
+          "type": "sketch",
+          "sketch_id": "sketch:bore"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:rail",
+        "name": "Rail outline",
+        "definition": {
+          "type": "sketch",
+          "sketch_id": "sketch:rail"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:path",
+        "name": "Bent path",
+        "definition": {
+          "type": "sketch",
+          "sketch_id": "sketch:path"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:corner",
+        "name": "Sharp path",
+        "definition": {
+          "type": "sketch",
+          "sketch_id": "sketch:corner"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    }
+  ]
+}

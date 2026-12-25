@@ -1,0 +1,11 @@
+{
+  "create": {
+    "document_id": "doc:native_sweep_sketches",
+    "revision": "READ_CURRENT_FROM_INSPECT_SWEEP_CREATION",
+    "sketch_feature": "feature:pipe",
+    "profile_ref": "sketch:pipe/profile:outer",
+    "path_sketch_feature": "feature:path",
+    "mode": "new_body",
+    "name": "Reviewed pipe"
+  }
+}

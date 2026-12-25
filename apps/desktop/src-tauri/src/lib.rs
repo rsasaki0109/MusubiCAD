@@ -249,6 +249,29 @@ fn apply_loft_create_cmd(
 }
 
 #[tauri::command]
+fn inspect_sweep_creation_cmd(
+    path: String,
+) -> Result<opencad_desktop::sweep_creation::SweepCreationState, String> {
+    opencad_desktop::sweep_creation::inspect_document_sweep_creation(&path).map_err(map_error)
+}
+#[tauri::command]
+fn plan_sweep_create_cmd(
+    path: String,
+    create: opencad_desktop::sweep_creation::SweepCreate,
+) -> Result<opencad_desktop::sweep_creation::SweepCreatePlan, String> {
+    opencad_desktop::sweep_creation::plan_document_sweep_create(&path, &create).map_err(map_error)
+}
+#[tauri::command]
+fn apply_sweep_create_cmd(
+    path: String,
+    create: opencad_desktop::sweep_creation::SweepCreate,
+    history: Option<DocumentHistory>,
+) -> Result<opencad_desktop::FeatureEditResult, String> {
+    opencad_desktop::sweep_creation::apply_document_sweep_create(&path, &create, history)
+        .map_err(map_error)
+}
+
+#[tauri::command]
 fn inspect_plane_creation_cmd(
     path: String,
 ) -> Result<opencad_desktop::plane_creation::PlaneCreationState, String> {
@@ -634,6 +657,9 @@ fn run_gui() {
             inspect_loft_creation_cmd,
             plan_loft_create_cmd,
             apply_loft_create_cmd,
+            inspect_sweep_creation_cmd,
+            plan_sweep_create_cmd,
+            apply_sweep_create_cmd,
             inspect_plane_creation_cmd,
             plan_plane_create_cmd,
             apply_plane_create_cmd,

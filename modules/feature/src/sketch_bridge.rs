@@ -512,6 +512,16 @@ pub fn path_to_solved_with_context(
     profile: &SolvedSketch,
     ctx: &dyn RegenContext,
 ) -> Result<SolvedSketch> {
+    let placement = placement_from_workplane(&resolve_workplane(&sketch.workplane, ctx)?)?;
+    path_to_solved(sketch, profile, placement)
+}
+
+/// As [`path_to_solved_with_context`], on an already resolved placement.
+pub fn path_to_solved(
+    sketch: &Sketch,
+    profile: &SolvedSketch,
+    placement: SketchPlacement,
+) -> Result<SolvedSketch> {
     let pieces: Vec<Piece> = sketch
         .entities
         .iter()
@@ -538,7 +548,6 @@ pub fn path_to_solved_with_context(
         .filter(|(_, count)| **count == 1)
         .map(|(id, _)| id)
         .collect();
-    let placement = placement_from_workplane(&resolve_workplane(&sketch.workplane, ctx)?)?;
     let world = |p: [f64; 2]| placement.map_point(p[0], p[1]);
     let (ordered, closed) = match ends.as_slice() {
         [] => (order_chain(&pieces, None)?, true),

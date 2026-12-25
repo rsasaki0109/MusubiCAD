@@ -50,6 +50,12 @@ parameter. To round all four corners of a plate, create one fillet per corner. S
 `inspect_chamfer_creation`, `plan_chamfer_create` and `apply_chamfer_create` in
 the same way, with one distance for both faces.
 
+For a new sweep (P17-015), use `inspect_sweep_creation`, `plan_sweep_create` and
+`apply_sweep_create`. Draw the closed outline and the open path in two sketches.
+The path must start on the outline's plane at a right angle, and its lines and
+arcs must share end points and join smoothly. See `docs/api/sweep-creation.md`
+and `examples/agent/create_native_sweep.json`.
+
 For a new construction plane (P17-026), use `inspect_plane_creation`,
 `plan_plane_create` and `apply_plane_create`. Give one base (`plane` or
 `datum_plane`) and a signed `offset_expr`, and prefer a length parameter if the

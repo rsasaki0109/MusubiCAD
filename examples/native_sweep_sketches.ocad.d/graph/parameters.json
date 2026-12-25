@@ -1,0 +1,29 @@
+{
+  "parameters": {
+    "param:pipe_radius": {
+      "id": "param:pipe_radius",
+      "name": "pipe_radius",
+      "expr": "5 mm",
+      "dirty": false
+    },
+    "param:bore_radius": {
+      "id": "param:bore_radius",
+      "name": "bore_radius",
+      "expr": "3 mm",
+      "dirty": false
+    },
+    "param:straight_length": {
+      "id": "param:straight_length",
+      "name": "straight_length",
+      "expr": "30 mm",
+      "dirty": false
+    },
+    "param:bend_radius": {
+      "id": "param:bend_radius",
+      "name": "bend_radius",
+      "expr": "20 mm",
+      "dirty": false
+    }
+  },
+  "edges": []
+}

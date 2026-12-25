@@ -61,8 +61,8 @@ pub use revolve::{RevolveFeature, RevolveFeatureExecutor};
 pub use rib::{RibFeature, RibFeatureExecutor};
 pub use shell::{ShellFeature, ShellFeatureExecutor, SHELL_MIN_THICKNESS_M};
 pub use sketch_bridge::{
-    extrude_direction_for_sketch, placement_from_workplane, prepare_sketch, profile_to_solved,
-    profile_to_solved_with_context, resolve_sketch_profile,
+    extrude_direction_for_sketch, path_to_solved, placement_from_workplane, prepare_sketch,
+    profile_to_solved, profile_to_solved_with_context, resolve_sketch_profile,
 };
 pub use sketch_feature::{SketchFeature, SketchFeatureDef};
 pub use standard_hole::{

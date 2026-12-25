@@ -23,6 +23,12 @@ and verifies one `ShellFeature` against it. It shares references, commit and
 file publication with `edge_creation`. `shell-controls.js` holds only form and
 review state.
 
+P17-015 / [ADR-125](../adr/ADR-125-reviewed-native-sweep-controls.md) adds sweep
+controls. `sweep_shape` predicts the exact solid and refuses paths the kernel
+would build wrongly; `predicted_solid` compares lofts and sweeps with their
+prediction and verifies joins and cuts; `sweep-controls.js` holds only form and
+review state.
+
 P17-026 / [ADR-124](../adr/ADR-124-reviewed-native-offset-planes.md) adds offset
 planes. `plane_creation` appends one `DatumPlaneFeature` and compares its
 regenerated frame with the chosen base; `plane-controls.js` holds only form and

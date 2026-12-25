@@ -2466,6 +2466,23 @@
       }
     },
     {
+      "id": "create_native_sweep",
+      "category": "desktop",
+      "source": "examples/native_sweep_sketches.ocad.d",
+      "document": "native_sweep_sketches.ocad.d",
+      "prompt": "For the part at {document}, use inspect_sweep_creation, then plan_sweep_create and apply_sweep_create to make a new body by sweeping the pipe outline feature:pipe along the bent path feature:path. Name it Reviewed pipe. Append exactly feature:sweep_1, and preserve every existing sketch, feature and parameter. Review first.",
+      "expected_native_sweep": {
+        "sweeps": [
+          {
+            "feature_id": "feature:sweep_1",
+            "outline": "pipe",
+            "mode": "new_body"
+          }
+        ]
+      },
+      "expected_volume_mm3": 6787.090999
+    },
+    {
       "id": "edit_physical_rectangular_revolve",
       "source": "examples/physical_rectangular_revolve.ocad.d",
       "document": "associated_revolve.ocad.d",

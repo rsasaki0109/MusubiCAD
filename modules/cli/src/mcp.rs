@@ -327,6 +327,9 @@ fn tools() -> Vec<Tool> {
         Tool { name: "inspect_plane_creation", description: "Read document identity/revision, a free feature ID, the global planes and the existing datum planes a new plane can start from, each with its frame (origin in metres). No source writes.", handler: Handler::Agent("opencad.inspect_plane_creation"), schema: path_schema },
         Tool { name: "plan_plane_create", description: "Review a construction plane parallel to one global plane or listed datum plane, moved along its normal by a signed non-zero offset with units or length parameters. Require current document identity/revision. Returns the verified frame without writing.", handler: Handler::Agent("opencad.plan_plane_create"), schema: plane_create_schema },
         Tool { name: "apply_plane_create", description: "Reverify and atomically create the offset plane through the same DesignPatch/history gateway as Tauri. Existing features, sketches and parameters stay unchanged. New sketches and lofts can then use it.", handler: Handler::Agent("opencad.apply_plane_create"), schema: plane_create_schema },
+        Tool { name: "inspect_sweep_creation", description: "Read document identity/revision, a free feature ID, the modes offered now, the current body for join and cut, and every pair of a closed outline and an open path that starts on it at a right angle, with path length and ends in metres. No source writes.", handler: Handler::Agent("opencad.inspect_sweep_creation"), schema: path_schema },
+        Tool { name: "plan_sweep_create", description: "Review a solid made by moving one returned outline along its path of lines and smoothly joined arcs. Require current document identity/revision. new_body needs a part without a body; join and cut use the current body. Verifies the solid against an exact independent prediction, any combination, the closed mesh and assertions without writing.", handler: Handler::Agent("opencad.plan_sweep_create"), schema: sweep_create_schema },
+        Tool { name: "apply_sweep_create", description: "Reverify and atomically create an admitted sweep through the same DesignPatch/history gateway as Tauri. Existing features, sketches and parameters stay unchanged; sharp corners, bends too tight for the outline, self-crossing sweeps and stale requests refuse without publication.", handler: Handler::Agent("opencad.apply_sweep_create"), schema: sweep_create_schema },
         Tool { name: "plan_sketch_offset", description: "Review an independent analytic offset on the same source workplane. Require current document identity/revision, explicit ordered ordinary authored curve IDs, constant unit-bearing positive distance, outward/inward side and name. Backend assigns globally free sketch/owner/entity IDs; returns solved candidate and verified whole-document evidence without writing. Convex CCW/tangent joins or one circle only; no association or constraints copied.", handler: Handler::Agent("opencad.plan_sketch_offset"), schema: sketch_offset_schema },
         Tool { name: "apply_sketch_offset", description: "Reverify and atomically publish an independent offset sketch and owner using the same DesignPatch/history gateway as Tauri. Refuse stale identity/revision, unsupported topology, units, collapse or assertions without source/history writes.", handler: Handler::Agent("opencad.apply_sketch_offset"), schema: sketch_offset_schema },
         Tool { name: "inspect_sketch_creation", description: "Read part identity/revision, deterministic free sketch/owner IDs, global planes and source-bound regenerated datum-plane choices without writing.", handler: Handler::Agent("opencad.inspect_sketch_creation"), schema: path_schema },
@@ -638,6 +641,17 @@ fn plane_create_schema() -> Value {
             "datum_plane":{"type":"string","description":"Feature ID of a plane from inspect_plane_creation"},
             "offset_expr":{"type":"string","description":"Signed distance along the base normal, such as 25 mm or -height"},
             "name":{"type":"string","minLength":1}},"additionalProperties":false},
+        "history":{"type":["object","null"]}},"required":["path","create"],"additionalProperties":false})
+}
+
+fn sweep_create_schema() -> Value {
+    json!({"type":"object","properties":{"path":{"type":"string"},"create":{"type":"object",
+        "required":["document_id","revision","sketch_feature","profile_ref","path_sketch_feature","mode","name"],
+        "properties":{"document_id":{"type":"string"},"revision":{"type":"string"},
+            "sketch_feature":{"type":"string","description":"Outline from one choice of inspect_sweep_creation"},
+            "profile_ref":{"type":"string"},
+            "path_sketch_feature":{"type":"string","description":"Path of the same choice"},
+            "mode":{"type":"string","enum":["new_body","join","cut"]},"name":{"type":"string","minLength":1}},"additionalProperties":false},
         "history":{"type":["object","null"]}},"required":["path","create"],"additionalProperties":false})
 }
 
@@ -1007,7 +1021,7 @@ mod tests {
     fn every_tool_is_listed_with_an_object_schema() {
         let listed = call("tools/list", json!({}));
         let tools = listed["result"]["tools"].as_array().expect("tools");
-        assert_eq!(tools.len(), 76);
+        assert_eq!(tools.len(), 79);
         assert!(tools.iter().any(|tool| tool["name"] == "bom_document"));
         for tool in tools {
             assert_eq!(tool["inputSchema"]["type"], "object", "{}", tool["name"]);

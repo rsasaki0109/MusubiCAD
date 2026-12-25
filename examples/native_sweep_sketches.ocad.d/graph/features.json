@@ -1,0 +1,96 @@
+{
+  "feature_graph": {
+    "order": [
+      "feature:pipe",
+      "feature:bore",
+      "feature:rail",
+      "feature:path",
+      "feature:corner"
+    ],
+    "features": {
+      "feature:pipe": {
+        "id": "feature:pipe",
+        "name": "Pipe outline",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:bore": {
+        "id": "feature:bore",
+        "name": "Bore outline",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:rail": {
+        "id": "feature:rail",
+        "name": "Rail outline",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:path": {
+        "id": "feature:path",
+        "name": "Bent path",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:corner": {
+        "id": "feature:corner",
+        "name": "Sharp path",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      }
+    },
+    "edges": []
+  },
+  "feature_nodes": [
+    {
+      "id": "feature:bore",
+      "name": "Bore outline",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:bore"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:corner",
+      "name": "Sharp path",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:corner"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:path",
+      "name": "Bent path",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:path"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:pipe",
+      "name": "Pipe outline",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:pipe"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:rail",
+      "name": "Rail outline",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:rail"
+      },
+      "suppressed": false
+    }
+  ]
+}

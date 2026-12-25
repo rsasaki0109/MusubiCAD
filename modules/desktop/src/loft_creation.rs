@@ -1,27 +1,18 @@
 //! ADR-123: verified lofts through ordered, compatible sketch sections.
-use crate::edge_creation::{
-    commit, corner_bounds, current_body, free_feature_id, publish, regenerated,
-};
+use crate::edge_creation::{commit, current_body, free_feature_id, publish, regenerated};
 use crate::editor::{
-    feature_tree, verify_editor_document, verify_editor_document_native, EditorEvidence,
-    FeatureEditResult,
+    feature_tree, verify_editor_document_native, EditorEvidence, FeatureEditResult,
 };
 use crate::loft_shape::{predict, Frame, Outline, Section};
-use crate::pattern_creation::{body, moments};
-use opencad_ai::{DesignPatch, FeaturePosition, PatchOperation};
+use crate::predicted_solid::{verified_solid, Request};
+use opencad_ai::DesignPatch;
 use opencad_core::{OpenCadError, Result};
-use opencad_feature::{
-    profile_to_solved, FeatureDefinition, FeatureNode, LoftFeature, LoftSection, PartModel,
-};
-use opencad_file::{
-    apply_patch_to_document, document_design_state, read_ocad, DocumentHistory, OcadDocument,
-};
-use opencad_geometry::{BooleanOp, ExtrudeOperation, GeometryKernel, KernelBody};
+use opencad_feature::{profile_to_solved, FeatureDefinition, LoftFeature, LoftSection, PartModel};
+use opencad_file::{apply_patch_to_document, read_ocad, DocumentHistory, OcadDocument};
+use opencad_geometry::GeometryKernel;
 use serde::{Deserialize, Serialize};
 
 pub const MAX_LOFT_SECTIONS: usize = 5;
-/// Added for the target when bodies are combined, relative to its volume.
-const TARGET_TOLERANCE: f64 = 1e-9;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -218,24 +209,6 @@ pub fn inspect_document_loft_creation(path: &str) -> Result<LoftCreationState> {
     )
 }
 
-/// The document with one appended loft, and that loft's patch.
-fn candidate(
-    doc: &OcadDocument,
-    id: &str,
-    name: &str,
-    loft: LoftFeature,
-) -> Result<(OcadDocument, DesignPatch)> {
-    let patch = DesignPatch::new(vec![PatchOperation::AddFeature {
-        node: FeatureNode::new(id, name, FeatureDefinition::Loft(loft)),
-        position: FeaturePosition::end(),
-    }])
-    .with_revision_precondition(&document_design_state(doc))?;
-    opencad_ai::ensure_patch_valid(&opencad_file::dry_run_patch_document(doc, &patch))?;
-    let mut next = doc.clone();
-    apply_patch_to_document(&mut next, &patch)?;
-    Ok((next, patch))
-}
-
 pub fn plan_loft_create_with_kernel<K: GeometryKernel>(
     doc: &OcadDocument,
     create: &LoftCreate,
@@ -276,121 +249,43 @@ pub fn plan_loft_create_with_kernel<K: GeometryKernel>(
         .collect::<Result<Vec<_>>>()?;
     let predicted = predict(&chosen.iter().map(|(_, s)| s).collect::<Vec<_>>())?;
 
-    // First check the loft alone against the prediction.
-    let id = &state.suggested_feature_id;
-    let missing = || invalid("missing physical body");
-    let mut loft = LoftFeature {
-        sections: create
-            .sections
-            .iter()
-            .map(|s| LoftSection {
-                sketch_feature: s.sketch_feature.clone(),
-                profile_ref: s.profile_ref.clone(),
-            })
-            .collect(),
-        operation: ExtrudeOperation::NewBody,
-        target_feature: None,
-    };
-    let (mut next, mut patch) = candidate(doc, id, &create.name, loft.clone())?;
-    let mut after = regenerated(&next, kernel)?;
-    let mut output = body(&after, id).ok_or_else(missing)?;
-    let (loft_volume, loft_moment) = moments(kernel, &output)?;
-    let reach = |output: &KernelBody| -> Result<f64> {
-        let bounds = corner_bounds(kernel, output).ok_or_else(missing)?;
-        Ok((0..3)
-            .map(|i| bounds.min[i].abs().max(bounds.max[i].abs()))
-            .fold(0., f64::max))
-    };
-    let agrees =
-        |volume: f64, moment: [f64; 3], wanted: (f64, [f64; 3]), slack: f64, reach: f64| {
-            (volume - wanted.0).abs() <= slack
-                && (0..3).all(|i| (moment[i] - wanted.1[i]).abs() <= slack * reach)
-        };
-    let loft_reach = reach(&output)?;
-    let shape_slack = predicted
+    let sections: Vec<LoftSection> = create
+        .sections
         .iter()
-        .find(|p| {
-            agrees(
-                loft_volume,
-                loft_moment,
-                (p.volume, p.moment),
-                p.slack,
-                loft_reach,
-            )
+        .map(|s| LoftSection {
+            sketch_feature: s.sketch_feature.clone(),
+            profile_ref: s.profile_ref.clone(),
         })
-        .map(|p| p.slack)
-        .ok_or_else(|| {
-            invalid("the kernel's solid differs from the smooth surface through these sections")
-        })?;
-
-    // Then compare the combined body with the overlap, measured on its own.
-    let (mut volume, mut changed) = (loft_volume, loft_volume);
-    if let Some(target_id) = state
-        .target_feature
-        .filter(|_| create.mode != LoftMode::NewBody)
-    {
-        let target = body(&model, &target_id).ok_or_else(missing)?;
-        let (target_volume, target_moment) = moments(kernel, &target)?;
-        // Bodies that only touch have no common solid; the comparison below
-        // refuses if a real overlap was missed.
-        let (overlap, overlap_moment) = kernel
-            .boolean(target, output.clone(), BooleanOp::Intersect)
-            .and_then(|common| moments(kernel, &common))
-            .unwrap_or((0., [0.; 3]));
-        let slack = shape_slack + target_volume * TARGET_TOLERANCE;
-        let (operation, sign) = match create.mode {
-            LoftMode::Cut => (ExtrudeOperation::Cut, -1.),
-            _ => (ExtrudeOperation::Join, 1.),
-        };
-        let (wanted_change, wanted_moment): (f64, [f64; 3]) = match create.mode {
-            LoftMode::Cut => (overlap, overlap_moment),
-            _ => (
-                loft_volume - overlap,
-                std::array::from_fn(|i| loft_moment[i] - overlap_moment[i]),
-            ),
-        };
-        if wanted_change <= slack {
-            return Err(invalid("the loft would not change the body"));
-        }
-        loft.operation = operation;
-        loft.target_feature = Some(target_id);
-        (next, patch) = candidate(doc, id, &create.name, loft)?;
-        after = regenerated(&next, kernel).map_err(|error| {
-            invalid(&format!(
-                "the result is not one solid; the loft must touch the body and must not split it ({error})"
-            ))
-        })?;
-        output = body(&after, id).ok_or_else(missing)?;
-        let moment;
-        (volume, moment) = moments(kernel, &output)?;
-        let wanted = (
-            target_volume + sign * wanted_change,
-            std::array::from_fn(|i| target_moment[i] + sign * wanted_moment[i]),
-        );
-        if !agrees(
-            volume,
-            moment,
-            wanted,
-            slack,
-            reach(&output)?.max(loft_reach),
-        ) {
-            return Err(invalid("the combined body differs from its parts"));
-        }
-        changed = wanted_change;
-    }
-    let evidence = verify_editor_document(&next, kernel)?;
-    let mesh = kernel.tessellate(&output, &opencad_geometry::TessellationSettings::default())?;
-    opencad_feature::seated_standard_hole::validate_owned_hole_mesh(&mesh)
-        .map_err(|_| invalid("the result has no closed display mesh"))?;
+        .collect();
+    let id = state.suggested_feature_id;
+    let solid = verified_solid(
+        doc,
+        &model,
+        kernel,
+        &Request {
+            noun: "loft",
+            id: &id,
+            name: &create.name,
+            mode: create.mode,
+            predicted: &predicted,
+        },
+        |operation, target_feature| {
+            FeatureDefinition::Loft(LoftFeature {
+                sections: sections.clone(),
+                operation,
+                target_feature,
+            })
+        },
+    )?;
     Ok(LoftCreatePlan {
         create: create.clone(),
-        feature_id: id.clone(),
+        feature_id: id,
         sections: chosen.iter().map(|(c, _)| c.clone()).collect(),
-        loft_volume_m3: loft_volume,
-        changed_volume_m3: changed,
-        volume_m3: volume,
-        patch,
-        evidence,
+        loft_volume_m3: solid.own_volume,
+        changed_volume_m3: solid.changed_volume,
+        volume_m3: solid.volume,
+        patch: solid.patch,
+        evidence: solid.evidence,
     })
 }
 

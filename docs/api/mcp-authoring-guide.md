@@ -1,5 +1,9 @@
 # MusubiCAD structural patch authoring guide
 
+MCAD-P17-015 adds [reviewed sweep creation](sweep-creation.md): call
+`inspect_sweep_creation`, pass one returned outline and path pair to
+`plan_sweep_create`, then `apply_sweep_create`.
+
 MCAD-P17-026 adds [reviewed offset planes](plane-creation.md): call
 `inspect_plane_creation`, then `plan_plane_create` and `apply_plane_create` with
 one base plane and a signed offset. New sketches can use the returned feature ID

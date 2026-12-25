@@ -9,6 +9,10 @@ render/viewport layer and are not written to the document.
 
 ## Shared backend API
 
+P17-015 adds [reviewed sweep controls](sweep-creation.md):
+`inspect_document_sweep_creation`, `plan_document_sweep_create` and
+`apply_document_sweep_create` move an outline along a path.
+
 P17-026 adds [reviewed offset planes](plane-creation.md):
 `inspect_document_plane_creation`, `plan_document_plane_create` and
 `apply_document_plane_create` add a construction plane to sketch on.
