@@ -7,8 +7,8 @@ use std::io::{self, BufRead, Write};
 use std::path::Path;
 
 use opencad_ai::{authoring_patch, JsonRpcRequest};
-use opencad_core::{DocumentId, DocumentMetadata, OpenCadError, Result};
-use opencad_file::{document_design_state, read_ocad, write_ocad, OcadDocument};
+use opencad_core::{OpenCadError, Result};
+use opencad_file::{document_design_state, read_ocad};
 use serde_json::{json, Map, Value};
 
 use crate::agent::handle_agent_request_with_plugins;
@@ -39,7 +39,6 @@ enum Handler {
     Agent(&'static str),
     Review,
     Authoring,
-    NewDocument,
     ImportStep,
     Preview,
 }
@@ -97,16 +96,16 @@ fn tools() -> Vec<Tool> {
         Tool {
             name: "new_document",
             description: "Create an empty part, assembly, or drawing document at a new path. Refuses to overwrite.",
-            handler: Handler::NewDocument,
+            handler: Handler::Agent("opencad.new_document"),
             schema: || json!({
                 "type": "object",
                 "properties": {
                     "path": { "type": "string", "description": "New .ocad.d directory or .ocad file path" },
                     "kind": { "enum": ["part", "assembly", "drawing"] },
-                    "document_id": { "type": "string", "description": "Stable ID such as doc:flange" },
+                    "document_id": { "type": "string", "description": "Stable ID such as doc:flange; derived from name when omitted" },
                     "name": { "type": "string" }
                 },
-                "required": ["path", "kind", "document_id", "name"]
+                "required": ["path", "kind", "name"]
             }),
         },
         Tool {
@@ -745,7 +744,6 @@ fn call_tool(params: &Value, host: &PluginHost) -> std::result::Result<Value, (i
         }
         Handler::Review => review(&arguments).map_err(|error| error.to_string()),
         Handler::Authoring => authoring(&arguments).map_err(|error| error.to_string()),
-        Handler::NewDocument => new_document(&arguments).map_err(|error| error.to_string()),
         Handler::Preview => return Ok(preview_result(&arguments)),
         Handler::ImportStep => {
             serde_json::from_value::<crate::import::ImportStepRequest>(arguments)
@@ -822,29 +820,6 @@ fn authoring(arguments: &Value) -> Result<Value> {
     let doc = read_ocad(string_arg(arguments, "path")?)?;
     let patch = authoring_patch(&document_design_state(&doc))?;
     Ok(json!({ "patch": serde_json::to_value(patch)? }))
-}
-
-fn new_document(arguments: &Value) -> Result<Value> {
-    let path = string_arg(arguments, "path")?;
-    if Path::new(path).exists() {
-        return Err(OpenCadError::validation(format!(
-            "'{path}' already exists; new_document never overwrites"
-        )));
-    }
-    let id = DocumentId::new(string_arg(arguments, "document_id")?)?;
-    let name = string_arg(arguments, "name")?;
-    let metadata = match string_arg(arguments, "kind")? {
-        "part" => DocumentMetadata::new(id, name),
-        "assembly" => DocumentMetadata::new_assembly(id, name),
-        "drawing" => DocumentMetadata::new_drawing(id, name),
-        other => {
-            return Err(OpenCadError::validation(format!(
-                "unknown document kind '{other}'; expected part, assembly, or drawing"
-            )))
-        }
-    };
-    write_ocad(path, &OcadDocument::new(metadata))?;
-    Ok(json!({ "created": path }))
 }
 
 fn review(arguments: &Value) -> Result<Value> {
@@ -1052,6 +1027,27 @@ mod tests {
             call("resources/read", json!({ "uri": "musubicad://nope" }))["error"]["code"],
             -32602
         );
+    }
+
+    #[test]
+    fn new_document_derives_an_id_and_matches_the_agent_route() {
+        let dir = tempfile::tempdir().unwrap();
+        let at = |name: &str| dir.path().join(name).to_string_lossy().into_owned();
+        let arguments = |path: &str| json!({ "path": path, "kind": "assembly", "name": "Arm 1" });
+        let (by_mcp, by_agent) = (at("a.ocad.d"), at("b.ocad"));
+        let result = call(
+            "tools/call",
+            json!({ "name": "new_document", "arguments": arguments(&by_mcp) }),
+        );
+        assert_ne!(result["result"]["isError"], true, "{result}");
+        let request: JsonRpcRequest = serde_json::from_value(json!({
+            "jsonrpc": "2.0", "id": 1, "method": "opencad.new_document",
+            "params": arguments(&by_agent)
+        }))
+        .unwrap();
+        let response = crate::agent::handle_agent_request(&request);
+        assert_eq!(response.result.unwrap()["document_id"], "doc:arm_1");
+        assert_eq!(read_ocad(&by_mcp).unwrap(), read_ocad(&by_agent).unwrap());
     }
 
     #[test]

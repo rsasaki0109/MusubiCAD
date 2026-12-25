@@ -7,6 +7,7 @@
 const TAURI_SOURCE: &str = include_str!("../../../apps/desktop/src-tauri/src/lib.rs");
 const UI_SOURCE: &str = include_str!("../../../apps/desktop/ui/main.js");
 const HOLE_UI_SOURCE: &str = include_str!("../../../apps/desktop/ui/hole-controls.js");
+const NEW_PART_UI_SOURCE: &str = include_str!("../../../apps/desktop/ui/new-part-controls.js");
 const REVOLVE_UI_SOURCE: &str = include_str!("../../../apps/desktop/ui/revolve-controls.js");
 const LIBRARY_UI_SOURCE: &str = include_str!("../../../apps/desktop/ui/library-controls.js");
 const CLI_SOURCE: &str = include_str!("../../../modules/cli/src/commands.rs");
@@ -137,6 +138,11 @@ fn every_ui_model_command_has_a_tauri_handler_and_cli_or_agent_route() {
             "apply_feature_edit_cmd",
             "opencad.apply_feature_edit",
         ),
+        (
+            "create_empty_part_cmd",
+            "create_empty_part_cmd",
+            "opencad.new_document",
+        ),
         ("list_templates", "list_templates", "new"),
         ("inspect_document_cmd", "inspect_document_cmd", "inspect"),
         ("preview_document_cmd", "preview_document_cmd", "screenshot"),
@@ -203,6 +209,7 @@ fn every_ui_model_command_has_a_tauri_handler_and_cli_or_agent_route() {
         assert!(
             UI_SOURCE.contains(&format!("invoke(\"{ui_command}\""))
                 || HOLE_UI_SOURCE.contains(&format!("invoke(\"{ui_command}\""))
+                || NEW_PART_UI_SOURCE.contains(&format!("invoke(\"{ui_command}\""))
                 || REVOLVE_UI_SOURCE.contains(&format!("invoke(\"{ui_command}\""))
                 || LIBRARY_UI_SOURCE.contains(&format!("invoke(\"{ui_command}\"")),
             "UI command '{ui_command}' is not invoked by the product UI"

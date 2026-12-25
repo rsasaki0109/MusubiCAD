@@ -210,6 +210,7 @@ pub fn handle_agent_request_with_plugins(
         | "opencad.inspect_sketch_curve_edit"
         | "opencad.plan_sketch_edit"
         | "opencad.apply_sketch_edit" => handle_sketch_editor(request),
+        "opencad.new_document" => handle_new_document(request),
         "opencad.inspect" => handle_inspect(request),
         "opencad.validate" => handle_validate(request),
         "opencad.patch_dry_run_document" => handle_patch_dry_run_document(request),
@@ -337,6 +338,30 @@ fn handle_plugin_invoke(request: &JsonRpcRequest, host: &PluginHost) -> JsonRpcR
                 JsonRpcError::application_error(err.to_string()),
             ),
         },
+        Err(err) => JsonRpcResponse::error(
+            request.id.clone(),
+            JsonRpcError::application_error(err.to_string()),
+        ),
+    }
+}
+
+/// `opencad.new_document` (MCAD-P15-018): an empty document at a new path.
+fn handle_new_document(request: &JsonRpcRequest) -> JsonRpcResponse {
+    let params = match serde_json::from_value::<opencad_desktop::new_document::NewDocument>(
+        request.params.clone(),
+    ) {
+        Ok(params) => params,
+        Err(err) => {
+            return JsonRpcResponse::error(
+                request.id.clone(),
+                JsonRpcError::invalid_params(err.to_string()),
+            )
+        }
+    };
+    let result = opencad_desktop::new_document::create_empty_document(&params)
+        .and_then(|created| Ok(serde_json::to_value(created)?));
+    match result {
+        Ok(value) => JsonRpcResponse::success(request.id.clone(), value),
         Err(err) => JsonRpcResponse::error(
             request.id.clone(),
             JsonRpcError::application_error(err.to_string()),

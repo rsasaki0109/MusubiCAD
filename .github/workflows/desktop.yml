@@ -37,6 +37,7 @@ on:
       - tools/selected_offset_ui_checks.mjs
       - tools/native_hole_ui_checks.mjs
       - tools/native_revolve_ui_checks.mjs
+      - tools/new_part_ui_checks.mjs
       - tools/library_panel_ui_checks.mjs
   push:
     branches: [main]

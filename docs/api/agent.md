@@ -940,6 +940,15 @@ or failed children return an application error before output. Optional tables
 use atomic replacement; input graphs remain unchanged. See ADR-047 and the MCP
 BOM authoring guide for bounds, example and intentional limitations.
 
+## New documents
+
+`opencad.new_document { path, kind, name, document_id? }` (MCAD-P15-018) writes
+an empty `part`, `assembly` or `drawing` and returns `{ created, document_id,
+name }`. A path ending in `.ocad` is a packed file; any other path is an
+expanded directory. Missing parent folders are created. An existing path is
+refused. Without `document_id`, the ID is derived from `name` (see
+[New part](desktop.md#new-part)).
+
 ## Part libraries: `opencad.lib_*`
 
 `opencad.lib_list`, `opencad.lib_show`, `opencad.lib_search`,

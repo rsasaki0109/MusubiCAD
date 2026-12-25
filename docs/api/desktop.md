@@ -90,6 +90,7 @@ regeneration }`; the compatibility helper retains its `RegenReport` return.
 | Regeneration panel (on Open/Refresh) | `inspect_regeneration_cmd` | `intent <path> regen` | `opencad.inspect_regeneration_document` |
 | Parameter Intent button | `inspect_parameter_intent_cmd` | `intent <path> param:...` | `opencad.query_document` (`inspect_parameter`) |
 | Pick a face with a topo ref | `inspect_reference_intent_cmd` | `intent <path> ref:...` | `opencad.query_document` (`inspect_reference`) |
+| New part | `create_empty_part_cmd` | — | `opencad.new_document` |
 | Create sample | `create_template_document` | `new` | — (CLI provides parity) |
 | Open viewport | `open_viewport_cmd` | `view` | — (CLI provides parity) |
 
@@ -102,6 +103,21 @@ command. Refresh deliberately calls the same inspect/preview load path as Open;
 there is no separate UI regenerate or export command. The test also checks that
 the UI keeps document path state separate from viewport preview synchronization
 and does not contain direct Design Graph mutation expressions.
+
+### New part
+
+**New part…** asks for a name and a location, writes an empty part and opens it
+with the new-sketch form focused (MCAD-P15-018). The app always writes an
+expanded directory, because that is what **Open…** reads: `.ocad.d` is added
+when the chosen path lacks it, and `.ocad` becomes `.ocad.d`. An existing path
+is refused, even an empty folder. Creating the file is not an undo step.
+
+The document ID comes from the name: `Motor plate` gives `doc:motor_plate`. IDs
+allow only ASCII letters and digits, so a name with other letters also gets a
+short digest of the name, for example `doc:document_16dac80c` for `フランジ`.
+
+`opencad_desktop::new_document::create_empty_document` serves the Agent API and
+MCP. `create_empty_part` adds the desktop path rule.
 
 ### Intent Inspector
 

@@ -301,6 +301,15 @@ fn inspect_reference_intent_cmd(
     inspect_reference_intent(&path, &reference).map_err(map_error)
 }
 
+/// Create an empty part; the backend completes the extension and refuses to overwrite.
+#[tauri::command]
+fn create_empty_part_cmd(
+    path: String,
+    name: String,
+) -> Result<opencad_desktop::new_document::CreatedDocument, String> {
+    opencad_desktop::new_document::create_empty_part(&path, &name).map_err(map_error)
+}
+
 #[tauri::command]
 fn create_template_document(path: String, template_id: String) -> Result<(), String> {
     let template = DocumentTemplate::parse(&template_id).map_err(map_error)?;
@@ -492,6 +501,7 @@ fn run_gui() {
             inspect_parameter_intent_cmd,
             inspect_reference_intent_cmd,
             create_template_document,
+            create_empty_part_cmd,
             list_document_parameters_cmd,
             list_document_warnings_cmd,
             set_document_parameter_cmd,

@@ -1044,10 +1044,16 @@ const revolveControls = createRevolveControls({
   setBusy: value => { documentMutationBusy = value; }, setStatus,
 });
 
+const newPartControls = createNewPartControls({
+  invoke, save, context: () => ({path: currentPath,
+    busy: documentMutationBusy || featureBusy || sketchBusy || sketchCreateBusy || holeControls.busy() || revolveControls.busy() || libraryControls.busy()}),
+  load: loadDocument, setBusy: value => { documentMutationBusy = value; }, setStatus,
+});
+
 // ADR-114 Libraries panel: assembly documents only.
 const libraryControls = createLibraryControls({
   invoke, context: () => ({path: currentPath, loadSequence: documentLoadSequence,
-    busy: documentMutationBusy || featureBusy || sketchBusy || sketchCreateBusy || holeControls.busy(), history: documentHistoryState?.history ?? null}),
+    busy: documentMutationBusy || featureBusy || sketchBusy || sketchCreateBusy || holeControls.busy() || revolveControls.busy(), history: documentHistoryState?.history ?? null}),
   clearOtherDrafts: () => { cancelFeatureReview(); clearSketchDraft(); drawSketch(); },
   acceptHistory: acceptDocumentHistory, reload: loadDocument,
   setBusy: value => { documentMutationBusy = value; }, setStatus,
