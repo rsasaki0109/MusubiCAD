@@ -564,10 +564,11 @@ A `sweep` feature moves a closed section along a path
   An open path starts at the end nearest the section.
 - **Section.** Place the section perpendicular to the path at that end. It
   keeps its orientation relative to the path plane's normal.
-- **Unchecked shapes.** A patch does not check the path's shape. With a sharp
-  corner the kernel can lose material without an error (half of a pipe with one
-  square corner), and tight bends or crossing paths can overlap themselves. The
-  [reviewed sweep workflow](sweep-creation.md) refuses these.
+- **Refused shapes** ([ADR-126](../adr/ADR-126-refuse-unsound-sweeps.md)). The
+  sweep fails to regenerate when the path has a sharp corner, does not reach the
+  section's plane, bends too tightly for the section, or brings the sweep into
+  contact with itself. Round corners with arcs. The
+  [reviewed sweep workflow](sweep-creation.md) also compares the volume.
 - **Example.** `examples/agent/author_sweep_elbow_patch.json` authors a pipe
   elbow.
 

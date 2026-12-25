@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use opencad_core::{OpenCadError, Result};
-use opencad_geometry::{BooleanOp, ExtrudeOperation};
+use opencad_geometry::{BooleanOp, ExtrudeOperation, SweepShape};
 
 use crate::feature::{Feature, FeatureDefinition, FeatureNode, FeatureOutput, RegenContext};
 use crate::sketch_bridge::{path_to_solved_with_context, profile_to_solved_with_context};
@@ -64,6 +64,8 @@ impl Feature for SweepFeatureExecutor {
         let path_sketch = ctx.sketch_for_feature(def.path_sketch_feature.as_str())?;
         let path = path_to_solved_with_context(path_sketch, &profile, ctx)?;
         let kernel = ctx.kernel();
+        // The kernel builds unsound shapes without an error (ADR-126).
+        SweepShape::new(&profile, &path)?.check()?;
         let swept = kernel.sweep(&profile, &path)?;
         let body = match (def.operation, &def.target_feature) {
             (ExtrudeOperation::NewBody, _) => swept,

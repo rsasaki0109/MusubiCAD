@@ -39,8 +39,8 @@ right angle. Unknown fields are rejected.
 
 Refused: sharp corners, bends too tight for the outline, sweeps that would run
 into themselves, and joins or cuts that do not change the body or do not leave
-one solid. The kernel builds the first three without an error, so the same
-feature written as a patch is not protected.
+one solid. The first three are also refused in a sweep written as a patch
+([ADR-126](../adr/ADR-126-refuse-unsound-sweeps.md)).
 
 Creation needs native OCCT. See the
 [runnable example](../../examples/native_sweep_sketches.md). Regressions:

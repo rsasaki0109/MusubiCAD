@@ -130,3 +130,88 @@ fn a_swept_elbow_matches_pappus() {
         "edited volume {volume} m^3, expected {expected} m^3"
     );
 }
+
+/// The elbow patch after `edit` changed its operations.
+fn edited_elbow(edit: impl FnOnce(&mut Vec<serde_json::Value>)) -> DesignPatch {
+    let mut patch = serde_json::to_value(elbow_patch()).expect("json");
+    edit(patch["operations"].as_array_mut().expect("operations"));
+    serde_json::from_value(patch).expect("patch")
+}
+
+/// Move the whole path along the pipe, in metres.
+fn shifted_elbow(by: f64) -> DesignPatch {
+    edited_elbow(|operations| {
+        for operation in operations {
+            let entity = &mut operation["entity"];
+            let id = entity["id"].as_str().unwrap_or_default();
+            if ["ent:p0", "ent:p1", "ent:p2", "ent:bend_center"].contains(&id) {
+                entity["y"] = (entity["y"].as_f64().expect("y") + by).into();
+            }
+        }
+    })
+}
+
+fn regeneration_error(doc: &OcadDocument) -> String {
+    let mut model = doc.clone().into_part_model();
+    model
+        .regenerate(
+            &OcctGeometryKernel::new(),
+            &FeatureRegistry::with_defaults(),
+            Some(&doc.parameters),
+            None,
+        )
+        .expect_err("unsound sweep")
+        .to_string()
+}
+
+#[test]
+fn unsound_sweeps_fail_instead_of_losing_material() {
+    let sharp = edited_elbow(|operations| {
+        operations.retain(|operation| operation["constraint"]["id"] != "con:bend_radius");
+        for operation in operations {
+            if operation["entity"]["id"] == "ent:bend" {
+                operation["entity"] = serde_json::json!({
+                    "type": "line", "id": "ent:bend", "start": "ent:p1", "end": "ent:p2"
+                });
+            }
+        }
+    });
+    for (patch, reason) in [
+        (sharp, "sharp corner"),
+        (shifted_elbow(0.01), "does not reach the section's plane"),
+    ] {
+        let mut doc = empty();
+        apply_patch_to_document(&mut doc, &patch).expect("author");
+        let error = regeneration_error(&doc);
+        assert!(error.contains(reason), "{error}");
+    }
+
+    // A later parameter edit can fold the bend; the source stays readable and
+    // a wider bend brings the pipe back.
+    let mut doc = empty();
+    apply_patch_to_document(&mut doc, &elbow_patch()).expect("author");
+    for (radius, sound) in [("4 mm", false), ("6 mm", true)] {
+        apply_patch_to_document(
+            &mut doc,
+            &DesignPatch::set_parameter("param:bend_radius", radius),
+        )
+        .expect("edit");
+        if sound {
+            let expected = elbow_m3(5.0, 30.0, 6.0);
+            assert!((volume_and_bounds(&doc).0 - expected).abs() <= VOLUME_TOLERANCE_M3);
+        } else {
+            let error = regeneration_error(&doc);
+            assert!(error.contains("too tight"), "{error}");
+        }
+    }
+}
+
+#[test]
+fn a_section_may_stand_part_way_along_the_path() {
+    let mut doc = empty();
+    apply_patch_to_document(&mut doc, &shifted_elbow(-0.01)).expect("author");
+    let (volume, [min, _]) = volume_and_bounds(&doc);
+    let expected = elbow_m3(5.0, 30.0, 20.0);
+    assert!((volume - expected).abs() <= VOLUME_TOLERANCE_M3, "{volume}");
+    assert!((min[2] + 0.01).abs() < EXTENT_TOLERANCE_M, "{}", min[2]);
+}

@@ -2308,6 +2308,72 @@ mod tests {
         assert_eq!(bore_expr(&path), "18 mm");
     }
 
+    /// ADR-126: an unsound sweep is refused, and a file that already holds one
+    /// can still be read and repaired.
+    #[test]
+    fn unsound_sweeps_are_refused_and_existing_ones_can_be_repaired() {
+        let dir = tempdir().expect("tempdir");
+        let source = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../examples/native_sweep_sketches.ocad.d"
+        );
+        let mut doc = read_ocad(source).expect("read");
+        let path = dir.path().join("sweep.ocad.d");
+        write_expanded_dir(&path, &doc).expect("write");
+        let file = path.to_string_lossy().into_owned();
+        let sweep = |along: &str| {
+            serde_json::json!({
+                "intent": "Sweep a pipe",
+                "operations": [{ "type": "add_feature", "position": { "at": "end" }, "node": {
+                    "id": "feature:tube", "name": "Tube",
+                    "definition": {
+                        "type": "sweep", "sketch_feature": "feature:pipe",
+                        "profile_ref": "sketch:pipe/profile:outer",
+                        "path_sketch_feature": along, "operation": "new_body"
+                    }
+                }}]
+            })
+        };
+        let apply = |patch: serde_json::Value| {
+            handle_agent_request(&patch_request(
+                "opencad.patch_apply_document",
+                serde_json::json!({ "path": file, "patch": patch }),
+            ))
+        };
+        let message = apply(sweep("feature:corner")).error.expect("sharp").message;
+        assert!(message.contains("sharp corner"), "{message}");
+        assert!(message.contains("document was not changed"), "{message}");
+        assert_eq!(
+            read_ocad(&path).expect("read").feature_graph,
+            doc.feature_graph
+        );
+
+        // Written by an earlier version: the bend is tighter than the pipe.
+        for patch in [
+            sweep("feature:path"),
+            serde_json::json!({ "intent": "Tighten", "operations": [
+                { "type": "set_parameter", "id": "param:bend_radius", "expr": "4 mm" }
+            ]}),
+        ] {
+            let patch = serde_json::from_value(patch).expect("patch");
+            opencad_file::apply_patch_to_document(&mut doc, &patch).expect("author");
+        }
+        write_expanded_dir(&path, &doc).expect("write");
+        let inspect = || {
+            handle_agent_request(&patch_request(
+                "opencad.inspect_regeneration_document",
+                serde_json::json!({ "path": file }),
+            ))
+        };
+        let report = serde_json::to_string(&inspect()).expect("json");
+        assert!(report.contains("too tight"), "{report}");
+        let repaired = apply(serde_json::json!({ "intent": "Widen", "operations": [
+            { "type": "set_parameter", "id": "param:bend_radius", "expr": "20 mm" }
+        ]}));
+        assert!(repaired.error.is_none(), "{:?}", repaired.error);
+        assert_eq!(inspect().result.expect("report")["status"], "regenerated");
+    }
+
     #[test]
     fn apply_document_rejects_an_unmet_expected_effect() {
         let dir = tempdir().expect("tempdir");

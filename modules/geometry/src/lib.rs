@@ -159,3 +159,6 @@ pub use circular_fillet_mesh::{
 
 mod faceted_circular_fillet;
 pub use faceted_circular_fillet::{FacetedCircularFilletInput, FacetedCircularFilletPlan};
+
+mod sweep_shape;
+pub use sweep_shape::{gauss_legendre, SweepShape};
