@@ -1,5 +1,7 @@
 //! Shared helpers for MusubiCAD desktop and CLI shells.
 
+pub mod chamfer_creation;
+mod edge_creation;
 pub mod editor;
 pub mod export;
 pub mod fillet_creation;

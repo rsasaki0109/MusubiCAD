@@ -362,10 +362,10 @@ button:disabled:hover {
 .feature-row input, #feature-create input, #feature-create select { width: 100%; box-sizing: border-box; }
 .feature-row button { margin: 3px; }
 #feature-create, #feature-review { border: 1px solid #596574; padding: 10px; margin-bottom: 14px; }
-#hole-form, #hole-preview, #revolve-form, #revolve-preview, #fillet-form, #fillet-preview { border: 1px solid #596574; padding: 10px; margin-bottom: 14px; }
-#hole-form label:not([hidden]), #revolve-form label, #fillet-form label { display: grid; gap: .2rem; margin-bottom: 6px; }
-#hole-form input, #hole-form select, #revolve-form input, #revolve-form select, #fillet-form input, #fillet-form select { width: 100%; box-sizing: border-box; }
-#hole-info, #hole-effect, #revolve-info, #revolve-effect, #fillet-info, #fillet-effect { overflow-wrap: anywhere; }
+#hole-form, #hole-preview, #revolve-form, #revolve-preview, #fillet-form, #fillet-preview, #chamfer-form, #chamfer-preview { border: 1px solid #596574; padding: 10px; margin-bottom: 14px; }
+#hole-form label:not([hidden]), #revolve-form label, #fillet-form label, #chamfer-form label { display: grid; gap: .2rem; margin-bottom: 6px; }
+#hole-form input, #hole-form select, #revolve-form input, #revolve-form select, #fillet-form input, #fillet-form select, #chamfer-form input, #chamfer-form select { width: 100%; box-sizing: border-box; }
+#hole-info, #hole-effect, #revolve-info, #revolve-effect, #fillet-info, #fillet-effect, #chamfer-info, #chamfer-effect { overflow-wrap: anywhere; }
 #feature-limit { font-size: 12px; }
 
 #sketch-editor { margin-top: 1rem; padding: 1rem; background: #182332; border-radius: 8px; }

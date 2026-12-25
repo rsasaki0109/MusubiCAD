@@ -9,6 +9,10 @@ render/viewport layer and are not written to the document.
 
 ## Shared backend API
 
+P17-018 adds [reviewed chamfer controls](chamfer-creation.md):
+`inspect_document_chamfer_creation`, `plan_document_chamfer_create` and
+`apply_document_chamfer_create` cut the same edges with one equal distance.
+
 P17-017 adds [reviewed fillet controls](fillet-creation.md):
 `inspect_document_fillet_creation`, `plan_document_fillet_create` and
 `apply_document_fillet_create` round one top edge or a whole face outline,

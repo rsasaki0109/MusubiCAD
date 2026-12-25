@@ -46,7 +46,9 @@ For a new fillet (P17-017), use `inspect_fillet_creation`, then
 `plan_fillet_create` and `apply_fillet_create`. Pick a returned top edge or face
 outline; give the radius with units or a length parameter. Single vertical edges
 are not offered. See `docs/api/fillet-creation.md` and
-`examples/agent/create_native_fillet.json`.
+`examples/agent/create_native_fillet.json`. For a chamfer (P17-018), use
+`inspect_chamfer_creation`, `plan_chamfer_create` and `apply_chamfer_create` in
+the same way, with one distance for both faces.
 
 For a new revolve (P17-013), use `inspect_revolve_creation`, then
 `plan_revolve_create` and `apply_revolve_create`. Pick a returned rectangle and

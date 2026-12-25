@@ -155,6 +155,30 @@ fn apply_fillet_create_cmd(
 }
 
 #[tauri::command]
+fn inspect_chamfer_creation_cmd(
+    path: String,
+) -> Result<opencad_desktop::chamfer_creation::ChamferCreationState, String> {
+    opencad_desktop::chamfer_creation::inspect_document_chamfer_creation(&path).map_err(map_error)
+}
+#[tauri::command]
+fn plan_chamfer_create_cmd(
+    path: String,
+    create: opencad_desktop::chamfer_creation::ChamferCreate,
+) -> Result<opencad_desktop::chamfer_creation::ChamferCreatePlan, String> {
+    opencad_desktop::chamfer_creation::plan_document_chamfer_create(&path, &create)
+        .map_err(map_error)
+}
+#[tauri::command]
+fn apply_chamfer_create_cmd(
+    path: String,
+    create: opencad_desktop::chamfer_creation::ChamferCreate,
+    history: Option<DocumentHistory>,
+) -> Result<opencad_desktop::FeatureEditResult, String> {
+    opencad_desktop::chamfer_creation::apply_document_chamfer_create(&path, &create, history)
+        .map_err(map_error)
+}
+
+#[tauri::command]
 fn plan_sketch_offset_cmd(
     path: String,
     offset: opencad_desktop::sketch_offset::SketchOffset,
@@ -505,6 +529,9 @@ fn run_gui() {
             inspect_fillet_creation_cmd,
             plan_fillet_create_cmd,
             apply_fillet_create_cmd,
+            inspect_chamfer_creation_cmd,
+            plan_chamfer_create_cmd,
+            apply_chamfer_create_cmd,
             inspect_sketch_creation_cmd,
             plan_sketch_create_cmd,
             apply_sketch_create_cmd,

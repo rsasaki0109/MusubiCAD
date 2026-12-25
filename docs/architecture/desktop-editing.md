@@ -9,11 +9,13 @@ publication and history; Tauri, Agent and MCP share them. Re-pinning stays a
 reviewed `musubicad lib pin` command. Desktop Undo/Redo verify an assembly step
 by regenerating it with its project libraries.
 
-P17-017 / [ADR-117](../adr/ADR-117-reviewed-native-fillet-controls.md) adds
-fillet controls. `fillet_creation` lists the top edges and face outlines that a
-trial fillet proves plain, plans and verifies one `FilletFeature` with its
+P17-017 / [ADR-117](../adr/ADR-117-reviewed-native-fillet-controls.md) and
+P17-018 / [ADR-118](../adr/ADR-118-reviewed-native-chamfer-controls.md) add
+fillet and chamfer controls. The private `edge_creation` module, used by
+`fillet_creation` and `chamfer_creation`, lists the top edges and face outlines that a
+trial cut proves plain, plans and verifies one feature with its
 semantic reference, and publishes it through the shared DesignPatch/history
-gateway. `fillet-controls.js` holds only form and review state.
+gateway. `edge-controls.js` holds only form and review state.
 
 P17-013 / [ADR-116](../adr/ADR-116-reviewed-native-revolve-controls.md) adds
 revolve controls. `revolve_creation` lists the admitted rectangle/axis pairs,
