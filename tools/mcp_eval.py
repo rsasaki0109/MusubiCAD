@@ -625,6 +625,9 @@ def check(
                         if result.returncode==0 else ["loft physical export failed"])
             except (OSError,subprocess.TimeoutExpired):
                 problems.append("loft physical export unavailable")
+    if "expected_native_plane" in task:
+        from native_plane_eval import source_problems, graph_source
+        problems.extend(source_problems(document,task['expected_native_plane'],graph_source(ROOT/task['source'])))
     if "expected_selected_offset" in task:
         from selected_offset_eval import source_problems, placed_problems, graph_source
         desired=task['expected_selected_offset']

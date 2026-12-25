@@ -2449,6 +2449,23 @@
       "expected_volume_mm3": 24038.460776
     },
     {
+      "id": "create_native_plane",
+      "category": "desktop",
+      "source": "examples/native_loft_sections.ocad.d",
+      "document": "native_loft_sections.ocad.d",
+      "prompt": "For the part at {document}, use inspect_plane_creation, then plan_plane_create and apply_plane_create to add a construction plane parallel to feature:top_plane and mid_height beyond it. Name it Upper plane. The offset must stay driven by the parameter. Append exactly feature:plane_1, and preserve every existing sketch, feature and parameter. Review first.",
+      "expected_native_plane": {
+        "planes": [
+          {
+            "feature_id": "feature:plane_1",
+            "datum_plane": "feature:top_plane",
+            "offset_expr": "mid_height",
+            "offset_mm": 15
+          }
+        ]
+      }
+    },
+    {
       "id": "edit_physical_rectangular_revolve",
       "source": "examples/physical_rectangular_revolve.ocad.d",
       "document": "associated_revolve.ocad.d",

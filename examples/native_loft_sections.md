@@ -1,7 +1,8 @@
 # Native loft sections
 
 `native_loft_sections.ocad.d` holds outlines on three parallel planes and no body.
-`mid_height` and `top_height` place the two upper planes.
+`mid_height` and `top_height` place the two upper planes. To add another one, see
+the [offset plane example](native_offset_plane.md).
 
 | Plane | Height (mm) | Block outline (mm) | Bore radius (mm) | Centre (mm) |
 |---|---|---|---|---|

@@ -9,6 +9,10 @@ render/viewport layer and are not written to the document.
 
 ## Shared backend API
 
+P17-026 adds [reviewed offset planes](plane-creation.md):
+`inspect_document_plane_creation`, `plan_document_plane_create` and
+`apply_document_plane_create` add a construction plane to sketch on.
+
 P17-014 adds [reviewed loft controls](loft-creation.md):
 `inspect_document_loft_creation`, `plan_document_loft_create` and
 `apply_document_loft_create` connect ordered outlines on parallel planes.

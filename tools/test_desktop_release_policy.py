@@ -207,6 +207,7 @@ def test_windows_ui_is_a_required_real_app_gate() -> None:
         assert "tools/native_shell_ui_checks.mjs" in parsed["on"]["pull_request"]["paths"]
         assert "tools/native_pattern_ui_checks.mjs" in parsed["on"]["pull_request"]["paths"]
         assert "tools/native_loft_ui_checks.mjs" in parsed["on"]["pull_request"]["paths"]
+        assert "tools/native_plane_ui_checks.mjs" in parsed["on"]["pull_request"]["paths"]
         assert "tools/new_part_ui_checks.mjs" in parsed["on"]["pull_request"]["paths"]
         assert "tools/library_panel_ui_checks.mjs" in parsed["on"]["pull_request"]["paths"]
         steps = parsed["jobs"]["build"]["steps"]

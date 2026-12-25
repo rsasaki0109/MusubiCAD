@@ -710,6 +710,7 @@ async function loadDocument(path, options = {}) {
   shellControls.render(null);
   patternControls.render(null);
   loftControls.render(null);
+  planeControls.render(null);
   libraryControls.render(null);
   renderWarnings([]);
   cancelFeatureReview();
@@ -722,7 +723,7 @@ async function loadDocument(path, options = {}) {
 
   // A document that no longer regenerates has no preview, but its info,
   // parameters, and regeneration inspection still load so it can be repaired.
-  const [inspectResult, previewResult, regenerationResult, parametersResult, featuresResult, sketchesResult, sketchCreationResult, holesResult, revolvesResult, filletsResult, chamfersResult, shellsResult, patternsResult, loftsResult, librariesResult, warningsResult] =
+  const [inspectResult, previewResult, regenerationResult, parametersResult, featuresResult, sketchesResult, sketchCreationResult, holesResult, revolvesResult, filletsResult, chamfersResult, shellsResult, patternsResult, loftsResult, planesResult, librariesResult, warningsResult] =
     await Promise.allSettled([
       invoke("inspect_document_cmd", { path }),
       invoke("preview_document_cmd", { path }),
@@ -740,6 +741,7 @@ async function loadDocument(path, options = {}) {
       invoke("inspect_shell_creation_cmd", { path }),
       invoke("inspect_pattern_creation_cmd", { path }),
       invoke("inspect_loft_creation_cmd", { path }),
+      invoke("inspect_plane_creation_cmd", { path }),
       invoke("inspect_libraries_cmd", { path }),
       invoke("list_document_warnings_cmd", { path }),
     ]);
@@ -757,6 +759,7 @@ async function loadDocument(path, options = {}) {
   shellControls.render(shellsResult.status === "fulfilled" && shellsResult.value.document_id === inspect.id ? shellsResult.value : null);
   patternControls.render(patternsResult.status === "fulfilled" && patternsResult.value.document_id === inspect.id ? patternsResult.value : null);
   loftControls.render(loftsResult.status === "fulfilled" && loftsResult.value.document_id === inspect.id ? loftsResult.value : null);
+  planeControls.render(planesResult.status === "fulfilled" && planesResult.value.document_id === inspect.id ? planesResult.value : null);
   renderSketchCreation(sketchCreationResult.status === "fulfilled" && sketchCreationResult.value.document_id === inspect.id ? sketchCreationResult.value : null);
   // Part and drawing documents are refused by the backend, which hides the panel.
   libraryControls.render(librariesResult.status === "fulfilled" ? librariesResult.value : null, path, loadSequence);
@@ -962,6 +965,7 @@ function cancelFeatureReview() {
   shellControls.cancel();
   patternControls.cancel();
   loftControls.cancel();
+  planeControls.cancel();
   libraryControls.cancel();
   cancelSketchCreationReview();
   featureReviewSequence += 1;
@@ -1154,16 +1158,25 @@ const loftControls = createLoftControls({
   setBusy: value => { documentMutationBusy = value; }, setStatus,
 });
 
+const planeControls = createPlaneControls({
+  plan: args => invoke("plan_plane_create_cmd", args), apply: args => invoke("apply_plane_create_cmd", args),
+  context: () => ({path: currentPath, revision: featureTree?.revision, loadSequence: documentLoadSequence,
+    busy: documentMutationBusy || featureBusy || sketchBusy || sketchCreateBusy || holeControls.busy() || revolveControls.busy() || filletControls.busy() || chamferControls.busy() || shellControls.busy() || patternControls.busy() || loftControls.busy(), history: documentHistoryState?.history ?? null}),
+  clearOtherDrafts: () => { cancelFeatureReview(); clearSketchDraft(); drawSketch(); },
+  acceptHistory: acceptDocumentHistory, reload: loadDocument,
+  setBusy: value => { documentMutationBusy = value; }, setStatus,
+});
+
 const newPartControls = createNewPartControls({
   invoke, save, context: () => ({path: currentPath,
-    busy: documentMutationBusy || featureBusy || sketchBusy || sketchCreateBusy || holeControls.busy() || revolveControls.busy() || filletControls.busy() || chamferControls.busy() || shellControls.busy() || patternControls.busy() || loftControls.busy() || libraryControls.busy()}),
+    busy: documentMutationBusy || featureBusy || sketchBusy || sketchCreateBusy || holeControls.busy() || revolveControls.busy() || filletControls.busy() || chamferControls.busy() || shellControls.busy() || patternControls.busy() || loftControls.busy() || planeControls.busy() || libraryControls.busy()}),
   load: loadDocument, setBusy: value => { documentMutationBusy = value; }, setStatus,
 });
 
 // ADR-114 Libraries panel: assembly documents only.
 const libraryControls = createLibraryControls({
   invoke, context: () => ({path: currentPath, loadSequence: documentLoadSequence,
-    busy: documentMutationBusy || featureBusy || sketchBusy || sketchCreateBusy || holeControls.busy() || revolveControls.busy() || filletControls.busy() || chamferControls.busy() || shellControls.busy() || patternControls.busy() || loftControls.busy(), history: documentHistoryState?.history ?? null}),
+    busy: documentMutationBusy || featureBusy || sketchBusy || sketchCreateBusy || holeControls.busy() || revolveControls.busy() || filletControls.busy() || chamferControls.busy() || shellControls.busy() || patternControls.busy() || loftControls.busy() || planeControls.busy(), history: documentHistoryState?.history ?? null}),
   clearOtherDrafts: () => { cancelFeatureReview(); clearSketchDraft(); drawSketch(); },
   acceptHistory: acceptDocumentHistory, reload: loadDocument,
   setBusy: value => { documentMutationBusy = value; }, setStatus,
@@ -1430,6 +1443,7 @@ function clearSketchDraft(keepConstraintSelection = false) {
   shellControls.cancel();
   patternControls.cancel();
   loftControls.cancel();
+  planeControls.cancel();
   offsetControls.clear(keepConstraintSelection);
   clearCurveEdit(keepConstraintSelection);
   cancelSketchCreationReview();

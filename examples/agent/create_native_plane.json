@@ -1,0 +1,9 @@
+{
+  "create": {
+    "document_id": "doc:native_loft_sections",
+    "revision": "READ_CURRENT_FROM_INSPECT_PLANE_CREATION",
+    "datum_plane": "feature:top_plane",
+    "offset_expr": "mid_height",
+    "name": "Upper plane"
+  }
+}

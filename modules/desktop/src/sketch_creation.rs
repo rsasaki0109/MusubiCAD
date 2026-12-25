@@ -50,7 +50,9 @@ pub struct SketchCreate {
 }
 
 // Absence means no choice; explicitly supplied null is not a plane or identity.
-fn supplied_choice<'de, D, T>(deserializer: D) -> std::result::Result<Option<T>, D::Error>
+pub(crate) fn supplied_choice<'de, D, T>(
+    deserializer: D,
+) -> std::result::Result<Option<T>, D::Error>
 where
     D: serde::Deserializer<'de>,
     T: Deserialize<'de>,

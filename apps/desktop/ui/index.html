@@ -48,6 +48,19 @@
         </p>
         <section id="sketch-editor">
           <h2>Sketch editor</h2>
+          <form id="plane-form">
+            <h3>New plane</h3>
+            <p id="plane-info">A plane parallel to another one, to sketch on. A negative offset goes to the other side.</p>
+            <label>Parallel to <select id="plane-base"></select></label>
+            <label>Offset <input id="plane-offset" value="20 mm" required /></label>
+            <label>Name <input id="plane-name" value="Offset plane" required /></label>
+            <button id="plane-review" type="submit" disabled>Review new plane</button>
+          </form>
+          <div id="plane-preview" hidden>
+            <p id="plane-effect" aria-live="polite"></p>
+            <button id="plane-apply" type="button">Create reviewed plane</button>
+            <button id="plane-cancel" type="button">Cancel</button>
+          </div>
           <form id="sketch-new-form">
             <h3>New sketch</h3>
             <label>Name <input id="sketch-new-name" value="New sketch" required /></label>
@@ -328,6 +341,7 @@
     <script src="shell-controls.js"></script>
     <script src="pattern-controls.js"></script>
     <script src="loft-controls.js"></script>
+    <script src="plane-controls.js"></script>
     <script src="library-controls.js"></script>
     <script src="main.js"></script>
   </body>

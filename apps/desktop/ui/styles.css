@@ -387,10 +387,10 @@ button:disabled:hover {
 #sketch-constraint-form { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .5rem; margin: .75rem 0; }
 #sketch-constraint-form label:not([hidden]) { display: grid; gap: .2rem; }
 #sketch-constraint-form h3, #sketch-constraint-form p { grid-column: 1 / -1; margin: .25rem 0; }
-#sketch-new-form { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; padding-bottom: .75rem; }
-#sketch-new-form h3 { width: 100%; margin: 0; }
-#sketch-new-form label { display: grid; gap: .2rem; }
-#sketch-new-preview { border: 1px solid #596574; padding: .75rem; margin-bottom: .75rem; }
+#sketch-new-form, #plane-form { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; padding-bottom: .75rem; }
+#sketch-new-form h3, #plane-form h3, #plane-info { width: 100%; margin: 0; }
+#sketch-new-form label, #plane-form label { display: grid; gap: .2rem; }
+#sketch-new-preview, #plane-preview { border: 1px solid #596574; padding: .75rem; margin-bottom: .75rem; }
 
 #sketch-curve-form { border-top: 1px solid #52606d; padding-top: 0.6rem; }
 #curve-removals { display: grid; gap: 0.25rem; }
