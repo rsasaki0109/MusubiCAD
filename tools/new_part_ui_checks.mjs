@@ -2,8 +2,9 @@
 // The native save dialog cannot be driven here, so its result is passed to the
 // same function the form calls. Every file is disposable, beside partPath.
 import assert from 'node:assert/strict';
-import {existsSync, readFileSync, readdirSync, rmSync} from 'node:fs';
+import {cpSync, existsSync, readFileSync, readdirSync, rmSync} from 'node:fs';
 import {dirname, join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 export async function checkNewPart({evaluate, until, partPath}) {
   const checks = [], chosen = join(dirname(partPath), 'new_part_check'), created = `${chosen}.ocad.d`;
@@ -27,6 +28,9 @@ export async function checkNewPart({evaluate, until, partPath}) {
   assert.equal(await evaluate(`${$('new-part-form')}.hidden`), true);
   assert.equal(await evaluate(`${$('undo-btn')}.disabled`), true);
   assert.equal(await evaluate('document.activeElement.id'), 'sketch-new-name');
+  assert.equal(await evaluate(`${$('preview')}.hidden`), true);
+  assert.match(await evaluate(`${$('preview-message')}.textContent`), /^No solid body yet/);
+  assert.equal(await evaluate(`${$('preview-message')}.classList.contains('failed')`), false);
   const metadata = read('document.ocad.json');
   assert(JSON.stringify(metadata).includes('"doc:motor_plate"'));
   assert.deepEqual(read('graph/features.json').feature_nodes, []);
@@ -53,5 +57,17 @@ export async function checkNewPart({evaluate, until, partPath}) {
   assert.deepEqual(read('graph/sketches.json').sketches, []);
   checks.push('the first sketch in the new part is created and Undo returns to the empty part');
   assert(existsSync(created));
+
+  // Failures and drawings are told apart from an empty part by backend fields.
+  assert.deepEqual(await evaluate(`[previewGap({failure:{error:"Fillet failed"}},"x"),previewGap(null,"no part")].map(g=>[g.failed,g.title,g.detail])`),
+    [[true, 'This part could not be built', 'Fillet failed'], [true, 'Preview unavailable', 'no part']]);
+  const solid = join(dirname(partPath), 'new_part_solid.ocad.d');
+  rmSync(solid, {recursive: true, force: true});
+  cpSync(fileURLToPath(new URL('../examples/cubic_plate.ocad.d', import.meta.url)), solid, {recursive: true});
+  await evaluate(`globalThis.__newPart=false;loadDocument(${JSON.stringify(solid)}).then(()=>{globalThis.__newPart=true;})`);
+  await until('globalThis.__newPart', 'Solid part loaded');
+  assert.deepEqual(await evaluate(`[${$('preview')}.hidden,${$('preview-message')}.hidden,${$('pick-hint')}.hidden]`), [false, true, false]);
+  assert(await evaluate(`${$('preview')}.src.startsWith("data:image/png")`));
+  checks.push('a part without a body explains the next step and a solid part shows its image again');
   return checks;
 }

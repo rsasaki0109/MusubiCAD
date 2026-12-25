@@ -92,6 +92,39 @@ function renderRegeneration(result) {
   regenerationInfo.classList.toggle("failed", Boolean(failure));
 }
 
+// Replaces the preview image when there is nothing to draw. The backend tells a
+// part without a body (regenerated, no body feature) from one that failed.
+function previewGap(regeneration, reason) {
+  const failure = regeneration?.failure;
+  if (failure) {
+    return { failed: true, title: "This part could not be built", detail: failure.error };
+  }
+  if (regeneration && !regeneration.body_feature) {
+    return {
+      failed: false,
+      title: "No solid body yet",
+      detail: "Draw a closed sketch, then extrude or revolve it.",
+    };
+  }
+  return { failed: true, title: "Preview unavailable", detail: String(reason) };
+}
+
+function renderPreviewGap(gap) {
+  const message = document.getElementById("preview-message");
+  message.replaceChildren();
+  if (gap) {
+    const title = document.createElement("strong");
+    title.textContent = gap.title;
+    const detail = document.createElement("span");
+    detail.textContent = gap.detail;
+    message.append(title, detail);
+  }
+  message.classList.toggle("failed", Boolean(gap?.failed));
+  message.hidden = !gap;
+  preview.hidden = Boolean(gap);
+  document.getElementById("pick-hint").hidden = Boolean(gap);
+}
+
 function renderRegenerationUnavailable(error) {
   renderInfo(regenerationInfo, [["Status", `unavailable: ${error}`]]);
   regenerationInfo.classList.remove("failed");
@@ -744,14 +777,24 @@ async function loadDocument(path, options = {}) {
     previewSelectionFrame = null;
     preview.removeAttribute("src");
     preview.alt = "No preview";
-    renderInfo(previewInfo, [["Preview", "unavailable"]]);
-    setStatus(`Loaded ${inspect.name} without a preview: ${previewResult.reason}`);
+    const gap = previewGap(
+      regenerationResult.status === "fulfilled" ? regenerationResult.value : null,
+      previewResult.reason,
+    );
+    renderPreviewGap(gap);
+    renderInfo(previewInfo, [["Preview", gap.failed ? "unavailable" : "no solid body yet"]]);
+    setStatus(
+      gap.failed
+        ? `Loaded ${inspect.name} without a preview: ${previewResult.reason}`
+        : `Loaded ${inspect.name}. ${gap.title}.`,
+    );
     return;
   }
   const previewData = previewResult.value;
   previewSelectionFrame = previewData.selection_frame ?? null;
   preview.src = `data:image/png;base64,${previewData.png_base64}`;
   preview.alt = previewData.name;
+  renderPreviewGap(null);
 
   renderInfo(previewInfo, [
     ["Triangles", previewData.triangles],
