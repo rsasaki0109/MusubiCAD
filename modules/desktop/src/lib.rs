@@ -9,6 +9,7 @@ pub mod intent;
 pub mod libraries;
 pub mod library_insert;
 pub mod library_override;
+pub mod new_document;
 pub mod parameters;
 pub mod patch;
 pub mod pick;

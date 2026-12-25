@@ -23,6 +23,7 @@ See [apps/desktop/README.md](../../apps/desktop/README.md) and the
 | `pick_document(path, options)` | Headless GPU pick at preview pixel coordinates |
 | `export_stl_document(path, output)` | Regenerate and export a part as binary STL |
 | `create_document(path, template)` | Built-in sample templates |
+| `new_document::create_empty_part(path, name)` | Empty part for **New part…** |
 | `load_view_data(path)` | Scene + sketch overlay for advanced viewers |
 
 CLI commands (`musubicad mesh`, `musubicad new`, and `musubicad params`) reuse the

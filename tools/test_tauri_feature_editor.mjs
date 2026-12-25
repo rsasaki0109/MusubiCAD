@@ -14,6 +14,7 @@ import {checkSelectedCurveEdits} from './selected_curve_edit_ui_checks.mjs';
 import {checkSelectedOffsets} from './selected_offset_ui_checks.mjs';
 import {checkNativeHoles} from './native_hole_ui_checks.mjs';
 import {checkNativeRevolves} from './native_revolve_ui_checks.mjs';
+import {checkNewPart} from './new_part_ui_checks.mjs';
 import {checkLibraryPanel} from './library_panel_ui_checks.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -115,5 +116,6 @@ try {
   results.push(...await checkNativeHoles({evaluate,until,source,logicalSource,partPath}));
   results.push(...await checkNativeRevolves({evaluate,until,source,logicalSource,partPath}));
   results.push(...await checkLibraryPanel({evaluate,until,partPath}));
+  results.push(...await checkNewPart({evaluate,until,partPath}));
   console.log(JSON.stringify({actual_tauri_editor_interactions_match_verified_backend_results:'passed',results}, null, 2));
 } finally { socket.close(); }

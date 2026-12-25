@@ -13,6 +13,7 @@
         <span class="subtitle">Part editor</span>
       </div>
       <div class="actions">
+        <button id="new-part-btn" type="button">New part…</button>
         <button id="open-btn" type="button">Open…</button>
         <button id="refresh-btn" type="button">Refresh</button>
         <button id="undo-btn" type="button" disabled>Undo</button>
@@ -22,6 +23,11 @@
         <button id="create-btn" type="button">Create sample</button>
       </div>
     </header>
+    <form id="new-part-form" class="new-part" hidden>
+      <label>Part name <input id="new-part-name" value="New part" required /></label>
+      <button id="new-part-create" type="submit">Choose location…</button>
+      <button id="new-part-cancel" type="button">Cancel</button>
+    </form>
 
     <main class="layout">
       <section class="preview-panel">
@@ -243,6 +249,7 @@
       </aside>
     </main>
 
+    <script src="new-part-controls.js"></script>
     <script src="hole-controls.js"></script>
     <script src="revolve-controls.js"></script>
     <script src="library-controls.js"></script>

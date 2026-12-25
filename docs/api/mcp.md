@@ -45,7 +45,7 @@ the same way. Supported protocol versions: `2025-11-25`, `2025-06-18`,
 
 | Tool | Arguments | Writes | Delegates to |
 |---|---|---|---|
-| `new_document` | `path`, `kind` (`part`/`assembly`/`drawing`), `document_id`, `name` | yes (new path only) | `OcadDocument::new` + `write_ocad` |
+| `new_document` | `path`, `kind` (`part`/`assembly`/`drawing`), `name`, optional `document_id` (derived from `name` when omitted) | yes (new path only) | `opencad.new_document` |
 | `inspect_document` | `path` | no | `opencad.inspect` |
 | `validate_document` | `path` | no | `opencad.validate` |
 | `explain_document` | `path` | no | `opencad.explain_document` |
