@@ -1,0 +1,11 @@
+{
+  "schema": "opencad.document.v0.1",
+  "document": {
+    "id": "doc:native_revolve_profile",
+    "name": "Native revolve profile",
+    "units": "mm",
+    "kind": "part",
+    "created_with": "OpenCAD 0.4.0",
+    "schema_version": "opencad.document.v0.1"
+  }
+}

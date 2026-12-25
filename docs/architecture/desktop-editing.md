@@ -9,6 +9,12 @@ publication and history; Tauri, Agent and MCP share them. Re-pinning stays a
 reviewed `musubicad lib pin` command. Desktop Undo/Redo verify an assembly step
 by regenerating it with its project libraries.
 
+P17-013 / [ADR-116](../adr/ADR-116-reviewed-native-revolve-controls.md) adds
+revolve controls. `revolve_creation` lists the admitted rectangle/axis pairs,
+plans and verifies one `RevolveFeature`, and publishes it through the shared
+DesignPatch/history gateway. `revolve-controls.js` holds only form and review
+state.
+
 P17-012 / [ADR-111](../adr/ADR-111-reviewed-native-hole-controls.md) adds usable
 standard-hole controls. `hole_creation` lists current source/physical stock,
 owned entry and existing exact-circle choices; typed plan/apply creates one

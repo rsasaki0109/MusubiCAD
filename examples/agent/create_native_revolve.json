@@ -1,0 +1,14 @@
+{
+  "create": {
+    "document_id": "doc:native_revolve_profile",
+    "revision": "READ_CURRENT_FROM_INSPECT_REVOLVE_CREATION",
+    "sketch_feature": "feature:sketch_revolve_profile",
+    "profile_ref": "sketch:revolve_profile/profile:outer",
+    "axis": {
+      "type": "datum",
+      "feature_id": "feature:revolve_axis"
+    },
+    "angle": "turn_angle",
+    "name": "Reviewed quarter bushing"
+  }
+}

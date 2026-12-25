@@ -16,6 +16,7 @@ pub mod preview;
 pub mod regen;
 pub mod regenerate;
 pub mod related_parameters;
+pub mod revolve_creation;
 pub mod scene_query;
 pub mod selection;
 pub mod smoke;

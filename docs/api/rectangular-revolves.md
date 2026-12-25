@@ -51,4 +51,4 @@ SI STL, angular/radial/end contacts, exact source, byte-preserving review and
 refusal, and canonical history. Eval `edit_physical_rectangular_revolve` checks
 source and fresh physical export, rejecting equal-volume wrong placement and
 inline axis/angle substitutions. No external model turns or new GUI controls
-are claimed. The native creation form remains P17-013 after this prerequisite.
+are claimed here. P17-013 adds [reviewed creation controls](revolve-creation.md).

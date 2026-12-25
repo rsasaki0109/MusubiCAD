@@ -108,6 +108,30 @@ fn apply_hole_create_cmd(
 }
 
 #[tauri::command]
+fn inspect_revolve_creation_cmd(
+    path: String,
+) -> Result<opencad_desktop::revolve_creation::RevolveCreationState, String> {
+    opencad_desktop::revolve_creation::inspect_document_revolve_creation(&path).map_err(map_error)
+}
+#[tauri::command]
+fn plan_revolve_create_cmd(
+    path: String,
+    create: opencad_desktop::revolve_creation::RevolveCreate,
+) -> Result<opencad_desktop::revolve_creation::RevolveCreatePlan, String> {
+    opencad_desktop::revolve_creation::plan_document_revolve_create(&path, &create)
+        .map_err(map_error)
+}
+#[tauri::command]
+fn apply_revolve_create_cmd(
+    path: String,
+    create: opencad_desktop::revolve_creation::RevolveCreate,
+    history: Option<DocumentHistory>,
+) -> Result<opencad_desktop::FeatureEditResult, String> {
+    opencad_desktop::revolve_creation::apply_document_revolve_create(&path, &create, history)
+        .map_err(map_error)
+}
+
+#[tauri::command]
 fn plan_sketch_offset_cmd(
     path: String,
     offset: opencad_desktop::sketch_offset::SketchOffset,
@@ -443,6 +467,9 @@ fn run_gui() {
             inspect_hole_creation_cmd,
             plan_hole_create_cmd,
             apply_hole_create_cmd,
+            inspect_revolve_creation_cmd,
+            plan_revolve_create_cmd,
+            apply_revolve_create_cmd,
             inspect_sketch_creation_cmd,
             plan_sketch_create_cmd,
             apply_sketch_create_cmd,

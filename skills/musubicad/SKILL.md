@@ -42,6 +42,12 @@ the CLI commands in section 7 instead; they enforce the same checks.
 
 ## 2. Edit an existing design (the common case)
 
+For a new revolve (P17-013), use `inspect_revolve_creation`, then
+`plan_revolve_create` and `apply_revolve_create`. Pick a returned rectangle and
+axis; give the angle with units or an angle parameter (at most 360 deg). It is
+offered only before the part has a body. See `docs/api/revolve-creation.md` and
+`examples/agent/create_native_revolve.json`.
+
 For a new admitted standard hole (P17-012), use `inspect_hole_creation`, then
 `plan_hole_create` and `apply_hole_create`. Select a returned original-stock,
 owned semantic end-entry and existing exact circle-axis tuple plus a matching

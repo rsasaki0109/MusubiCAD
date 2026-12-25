@@ -202,6 +202,7 @@ def test_windows_ui_is_a_required_real_app_gate() -> None:
         assert "tools/selected_curve_edit_ui_checks.mjs" in parsed["on"]["pull_request"]["paths"]
         assert "tools/selected_offset_ui_checks.mjs" in parsed["on"]["pull_request"]["paths"]
         assert "tools/native_hole_ui_checks.mjs" in parsed["on"]["pull_request"]["paths"]
+        assert "tools/native_revolve_ui_checks.mjs" in parsed["on"]["pull_request"]["paths"]
         assert "tools/library_panel_ui_checks.mjs" in parsed["on"]["pull_request"]["paths"]
         steps = parsed["jobs"]["build"]["steps"]
         ui = next(step for step in steps if step.get("name") == "Exercise actual Windows native Tauri forms")
