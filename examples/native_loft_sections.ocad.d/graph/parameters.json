@@ -1,0 +1,17 @@
+{
+  "parameters": {
+    "param:mid_height": {
+      "id": "param:mid_height",
+      "name": "mid_height",
+      "expr": "15 mm",
+      "dirty": false
+    },
+    "param:top_height": {
+      "id": "param:top_height",
+      "name": "top_height",
+      "expr": "40 mm",
+      "dirty": false
+    }
+  },
+  "edges": []
+}

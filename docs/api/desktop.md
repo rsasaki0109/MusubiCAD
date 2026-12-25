@@ -9,6 +9,10 @@ render/viewport layer and are not written to the document.
 
 ## Shared backend API
 
+P17-014 adds [reviewed loft controls](loft-creation.md):
+`inspect_document_loft_creation`, `plan_document_loft_create` and
+`apply_document_loft_create` connect ordered outlines on parallel planes.
+
 P17-019 adds [reviewed pattern controls](pattern-creation.md):
 `inspect_document_pattern_creation`, `plan_document_pattern_create` and
 `apply_document_pattern_create` repeat a separate solid in a row or a ring.

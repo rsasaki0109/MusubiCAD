@@ -321,6 +321,9 @@ fn tools() -> Vec<Tool> {
         Tool { name: "inspect_pattern_creation", description: "Read document identity/revision, a free feature ID, the largest count, and each separate extruded solid that can be repeated on an earlier body, with its volume and centre and the vertical axis through the middle of that body. Both bodies must be unused by other features. No source writes.", handler: Handler::Agent("opencad.inspect_pattern_creation"), schema: path_schema },
         Tool { name: "plan_pattern_create", description: "Review cutting or joining equal copies of one advertised solid in a straight row or around the advertised vertical axis. Require current document identity/revision; a row also needs a spacing with explicit units or a length parameter. Count includes the original. Verifies that every copy changes the same volume at its place, the closed mesh and assertions without writing.", handler: Handler::Agent("opencad.plan_pattern_create"), schema: pattern_create_schema },
         Tool { name: "apply_pattern_create", description: "Reverify and atomically create an admitted pattern through the same DesignPatch/history gateway as Tauri. Existing features, references and parameters stay unchanged; stale, unit, overlapping or missing copies, kernel and assertion failures refuse without publication.", handler: Handler::Agent("opencad.apply_pattern_create"), schema: pattern_create_schema },
+        Tool { name: "inspect_loft_creation", description: "Read document identity/revision, a free feature ID, the modes offered now, the current body for join and cut, and the sketch outlines (circles and convex straight-sided polygons) that can be lofted. Outlines with the same group fit together; height_m gives their order. No source writes.", handler: Handler::Agent("opencad.inspect_loft_creation"), schema: path_schema },
+        Tool { name: "plan_loft_create", description: "Review a smooth solid through 2 to 5 returned outlines of one group, listed in order from one end to the other. Require current document identity/revision. new_body needs a part without a body; join and cut use the current body. Verifies the solid against an independent prediction, any combination, the closed mesh and assertions without writing.", handler: Handler::Agent("opencad.plan_loft_create"), schema: loft_create_schema },
+        Tool { name: "apply_loft_create", description: "Reverify and atomically create an admitted loft through the same DesignPatch/history gateway as Tauri. Existing features, references and parameters stay unchanged; stale, misordered, incompatible, folding, kernel and assertion failures refuse without publication.", handler: Handler::Agent("opencad.apply_loft_create"), schema: loft_create_schema },
         Tool { name: "plan_sketch_offset", description: "Review an independent analytic offset on the same source workplane. Require current document identity/revision, explicit ordered ordinary authored curve IDs, constant unit-bearing positive distance, outward/inward side and name. Backend assigns globally free sketch/owner/entity IDs; returns solved candidate and verified whole-document evidence without writing. Convex CCW/tangent joins or one circle only; no association or constraints copied.", handler: Handler::Agent("opencad.plan_sketch_offset"), schema: sketch_offset_schema },
         Tool { name: "apply_sketch_offset", description: "Reverify and atomically publish an independent offset sketch and owner using the same DesignPatch/history gateway as Tauri. Refuse stale identity/revision, unsupported topology, units, collapse or assertions without source/history writes.", handler: Handler::Agent("opencad.apply_sketch_offset"), schema: sketch_offset_schema },
         Tool { name: "inspect_sketch_creation", description: "Read part identity/revision, deterministic free sketch/owner IDs, global planes and source-bound regenerated datum-plane choices without writing.", handler: Handler::Agent("opencad.inspect_sketch_creation"), schema: path_schema },
@@ -611,6 +614,15 @@ fn pattern_create_schema() -> Value {
             "source_feature":{"type":"string","description":"Solid to repeat, from inspect_pattern_creation"},"target_feature":{"type":"string","description":"Body returned with that source"},
             "mode":{"type":"string","enum":["cut","join"]},"layout":layout,
             "count":{"type":"integer","minimum":2,"maximum":64,"description":"Number of copies including the original"},"name":{"type":"string","minLength":1}},"additionalProperties":false},
+        "history":{"type":["object","null"]}},"required":["path","create"],"additionalProperties":false})
+}
+
+fn loft_create_schema() -> Value {
+    json!({"type":"object","properties":{"path":{"type":"string"},"create":{"type":"object",
+        "required":["document_id","revision","sections","mode","name"],
+        "properties":{"document_id":{"type":"string"},"revision":{"type":"string"},
+            "sections":{"type":"array","minItems":2,"maxItems":5,"description":"Outlines of one group from inspect_loft_creation, in order from one end to the other","items":{"type":"object","required":["sketch_feature","profile_ref"],"properties":{"sketch_feature":{"type":"string"},"profile_ref":{"type":"string"}},"additionalProperties":false}},
+            "mode":{"type":"string","enum":["new_body","join","cut"]},"name":{"type":"string","minLength":1}},"additionalProperties":false},
         "history":{"type":["object","null"]}},"required":["path","create"],"additionalProperties":false})
 }
 
@@ -980,7 +992,7 @@ mod tests {
     fn every_tool_is_listed_with_an_object_schema() {
         let listed = call("tools/list", json!({}));
         let tools = listed["result"]["tools"].as_array().expect("tools");
-        assert_eq!(tools.len(), 70);
+        assert_eq!(tools.len(), 73);
         assert!(tools.iter().any(|tool| tool["name"] == "bom_document"));
         for tool in tools {
             assert_eq!(tool["inputSchema"]["type"], "object", "{}", tool["name"]);

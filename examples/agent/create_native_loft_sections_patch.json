@@ -1,0 +1,535 @@
+{
+  "intent": "Author three block outlines and three bore circles on parallel planes, ready for reviewed lofts",
+  "operations": [
+    {
+      "type": "add_parameter",
+      "id": "param:mid_height",
+      "name": "mid_height",
+      "expr": "15 mm"
+    },
+    {
+      "type": "add_parameter",
+      "id": "param:top_height",
+      "name": "top_height",
+      "expr": "40 mm"
+    },
+    {
+      "type": "add_sketch",
+      "id": "sketch:block_low",
+      "name": "Block bottom",
+      "workplane": {
+        "type": "global",
+        "plane": "XY"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_low",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:low_p0",
+        "x": "-20 mm",
+        "y": "-15 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_low",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:low_p1",
+        "x": "20 mm",
+        "y": "-15 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_low",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:low_p2",
+        "x": "20 mm",
+        "y": "15 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_low",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:low_p3",
+        "x": "-20 mm",
+        "y": "15 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_low",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:low_l0",
+        "start": "ent:low_p0",
+        "end": "ent:low_p1"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_low",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:low_l1",
+        "start": "ent:low_p1",
+        "end": "ent:low_p2"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_low",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:low_l2",
+        "start": "ent:low_p2",
+        "end": "ent:low_p3"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_low",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:low_l3",
+        "start": "ent:low_p3",
+        "end": "ent:low_p0"
+      }
+    },
+    {
+      "type": "add_sketch",
+      "id": "sketch:block_mid",
+      "name": "Block middle",
+      "workplane": {
+        "type": "datum_plane",
+        "feature_id": "feature:mid_plane"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_mid",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:mid_p0",
+        "x": "-10 mm",
+        "y": "-9 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_mid",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:mid_p1",
+        "x": "14 mm",
+        "y": "-9 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_mid",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:mid_p2",
+        "x": "14 mm",
+        "y": "11 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_mid",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:mid_p3",
+        "x": "-10 mm",
+        "y": "11 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_mid",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:mid_l0",
+        "start": "ent:mid_p0",
+        "end": "ent:mid_p1"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_mid",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:mid_l1",
+        "start": "ent:mid_p1",
+        "end": "ent:mid_p2"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_mid",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:mid_l2",
+        "start": "ent:mid_p2",
+        "end": "ent:mid_p3"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_mid",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:mid_l3",
+        "start": "ent:mid_p3",
+        "end": "ent:mid_p0"
+      }
+    },
+    {
+      "type": "add_sketch",
+      "id": "sketch:block_top",
+      "name": "Block top",
+      "workplane": {
+        "type": "datum_plane",
+        "feature_id": "feature:top_plane"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_top",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:top_p0",
+        "x": "-15 mm",
+        "y": "-13 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_top",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:top_p1",
+        "x": "15 mm",
+        "y": "-13 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_top",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:top_p2",
+        "x": "15 mm",
+        "y": "13 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_top",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:top_p3",
+        "x": "-15 mm",
+        "y": "13 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_top",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:top_l0",
+        "start": "ent:top_p0",
+        "end": "ent:top_p1"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_top",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:top_l1",
+        "start": "ent:top_p1",
+        "end": "ent:top_p2"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_top",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:top_l2",
+        "start": "ent:top_p2",
+        "end": "ent:top_p3"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:block_top",
+      "entity": {
+        "construction": false,
+        "type": "line",
+        "id": "ent:top_l3",
+        "start": "ent:top_p3",
+        "end": "ent:top_p0"
+      }
+    },
+    {
+      "type": "add_sketch",
+      "id": "sketch:bore_low",
+      "name": "Bore bottom",
+      "workplane": {
+        "type": "global",
+        "plane": "XY"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:bore_low",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:low_center",
+        "x": "0 mm",
+        "y": "0 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:bore_low",
+      "entity": {
+        "construction": false,
+        "type": "circle",
+        "id": "ent:low_circle",
+        "center": "ent:low_center",
+        "radius": 0.008
+      }
+    },
+    {
+      "type": "add_sketch",
+      "id": "sketch:bore_mid",
+      "name": "Bore middle",
+      "workplane": {
+        "type": "datum_plane",
+        "feature_id": "feature:mid_plane"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:bore_mid",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:mid_center",
+        "x": "2 mm",
+        "y": "1 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:bore_mid",
+      "entity": {
+        "construction": false,
+        "type": "circle",
+        "id": "ent:mid_circle",
+        "center": "ent:mid_center",
+        "radius": 0.005
+      }
+    },
+    {
+      "type": "add_sketch",
+      "id": "sketch:bore_top",
+      "name": "Bore top",
+      "workplane": {
+        "type": "datum_plane",
+        "feature_id": "feature:top_plane"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:bore_top",
+      "entity": {
+        "construction": false,
+        "type": "point",
+        "id": "ent:top_center",
+        "x": "0 mm",
+        "y": "0 mm"
+      }
+    },
+    {
+      "type": "add_sketch_entity",
+      "sketch_id": "sketch:bore_top",
+      "entity": {
+        "construction": false,
+        "type": "circle",
+        "id": "ent:top_circle",
+        "center": "ent:top_center",
+        "radius": 0.007
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:mid_plane",
+        "name": "Middle plane",
+        "definition": {
+          "type": "datum_plane",
+          "base": {
+            "type": "global",
+            "plane": "XY"
+          },
+          "offset": {
+            "value_si": 0.015
+          },
+          "offset_expr": "mid_height"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:top_plane",
+        "name": "Top plane",
+        "definition": {
+          "type": "datum_plane",
+          "base": {
+            "type": "global",
+            "plane": "XY"
+          },
+          "offset": {
+            "value_si": 0.04
+          },
+          "offset_expr": "top_height"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:block_low",
+        "name": "Block bottom",
+        "definition": {
+          "type": "sketch",
+          "sketch_id": "sketch:block_low"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:block_mid",
+        "name": "Block middle",
+        "definition": {
+          "type": "sketch",
+          "sketch_id": "sketch:block_mid"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:block_top",
+        "name": "Block top",
+        "definition": {
+          "type": "sketch",
+          "sketch_id": "sketch:block_top"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:bore_low",
+        "name": "Bore bottom",
+        "definition": {
+          "type": "sketch",
+          "sketch_id": "sketch:bore_low"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:bore_mid",
+        "name": "Bore middle",
+        "definition": {
+          "type": "sketch",
+          "sketch_id": "sketch:bore_mid"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    },
+    {
+      "type": "add_feature",
+      "node": {
+        "id": "feature:bore_top",
+        "name": "Bore top",
+        "definition": {
+          "type": "sketch",
+          "sketch_id": "sketch:bore_top"
+        },
+        "suppressed": false
+      },
+      "position": {
+        "at": "end"
+      }
+    }
+  ]
+}

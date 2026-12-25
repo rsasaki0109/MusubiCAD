@@ -50,6 +50,11 @@ parameter. To round all four corners of a plate, create one fillet per corner. S
 `inspect_chamfer_creation`, `plan_chamfer_create` and `apply_chamfer_create` in
 the same way, with one distance for both faces.
 
+For a new loft (P17-014), use `inspect_loft_creation`, `plan_loft_create` and
+`apply_loft_create`. List 2 to 5 returned outlines of one group in height order.
+Put them on parallel planes: circles, or convex polygons with parallel sides.
+See `docs/api/loft-creation.md` and `examples/agent/create_native_loft.json`.
+
 For a new pattern (P17-019), extrude the solid to repeat as a new body, then use
 `inspect_pattern_creation`, `plan_pattern_create` and `apply_pattern_create`.
 Give `cut` or `join`, a row (direction, spacing) or a ring, and a count that

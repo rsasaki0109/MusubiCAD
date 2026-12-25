@@ -12,6 +12,8 @@ pub mod intent;
 pub mod libraries;
 pub mod library_insert;
 pub mod library_override;
+pub mod loft_creation;
+mod loft_shape;
 pub mod new_document;
 pub mod parameters;
 pub mod patch;

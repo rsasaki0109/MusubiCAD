@@ -134,12 +134,12 @@ fn invalid(message: &str) -> OpenCadError {
     OpenCadError::validation(format!("pattern creation: {message}"))
 }
 
-fn body(model: &PartModel, id: &str) -> Option<KernelBody> {
+pub(crate) fn body(model: &PartModel, id: &str) -> Option<KernelBody> {
     model.outputs.get(id)?.body.clone()
 }
 
 /// Volume and first moment.
-fn moments<K: GeometryKernel>(kernel: &K, body: &KernelBody) -> Result<(f64, [f64; 3])> {
+pub(crate) fn moments<K: GeometryKernel>(kernel: &K, body: &KernelBody) -> Result<(f64, [f64; 3])> {
     let mass = kernel.mass_properties(body, 1.)?;
     if !mass.volume_m3.is_finite() || mass.volume_m3 <= 0. {
         return Err(invalid("a body has no volume"));

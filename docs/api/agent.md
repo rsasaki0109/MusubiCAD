@@ -546,6 +546,9 @@ in order ([ADR-022](../adr/ADR-022-loft-feature.md)):
 - Each section sits on its sketch's workplane. Use a custom workplane
   (origin, normal, x axis) to raise or tilt a section.
 - `join` and `cut` need `target_feature`.
+- Three or more sections give one smooth surface, which can fold when sections
+  are out of order or unevenly spaced. A patch does not check this; the
+  [reviewed loft workflow](loft-creation.md) does.
 - `examples/agent/author_loft_frustum_patch.json` authors a square frustum.
 
 A `sweep` feature moves a closed section along a path

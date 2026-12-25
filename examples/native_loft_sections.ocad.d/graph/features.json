@@ -1,0 +1,182 @@
+{
+  "feature_graph": {
+    "order": [
+      "feature:mid_plane",
+      "feature:top_plane",
+      "feature:block_low",
+      "feature:block_mid",
+      "feature:block_top",
+      "feature:bore_low",
+      "feature:bore_mid",
+      "feature:bore_top"
+    ],
+    "features": {
+      "feature:mid_plane": {
+        "id": "feature:mid_plane",
+        "name": "Middle plane",
+        "feature_type": "datum_plane",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:top_plane": {
+        "id": "feature:top_plane",
+        "name": "Top plane",
+        "feature_type": "datum_plane",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:block_low": {
+        "id": "feature:block_low",
+        "name": "Block bottom",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:block_mid": {
+        "id": "feature:block_mid",
+        "name": "Block middle",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:block_top": {
+        "id": "feature:block_top",
+        "name": "Block top",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:bore_low": {
+        "id": "feature:bore_low",
+        "name": "Bore bottom",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:bore_mid": {
+        "id": "feature:bore_mid",
+        "name": "Bore middle",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      },
+      "feature:bore_top": {
+        "id": "feature:bore_top",
+        "name": "Bore top",
+        "feature_type": "sketch",
+        "suppressed": false,
+        "dirty": false
+      }
+    },
+    "edges": [
+      {
+        "source": "feature:mid_plane",
+        "target": "feature:block_mid",
+        "kind": "depends_on"
+      },
+      {
+        "source": "feature:top_plane",
+        "target": "feature:block_top",
+        "kind": "depends_on"
+      },
+      {
+        "source": "feature:mid_plane",
+        "target": "feature:bore_mid",
+        "kind": "depends_on"
+      },
+      {
+        "source": "feature:top_plane",
+        "target": "feature:bore_top",
+        "kind": "depends_on"
+      }
+    ]
+  },
+  "feature_nodes": [
+    {
+      "id": "feature:block_low",
+      "name": "Block bottom",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:block_low"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:block_mid",
+      "name": "Block middle",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:block_mid"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:block_top",
+      "name": "Block top",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:block_top"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:bore_low",
+      "name": "Bore bottom",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:bore_low"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:bore_mid",
+      "name": "Bore middle",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:bore_mid"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:bore_top",
+      "name": "Bore top",
+      "definition": {
+        "type": "sketch",
+        "sketch_id": "sketch:bore_top"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:mid_plane",
+      "name": "Middle plane",
+      "definition": {
+        "type": "datum_plane",
+        "base": {
+          "type": "global",
+          "plane": "XY"
+        },
+        "offset": {
+          "value_si": 0.015
+        },
+        "offset_expr": "mid_height"
+      },
+      "suppressed": false
+    },
+    {
+      "id": "feature:top_plane",
+      "name": "Top plane",
+      "definition": {
+        "type": "datum_plane",
+        "base": {
+          "type": "global",
+          "plane": "XY"
+        },
+        "offset": {
+          "value_si": 0.04
+        },
+        "offset_expr": "top_height"
+      },
+      "suppressed": false
+    }
+  ]
+}

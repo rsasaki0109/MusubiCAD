@@ -1,0 +1,22 @@
+{
+  "create": {
+    "document_id": "doc:native_loft_sections",
+    "revision": "READ_CURRENT_FROM_INSPECT_LOFT_CREATION",
+    "sections": [
+      {
+        "sketch_feature": "feature:block_low",
+        "profile_ref": "sketch:block_low/profile:outer"
+      },
+      {
+        "sketch_feature": "feature:block_mid",
+        "profile_ref": "sketch:block_mid/profile:outer"
+      },
+      {
+        "sketch_feature": "feature:block_top",
+        "profile_ref": "sketch:block_top/profile:outer"
+      }
+    ],
+    "mode": "new_body",
+    "name": "Reviewed block"
+  }
+}

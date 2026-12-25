@@ -23,6 +23,12 @@ and verifies one `ShellFeature` against it. It shares references, commit and
 file publication with `edge_creation`. `shell-controls.js` holds only form and
 review state.
 
+P17-014 / [ADR-123](../adr/ADR-123-reviewed-native-loft-controls.md) adds loft
+controls. `loft_shape` predicts the smooth solid from the outlines alone;
+`loft_creation` lists compatible outlines and verifies one `LoftFeature`, and any
+join or cut, against that prediction. `loft-controls.js` holds only the chosen
+order and review state.
+
 P17-019 / [ADR-122](../adr/ADR-122-reviewed-native-pattern-controls.md) adds
 pattern controls. `pattern_creation` lists unused solids, applies the copies one
 by one to prove that each changes the same volume, and verifies one

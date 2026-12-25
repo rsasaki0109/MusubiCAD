@@ -226,6 +226,29 @@ fn apply_pattern_create_cmd(
 }
 
 #[tauri::command]
+fn inspect_loft_creation_cmd(
+    path: String,
+) -> Result<opencad_desktop::loft_creation::LoftCreationState, String> {
+    opencad_desktop::loft_creation::inspect_document_loft_creation(&path).map_err(map_error)
+}
+#[tauri::command]
+fn plan_loft_create_cmd(
+    path: String,
+    create: opencad_desktop::loft_creation::LoftCreate,
+) -> Result<opencad_desktop::loft_creation::LoftCreatePlan, String> {
+    opencad_desktop::loft_creation::plan_document_loft_create(&path, &create).map_err(map_error)
+}
+#[tauri::command]
+fn apply_loft_create_cmd(
+    path: String,
+    create: opencad_desktop::loft_creation::LoftCreate,
+    history: Option<DocumentHistory>,
+) -> Result<opencad_desktop::FeatureEditResult, String> {
+    opencad_desktop::loft_creation::apply_document_loft_create(&path, &create, history)
+        .map_err(map_error)
+}
+
+#[tauri::command]
 fn plan_sketch_offset_cmd(
     path: String,
     offset: opencad_desktop::sketch_offset::SketchOffset,
@@ -585,6 +608,9 @@ fn run_gui() {
             inspect_pattern_creation_cmd,
             plan_pattern_create_cmd,
             apply_pattern_create_cmd,
+            inspect_loft_creation_cmd,
+            plan_loft_create_cmd,
+            apply_loft_create_cmd,
             inspect_sketch_creation_cmd,
             plan_sketch_create_cmd,
             apply_sketch_create_cmd,

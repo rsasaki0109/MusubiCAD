@@ -1,5 +1,9 @@
 # MusubiCAD structural patch authoring guide
 
+MCAD-P17-014 adds [reviewed loft creation](loft-creation.md): call
+`inspect_loft_creation`, list outlines of one group in order, then
+`plan_loft_create` and `apply_loft_create`.
+
 MCAD-P17-019 adds [reviewed pattern creation](pattern-creation.md): call
 `inspect_pattern_creation`, choose a returned solid, then `plan_pattern_create`
 and `apply_pattern_create`. Extrude the solid to repeat as a new body first.
