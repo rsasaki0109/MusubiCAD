@@ -45,3 +45,22 @@ regeneration and depth changes. It makes zero
 model calls. To regenerate a missing source example, pass
 `--write-example examples/native_hole_stock.ocad.d`; existing output refuses
 overwriting. See [API admission](../docs/api/hole-creation.md) and ADR-111.
+
+## Rounding an edge
+
+The same plate shows reviewed fillets (P17-017). In a copy, go to **Fillet**,
+choose the edges and a radius, press **Review fillet**, then **Create reviewed
+fillet**. `agent/create_native_fillet.json` is the matching typed request; read
+the current revision with `inspect_fillet_creation` first.
+
+| Edges | Radius | Removed (mm³) |
+|---|---|---|
+| Top edge, +X side (30 mm) | 2 mm | 120(1 - π/4) = 25.752 |
+| Top edge, -Y side (40 mm) | `seat_depth / 2` = 2 mm | 160(1 - π/4) = 34.336 |
+| All edges of the top face | 3 mm | 1260(1 - π/4) - 108(5/3 - π/2) = 260.044 |
+
+```sh
+python tools/test_native_fillet_mcp.py --musubicad target/debug/musubicad
+```
+
+See the [API](../docs/api/fillet-creation.md) and ADR-117.

@@ -132,6 +132,29 @@ fn apply_revolve_create_cmd(
 }
 
 #[tauri::command]
+fn inspect_fillet_creation_cmd(
+    path: String,
+) -> Result<opencad_desktop::fillet_creation::FilletCreationState, String> {
+    opencad_desktop::fillet_creation::inspect_document_fillet_creation(&path).map_err(map_error)
+}
+#[tauri::command]
+fn plan_fillet_create_cmd(
+    path: String,
+    create: opencad_desktop::fillet_creation::FilletCreate,
+) -> Result<opencad_desktop::fillet_creation::FilletCreatePlan, String> {
+    opencad_desktop::fillet_creation::plan_document_fillet_create(&path, &create).map_err(map_error)
+}
+#[tauri::command]
+fn apply_fillet_create_cmd(
+    path: String,
+    create: opencad_desktop::fillet_creation::FilletCreate,
+    history: Option<DocumentHistory>,
+) -> Result<opencad_desktop::FeatureEditResult, String> {
+    opencad_desktop::fillet_creation::apply_document_fillet_create(&path, &create, history)
+        .map_err(map_error)
+}
+
+#[tauri::command]
 fn plan_sketch_offset_cmd(
     path: String,
     offset: opencad_desktop::sketch_offset::SketchOffset,
@@ -479,6 +502,9 @@ fn run_gui() {
             inspect_revolve_creation_cmd,
             plan_revolve_create_cmd,
             apply_revolve_create_cmd,
+            inspect_fillet_creation_cmd,
+            plan_fillet_create_cmd,
+            apply_fillet_create_cmd,
             inspect_sketch_creation_cmd,
             plan_sketch_create_cmd,
             apply_sketch_create_cmd,

@@ -42,6 +42,12 @@ the CLI commands in section 7 instead; they enforce the same checks.
 
 ## 2. Edit an existing design (the common case)
 
+For a new fillet (P17-017), use `inspect_fillet_creation`, then
+`plan_fillet_create` and `apply_fillet_create`. Pick a returned top edge or face
+outline; give the radius with units or a length parameter. Single vertical edges
+are not offered. See `docs/api/fillet-creation.md` and
+`examples/agent/create_native_fillet.json`.
+
 For a new revolve (P17-013), use `inspect_revolve_creation`, then
 `plan_revolve_create` and `apply_revolve_create`. Pick a returned rectangle and
 axis; give the angle with units or an angle parameter (at most 360 deg). It is

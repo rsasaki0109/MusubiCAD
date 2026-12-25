@@ -1,0 +1,12 @@
+{
+  "create": {
+    "document_id": "doc:native_hole_stock",
+    "revision": "READ_CURRENT_FROM_INSPECT_FILLET_CREATION",
+    "selection": {
+      "type": "top_edge",
+      "side": "+x"
+    },
+    "radius": "2 mm",
+    "name": "Reviewed top edge"
+  }
+}

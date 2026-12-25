@@ -1,5 +1,10 @@
 # MusubiCAD structural patch authoring guide
 
+MCAD-P17-017 adds [reviewed fillet creation](fillet-creation.md): call
+`inspect_fillet_creation`, choose a returned selection, then
+`plan_fillet_create` and `apply_fillet_create`. The radius needs units or a
+length parameter. The semantic reference is added for you.
+
 MCAD-P17-013 adds [reviewed revolve creation](revolve-creation.md): call
 `inspect_revolve_creation`, choose a returned rectangle/axis pair, then
 `plan_revolve_create` and `apply_revolve_create`. The angle needs units or an

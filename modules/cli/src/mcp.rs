@@ -309,6 +309,9 @@ fn tools() -> Vec<Tool> {
         Tool { name: "inspect_revolve_creation", description: "Read document identity/revision, a free feature ID and every admitted rectangle/axis pair with SI radii and height. Axes are global +/-X, +/-Y, +/-Z through the origin and existing datum axes. Offered only before the part has a body; no source writes.", handler: Handler::Agent("opencad.inspect_revolve_creation"), schema: path_schema },
         Tool { name: "plan_revolve_create", description: "Review a revolve of an advertised rectangle/axis pair. Require current document identity/revision and an angle with explicit units or an angle parameter, above 0 and at most 360 deg, right-handed about the axis direction. Verifies volume, centre of mass, world bounds, closed mesh and assertions without writing.", handler: Handler::Agent("opencad.plan_revolve_create"), schema: revolve_create_schema },
         Tool { name: "apply_revolve_create", description: "Reverify and atomically create an admitted revolve through the same DesignPatch/history gateway as Tauri. Sketch, datum axis and parameter sources stay unchanged; stale, unit, axis, kernel and assertion failures refuse without publication.", handler: Handler::Agent("opencad.apply_revolve_create"), schema: revolve_create_schema },
+        Tool { name: "inspect_fillet_creation", description: "Read document identity/revision, a free feature ID and the straight outer edges that can be rounded on the current body: single top edges on the +x, -x, +y or -y side, and full perimeters of outer rectangular faces, with SI length, centre and radius limit. Vertical edges are available only as part of a side-face perimeter. No source writes.", handler: Handler::Agent("opencad.inspect_fillet_creation"), schema: path_schema },
+        Tool { name: "plan_fillet_create", description: "Review a constant-radius fillet on one advertised selection. Require current document identity/revision and a radius with explicit units or a length parameter. Adds a semantic reference when needed; verifies the removed volume, its position, outer size, closed mesh and assertions without writing.", handler: Handler::Agent("opencad.plan_fillet_create"), schema: fillet_create_schema },
+        Tool { name: "apply_fillet_create", description: "Reverify and atomically create an admitted fillet through the same DesignPatch/history gateway as Tauri. Existing features, references and parameters stay unchanged; stale, unit, selection, kernel and assertion failures refuse without publication.", handler: Handler::Agent("opencad.apply_fillet_create"), schema: fillet_create_schema },
         Tool { name: "plan_sketch_offset", description: "Review an independent analytic offset on the same source workplane. Require current document identity/revision, explicit ordered ordinary authored curve IDs, constant unit-bearing positive distance, outward/inward side and name. Backend assigns globally free sketch/owner/entity IDs; returns solved candidate and verified whole-document evidence without writing. Convex CCW/tangent joins or one circle only; no association or constraints copied.", handler: Handler::Agent("opencad.plan_sketch_offset"), schema: sketch_offset_schema },
         Tool { name: "apply_sketch_offset", description: "Reverify and atomically publish an independent offset sketch and owner using the same DesignPatch/history gateway as Tauri. Refuse stale identity/revision, unsupported topology, units, collapse or assertions without source/history writes.", handler: Handler::Agent("opencad.apply_sketch_offset"), schema: sketch_offset_schema },
         Tool { name: "inspect_sketch_creation", description: "Read part identity/revision, deterministic free sketch/owner IDs, global planes and source-bound regenerated datum-plane choices without writing.", handler: Handler::Agent("opencad.inspect_sketch_creation"), schema: path_schema },
@@ -552,6 +555,17 @@ fn revolve_create_schema() -> Value {
     json!({"type":"object","properties":{"path":{"type":"string"},"create":{"type":"object",
         "required":["document_id","revision","sketch_feature","profile_ref","axis","angle","name"],
         "properties":{"document_id":{"type":"string"},"revision":{"type":"string"},"sketch_feature":{"type":"string"},"profile_ref":{"type":"string"},"axis":axis,"angle":{"type":"string","description":"Explicit angle units or angle parameter, e.g. 360 deg; above 0 and at most 360 deg"},"name":{"type":"string","minLength":1}},"additionalProperties":false},
+        "history":{"type":["object","null"]}},"required":["path","create"],"additionalProperties":false})
+}
+
+fn fillet_create_schema() -> Value {
+    let selection = json!({"oneOf":[
+        {"type":"object","required":["type","side"],"properties":{"type":{"const":"top_edge"},"side":{"type":"string","enum":["+x","-x","+y","-y"]}},"additionalProperties":false},
+        {"type":"object","required":["type","face"],"properties":{"type":{"const":"face_perimeter"},"face":{"type":"string","enum":["top","bottom","+x","-x","+y","-y"]}},"additionalProperties":false}
+    ],"description":"A selection returned by inspect_fillet_creation; do not submit edge numbers or coordinates"});
+    json!({"type":"object","properties":{"path":{"type":"string"},"create":{"type":"object",
+        "required":["document_id","revision","selection","radius","name"],
+        "properties":{"document_id":{"type":"string"},"revision":{"type":"string"},"selection":selection,"radius":{"type":"string","description":"Explicit length units or length parameter, e.g. 2 mm; below the advertised radius limit"},"name":{"type":"string","minLength":1}},"additionalProperties":false},
         "history":{"type":["object","null"]}},"required":["path","create"],"additionalProperties":false})
 }
 
@@ -921,7 +935,7 @@ mod tests {
     fn every_tool_is_listed_with_an_object_schema() {
         let listed = call("tools/list", json!({}));
         let tools = listed["result"]["tools"].as_array().expect("tools");
-        assert_eq!(tools.len(), 58);
+        assert_eq!(tools.len(), 61);
         assert!(tools.iter().any(|tool| tool["name"] == "bom_document"));
         for tool in tools {
             assert_eq!(tool["inputSchema"]["type"], "object", "{}", tool["name"]);
