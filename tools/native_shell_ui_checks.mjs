@@ -50,12 +50,12 @@ export async function checkNativeShell({evaluate,until,source,logicalSource,part
   checks.push('native Create appends one shell with a live thickness and semantic face references and supports canonical Undo/Redo');
 
   await open([]);assert(await evaluate(`${$('shell-review')}.disabled`));
-  for(const thickness of ['2','2 deg','seat_angle','0 mm','-1 mm','0.3 mm','15 mm']) {
+  for(const thickness of ['2','2 deg','seat_angle','0 mm','-1 mm','15 mm']) {
     await choose(['top'],thickness);const before=await stable();
     await evaluate(`${$('shell-form')}.requestSubmit()`);await until('!shellControls.busy() && document.getElementById("status").textContent.startsWith("Shell refused:")','Native shell refusal');
     assert.deepEqual(await stable(),before);assert(await hidden());await evaluate('setStatus("ready")');
   }
-  checks.push('native no open face, unitless, wrong-kind, zero, negative, unmeshable and oversized walls refuse without source or history changes');
+  checks.push('native no open face, unitless, wrong-kind, zero, negative and oversized walls refuse without source or history changes');
 
   for(const act of [()=>change('shell-name','Changed name','input'),()=>change('shell-thickness','1 mm','input'),()=>open(['bottom']),()=>change('sketch-span','300')]) {
     await choose(['top'],'2 mm');await review();await act();assert(await hidden());

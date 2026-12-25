@@ -77,28 +77,12 @@ impl KernelStore {
     /// dropped.
     #[cfg(feature = "occt")]
     pub fn insert_derived(&mut self, result: Solid, input_faces: &HashMap<u64, u64>) -> u64 {
-        let mut result_faces: HashMap<u64, Vec<u64>> = HashMap::new();
-        for (index, face) in result.iter_face().enumerate() {
-            result_faces
-                .entry(face.id())
-                .or_default()
-                .push(index as u64 + 1);
-        }
-        let mut pairs: Vec<(u64, u64)> = result
-            .iter_history()
-            .filter_map(|pair| {
-                let source = *input_faces.get(&pair[1])?;
-                Some(
-                    result_faces
-                        .get(&pair[0])?
-                        .iter()
-                        .map(move |post| (*post, source)),
-                )
-            })
-            .flatten()
-            .collect();
-        pairs.sort_unstable();
-        pairs.dedup();
+        let pairs = derived_faces(&result, input_faces);
+        self.insert_with_history(result, pairs)
+    }
+
+    #[cfg(feature = "occt")]
+    pub fn insert_with_history(&mut self, result: Solid, pairs: Vec<(u64, u64)>) -> u64 {
         let id = self.insert_body(result);
         self.face_history.insert(id, pairs);
         id
@@ -138,4 +122,32 @@ impl KernelStore {
     pub fn face_ref_tags(&self, body_id: u64) -> Option<&HashMap<u64, String>> {
         self.face_ref_tags.get(&body_id)
     }
+}
+
+/// `(result index, input index)` face pairs of an operation result (ADR-018).
+#[cfg(feature = "occt")]
+pub fn derived_faces(result: &Solid, input_faces: &HashMap<u64, u64>) -> Vec<(u64, u64)> {
+    let mut result_faces: HashMap<u64, Vec<u64>> = HashMap::new();
+    for (index, face) in result.iter_face().enumerate() {
+        result_faces
+            .entry(face.id())
+            .or_default()
+            .push(index as u64 + 1);
+    }
+    let mut pairs: Vec<(u64, u64)> = result
+        .iter_history()
+        .filter_map(|pair| {
+            let source = *input_faces.get(&pair[1])?;
+            Some(
+                result_faces
+                    .get(&pair[0])?
+                    .iter()
+                    .map(move |post| (*post, source)),
+            )
+        })
+        .flatten()
+        .collect();
+    pairs.sort_unstable();
+    pairs.dedup();
+    pairs
 }
