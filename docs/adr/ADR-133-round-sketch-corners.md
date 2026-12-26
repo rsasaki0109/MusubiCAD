@@ -42,7 +42,7 @@ corner would move by more than 1e-7 m, the edit is refused.
   lines, for example through an angle parameter, the arc does not turn and small
   corners appear at its ends.
 - A later change can leave less room than the radius needs. The outline then
-  crosses itself; nothing checks this in the sketch.
+  crosses itself. ADR-141 refuses this.
 - A corner is refused when its outline is already used by a feature, because
   feature inputs may not change under it (ADR-109). Round it first, or use a fillet
   on the solid.

@@ -7,6 +7,7 @@ use opencad_core::{ConstraintId, EntityId, Expression, OpenCadError, Result, Ske
 
 pub mod collapse;
 pub mod constraint;
+pub mod crossing;
 pub mod curve_edit;
 pub mod dimension;
 pub mod entity;
@@ -17,6 +18,7 @@ pub mod workplane;
 
 pub use collapse::collapsed_outline;
 pub use constraint::{Constraint, DistanceTarget, EntityRef, EqualTarget, LineEnd, RectangleEdge};
+pub use crossing::crossed_outline;
 pub use dimension::Dimension;
 pub use entity::{
     expand_rectangle, ArcEntity, CircleEntity, Coord, CubicBezierEntity, EllipseEntity, EntityBase,

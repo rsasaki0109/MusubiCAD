@@ -4,7 +4,7 @@ use indexmap::IndexMap;
 
 use opencad_core::{Expression, Length, OpenCadError, Result};
 use opencad_graph::{eval_angle_expr, eval_length_expr, evaluate_param_graph, ParamGraph};
-use opencad_sketch::{collapsed_outline, solve_sketch, Constraint, Sketch};
+use opencad_sketch::{collapsed_outline, crossed_outline, solve_sketch, Constraint, Sketch};
 use opencad_solver::{SolveStatus, SolverOptions};
 
 use crate::feature::{FeatureDefinition, FeatureNode};
@@ -59,6 +59,13 @@ pub fn apply_parameters(model: &mut PartModel, parameters: &ParamGraph) -> Resul
             .iter()
             .any(|e| matches!(e, opencad_sketch::SketchEntity::CubicBezier(_)))
     });
+    // A sketch that no active feature uses has no effect on the part.
+    let used: std::collections::BTreeSet<String> = model
+        .nodes
+        .values()
+        .filter(|node| !node.suppressed)
+        .filter_map(|node| node.definition.sketch_output_id().map(Into::into))
+        .collect();
     if parameters.evaluation_order()?.is_empty()
         && !contains_cubic
         && !has_sketch_form_source(model)
@@ -87,6 +94,14 @@ pub fn apply_parameters(model: &mut PartModel, parameters: &ParamGraph) -> Resul
                 resolve_feature_node(node, &IndexMap::new())?;
             }
         }
+        // Nothing moves here, but the drawn outlines may have no usable shape.
+        for sketch in model.sketches.values() {
+            if used.contains(sketch.id.as_str()) {
+                if let Some(problem) = shape_problem(sketch)? {
+                    return Err(refused(sketch, &problem));
+                }
+            }
+        }
         return Ok(());
     }
     let values = if model.nodes.values().any(|n| {
@@ -112,13 +127,6 @@ pub fn apply_parameters(model: &mut PartModel, parameters: &ParamGraph) -> Resul
     } else {
         evaluate_param_graph(parameters)?
     };
-    // A sketch that no active feature uses has no effect on the part.
-    let used: std::collections::BTreeSet<String> = model
-        .nodes
-        .values()
-        .filter(|node| !node.suppressed)
-        .filter_map(|node| node.definition.sketch_output_id().map(Into::into))
-        .collect();
     for sketch in model.sketches.values_mut() {
         let originals = snapshot_dimension_exprs(sketch);
         let cubic_sources = snapshot_cubic_point_sources(sketch);
@@ -127,26 +135,36 @@ pub fn apply_parameters(model: &mut PartModel, parameters: &ParamGraph) -> Resul
             .and_then(|status| retain_cubic_solution(sketch).map(|()| status))
             .and_then(|status| match failure(&status) {
                 Some(reason) => Ok(Some(format!("cannot be solved: {reason}"))),
-                None => Ok(collapsed_outline(sketch)?.map(|what| {
-                    format!("has no usable shape: {what}, so its sizes cannot be met together")
-                })),
+                None => shape_problem(sketch),
             });
         // A rejected resolved curve must not literalize authored point sources.
         restore_cubic_point_sources(sketch, &cubic_sources);
         restore_dimension_exprs(sketch, &originals);
         let problem = result?;
         // Its coordinates are not a solution, so nothing may be built on them
-        // (ADR-134), or they left an outline without any area (ADR-140).
+        // (ADR-134), or they left an outline that is flat or crosses itself
+        // (ADR-140, ADR-141).
         if let Some(problem) = problem.filter(|_| used.contains(sketch.id.as_str())) {
-            return Err(OpenCadError::validation(format!(
-                "sketch '{}' {problem}",
-                sketch.id
-            )));
+            return Err(refused(sketch, &problem));
         }
         sketch.update_profiles()?;
     }
     apply_feature_parameters(model, &values)?;
     Ok(())
+}
+
+fn refused(sketch: &Sketch, problem: &str) -> OpenCadError {
+    OpenCadError::validation(format!("sketch '{}' {problem}", sketch.id))
+}
+
+/// Why nothing can be built on a solved sketch, if so.
+fn shape_problem(sketch: &Sketch) -> Result<Option<String>> {
+    if let Some(what) = collapsed_outline(sketch)? {
+        return Ok(Some(format!(
+            "has no usable shape: {what}, so its sizes cannot be met together"
+        )));
+    }
+    Ok(crossed_outline(sketch)?.map(|what| format!("has an outline that crosses itself: {what}")))
 }
 
 /// Why a solve gave no usable coordinates.  Redundant constraints that agree

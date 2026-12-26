@@ -108,6 +108,30 @@ impl EditCurve {
                 Self::Circle { radius_m, .. } | Self::Arc { radius_m, .. } => *radius_m,
             }
     }
+    fn circle(&self) -> Option<([f64; 2], f64)> {
+        match self {
+            Self::Line { .. } => None,
+            Self::Circle { center_m, radius_m }
+            | Self::Arc {
+                center_m, radius_m, ..
+            } => Some((*center_m, *radius_m)),
+        }
+    }
+    fn ends(&self) -> Vec<[f64; 2]> {
+        match self {
+            Self::Line { start_m, end_m } => vec![*start_m, *end_m],
+            Self::Circle { .. } => Vec::new(),
+            Self::Arc {
+                center_m,
+                radius_m,
+                start_rad,
+                sweep_rad,
+            } => [*start_rad, start_rad + sweep_rad]
+                .iter()
+                .map(|t| add(*center_m, mul([t.cos(), t.sin()], *radius_m)))
+                .collect(),
+        }
+    }
     fn contains(&self, p: [f64; 2]) -> bool {
         let t = self.parameter(p);
         let eps = self.parameter_tolerance();
@@ -115,6 +139,53 @@ impl EditCurve {
             Self::Line { .. } => t >= -eps && t <= 1. + eps,
             Self::Circle { .. } => true,
             Self::Arc { sweep_rad, .. } => t <= sweep_rad + eps || TAU - t <= eps,
+        }
+    }
+}
+
+/// How deep two curves must run into each other, and how far from their ends, to
+/// cross (m).  A line that is tangent to an arc within the solver tolerance does not.
+const CROSSING_M: f64 = 1e-6;
+
+/// Points where the inside of one curve passes through the inside of the other.
+/// Curves that only touch, overlap or are too short to have an inside give none.
+pub(crate) fn crossings(a: EditCurve, b: EditCurve) -> Vec<[f64; 2]> {
+    if a.validate().is_err() || b.validate().is_err() || grazes(a, b) {
+        return Vec::new();
+    }
+    let inside = |curve: &EditCurve, p: [f64; 2]| {
+        curve.contains(p)
+            && curve
+                .ends()
+                .iter()
+                .all(|end| norm(sub(p, *end)) > CROSSING_M)
+    };
+    let points = intersections(a, b).unwrap_or_default();
+    points
+        .into_iter()
+        .filter(|p| inside(&a, *p) && inside(&b, *p))
+        .collect()
+}
+
+/// Whether the full line and circle, or the two full circles, are tangent.
+fn grazes(a: EditCurve, b: EditCurve) -> bool {
+    match (a, b) {
+        (EditCurve::Line { start_m, end_m }, round)
+        | (round, EditCurve::Line { start_m, end_m }) => {
+            let Some((center, radius)) = round.circle() else {
+                return false;
+            };
+            let along = sub(end_m, start_m);
+            let distance = cross(sub(center, start_m), along).abs() / norm(along);
+            (distance - radius).abs() <= CROSSING_M
+        }
+        _ => {
+            let (Some((p, r)), Some((q, s))) = (a.circle(), b.circle()) else {
+                return false;
+            };
+            let distance = norm(sub(q, p));
+            (distance - (r + s)).abs() <= CROSSING_M
+                || (distance - (r - s).abs()).abs() <= CROSSING_M
         }
     }
 }

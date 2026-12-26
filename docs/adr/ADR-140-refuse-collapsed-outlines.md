@@ -38,6 +38,7 @@ flat can be repaired by one edit that gives it a shape again.
 - Outlines with arcs are only checked for lines without length. Construction geometry
   and open chains are not checked for width.
 - An outline that crosses itself, or folds back on part of its length, is not detected.
+  ADR-141 adds the first.
 - Sketches without narrow parts are not solved again.
 - All 96 part, assembly and drawing documents under `examples/` regenerate with the
   same result and volume as before.
