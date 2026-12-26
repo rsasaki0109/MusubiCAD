@@ -37,8 +37,10 @@ fn same_shape(a: &VarSet, b: &VarSet) -> bool {
     pairs.all(|(a, b)| (a - b).abs() <= SAME_SHAPE_TOLERANCE)
 }
 
-/// Solve sketch constraints and write coordinates back into point entities.
-pub fn solve_sketch(sketch: &mut Sketch, options: &SolverOptions) -> Result<SolveStatus> {
+/// The equations of a sketch, with its first point held, and its coordinates.
+pub(crate) fn problem_with_start(
+    sketch: &Sketch,
+) -> Result<(Vec<ConstraintResidual>, VariableRegistry, VarSet)> {
     let (mut equations, registry, point_coords) = build_problem(sketch)?;
 
     // Anchor the first point to remove translation DOF.
@@ -52,17 +54,6 @@ pub fn solve_sketch(sketch: &mut Sketch, options: &SolverOptions) -> Result<Solv
         }
     }
 
-    if equations.is_empty() {
-        sketch.solve_state = SolveState::UnderConstrained {
-            dof: registry.len() as i32,
-        };
-        return Ok(SolveStatus::UnderConstrained {
-            dof: registry.len() as i32,
-            iterations: 0,
-            max_error: 0.0,
-        });
-    }
-
     let mut values = registry.initial_values();
     for (key, (x, y)) in &point_coords {
         if let Some(x_id) = registry.get(&format!("{key}.x")) {
@@ -74,7 +65,23 @@ pub fn solve_sketch(sketch: &mut Sketch, options: &SolverOptions) -> Result<Solv
     }
     seed_radius_values(&registry, &mut values, sketch)?;
 
-    let vars = VarSet::new(values);
+    Ok((equations, registry, VarSet::new(values)))
+}
+
+/// Solve sketch constraints and write coordinates back into point entities.
+pub fn solve_sketch(sketch: &mut Sketch, options: &SolverOptions) -> Result<SolveStatus> {
+    let (equations, registry, vars) = problem_with_start(sketch)?;
+    if equations.is_empty() {
+        sketch.solve_state = SolveState::UnderConstrained {
+            dof: registry.len() as i32,
+        };
+        return Ok(SolveStatus::UnderConstrained {
+            dof: registry.len() as i32,
+            iterations: 0,
+            max_error: 0.0,
+        });
+    }
+
     let (mut output, mut status) = solve_with_diagnostics(&equations, vars.clone(), options);
     // From far away the direct solve can miss a solution (ADR-135) or find a
     // mirrored one (ADR-136).  Free sketches have no other solution to compare.
@@ -858,7 +865,11 @@ pub fn parse_length_expr(expr: &str) -> Result<f64> {
     Ok(meters)
 }
 
-fn apply_solution(sketch: &mut Sketch, registry: &VariableRegistry, vars: &VarSet) -> Result<()> {
+pub(crate) fn apply_solution(
+    sketch: &mut Sketch,
+    registry: &VariableRegistry,
+    vars: &VarSet,
+) -> Result<()> {
     for entity in &mut sketch.entities {
         match entity {
             SketchEntity::Point(point) => {

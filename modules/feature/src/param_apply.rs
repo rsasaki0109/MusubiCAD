@@ -4,7 +4,7 @@ use indexmap::IndexMap;
 
 use opencad_core::{Expression, Length, OpenCadError, Result};
 use opencad_graph::{eval_angle_expr, eval_length_expr, evaluate_param_graph, ParamGraph};
-use opencad_sketch::{solve_sketch, Constraint, Sketch};
+use opencad_sketch::{collapsed_outline, solve_sketch, Constraint, Sketch};
 use opencad_solver::{SolveStatus, SolverOptions};
 
 use crate::feature::{FeatureDefinition, FeatureNode};
@@ -124,16 +124,22 @@ pub fn apply_parameters(model: &mut PartModel, parameters: &ParamGraph) -> Resul
         let cubic_sources = snapshot_cubic_point_sources(sketch);
         let result = resolve_sketch_constraints(sketch, &values)
             .and_then(|()| solve_sketch(sketch, &SolverOptions::default()))
-            .and_then(|status| retain_cubic_solution(sketch).map(|()| status));
+            .and_then(|status| retain_cubic_solution(sketch).map(|()| status))
+            .and_then(|status| match failure(&status) {
+                Some(reason) => Ok(Some(format!("cannot be solved: {reason}"))),
+                None => Ok(collapsed_outline(sketch)?.map(|what| {
+                    format!("has no usable shape: {what}, so its sizes cannot be met together")
+                })),
+            });
         // A rejected resolved curve must not literalize authored point sources.
         restore_cubic_point_sources(sketch, &cubic_sources);
         restore_dimension_exprs(sketch, &originals);
-        let status = result?;
+        let problem = result?;
         // Its coordinates are not a solution, so nothing may be built on them
-        // (ADR-134).
-        if let Some(reason) = failure(&status).filter(|_| used.contains(sketch.id.as_str())) {
+        // (ADR-134), or they left an outline without any area (ADR-140).
+        if let Some(problem) = problem.filter(|_| used.contains(sketch.id.as_str())) {
             return Err(OpenCadError::validation(format!(
-                "sketch '{}' cannot be solved: {reason}",
+                "sketch '{}' {problem}",
                 sketch.id
             )));
         }
