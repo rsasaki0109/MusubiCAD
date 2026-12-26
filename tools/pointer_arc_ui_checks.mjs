@@ -106,8 +106,8 @@ export async function checkPointerArcs({evaluate,until,source,logicalSource,part
   assert.equal(arc.start_point,'ent:arc_1_end');assert.equal(arc.end_point,'ent:arc_1_start');
   await body('feature:arc_major','1413.717');const major=logicalSource();
   await gesture(false,false,true);assert.equal(await evaluate('sketchDraft[0].id'),'ent:arc_2');await review();await apply();
-  assert.equal(logicalSource()['sketches.json'].sketches.find(s=>s.id===ids.sketch).entities.length,10);await undo();assert.deepEqual(logicalSource(),major);
-  checks.push('CW selects the genuine 270 degree native sector (450*pi mm3), not the short arc; fresh IDs and one-edit history preserve existing source');
+  assert.equal(logicalSource()['sketches.json'].sketches.find(s=>s.id===ids.sketch).entities.length,9);await undo();assert.deepEqual(logicalSource(),major);
+  checks.push('CW selects the genuine 270 degree native sector (450*pi mm3), not the short arc; fresh IDs, the shared start point and one-edit history preserve existing source');
 
   await gesture(false,false,true);await review();const stale=await evaluate('reviewedSketch.edit');
   await evaluate('document.getElementById("param-param:offset").focus();document.getElementById("param-param:offset").value="15 mm";document.getElementById("param-param:offset").blur()');

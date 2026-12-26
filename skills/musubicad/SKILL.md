@@ -50,6 +50,10 @@ parameter. To round all four corners of a plate, create one fillet per corner. S
 `inspect_chamfer_creation`, `plan_chamfer_create` and `apply_chamfer_create` in
 the same way, with one distance for both faces.
 
+To continue a drawn curve with an arc (P17-028), pass `start_point` or `end_point`
+with an existing point ID instead of coordinates. See
+`examples/agent/draw_joined_path.json`.
+
 For a new sweep (P17-015), use `inspect_sweep_creation`, `plan_sweep_create` and
 `apply_sweep_create`. Draw the closed outline and the open path in two sketches.
 The path must start on the outline's plane at a right angle, and its lines and

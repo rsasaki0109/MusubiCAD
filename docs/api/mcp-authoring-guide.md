@@ -1792,6 +1792,10 @@ SI bounds, centroid, volume and oriented closure. Actual ten-case protocol
 parity is distinct from new actual Linux/Windows pointer acceptance and from
 external model-host verification. No new sampler or NURBS editing is admitted.
 
+To continue an existing curve, give `start_point` (or `end_point`) with a point ID
+instead of coordinates (MCAD-P17-028). The point must exist before the batch. See
+[the joined path](../../examples/agent/draw_joined_path.json).
+
 ## Three-point ellipse creation (MCAD-P17-007)
 
 Use current `inspect_sketches.document_id` and revision with

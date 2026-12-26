@@ -337,7 +337,7 @@ fn tools() -> Vec<Tool> {
         Tool { name: "apply_sketch_create", description: "Reverify and atomically create the reviewed source-bound sketch/owner through DesignPatch and history. Refuse stale identity/revision or ID collisions without writes.", handler: Handler::Agent("opencad.apply_sketch_create"), schema: sketch_create_schema },
         Tool { name: "inspect_sketches", description: "Read admitted authored global/datum sketches, solved local SI entities/remaining DOF, original source associations, constraint target catalogs/suggested IDs and regenerated display frames without writing.", handler: Handler::Agent("opencad.inspect_sketches"), schema: path_schema },
         Tool { name: "inspect_sketch_curve_edit", description: "Read source-bound analytic trim/extend intersections and a globally free endpoint ID without choosing a branch or applying a candidate. Use explicit target/cutter/mode/end and current identity/revision, then choose an intersection for a sole curve_edit sketch form.", handler: Handler::Agent("opencad.inspect_sketch_curve_edit"), schema: sketch_curve_edit_schema },
-        Tool { name: "plan_sketch_edit", description: "Plan a bounded revision-guarded sketch form batch: point, line, opposite-corner rectangle, constant centre/start/end-direction arc (CW/CCW, optional radial closure), circle, numeric ellipse, constant centre/major/point-on-ellipse creation (ellipse_axes), construction flags, basic constraints and a sole curve_edit with explicit branch/end/removals. Inputs require explicit units; arc, ellipse_axes and curve_edit require document identity. Return solved candidate and native verified DesignPatch without writing.", handler: Handler::Agent("opencad.plan_sketch_edit"), schema: sketch_edit_schema },
+        Tool { name: "plan_sketch_edit", description: "Plan a bounded revision-guarded sketch form batch: point, line, opposite-corner rectangle, constant centre/start/end-direction arc (CW/CCW, optional radial closure, optionally from or to an existing point), circle, numeric ellipse, constant centre/major/point-on-ellipse creation (ellipse_axes), construction flags, basic constraints and a sole curve_edit with explicit branch/end/removals. Inputs require explicit units; arc, ellipse_axes and curve_edit require document identity. Return solved candidate and native verified DesignPatch without writing.", handler: Handler::Agent("opencad.plan_sketch_edit"), schema: sketch_edit_schema },
         Tool { name: "apply_sketch_edit", description: "Reverify and atomically apply the same sketch commands as Tauri; preserve source/history on stale, unit, solve, profile or geometry failure.", handler: Handler::Agent("opencad.apply_sketch_edit"), schema: sketch_edit_schema },
         Tool {
             name: "inspect_selection_frame",
@@ -672,19 +672,6 @@ fn sketch_edit_schema() -> Value {
         ("point", vec!["id", "x", "y"], vec!["create"]),
         ("line", vec!["id", "start", "end"], vec!["construction"]),
         (
-            "arc",
-            vec![
-                "id",
-                "center_x",
-                "center_y",
-                "start_x",
-                "start_y",
-                "end_direction_x",
-                "end_direction_y",
-            ],
-            vec!["clockwise", "close_sector", "construction"],
-        ),
-        (
             "rectangle",
             vec!["id", "x1", "y1", "x2", "y2"],
             vec!["construction"],
@@ -727,6 +714,24 @@ fn sketch_edit_schema() -> Value {
         for field in booleans { properties.insert(field.into(),json!({"type":"boolean"}));required.push(field); }
         json!({"type":"object","properties":properties,"required":required,"additionalProperties":false})
     }).collect();
+    let mut arc = json!({"type":"object","properties":{"operation":{"const":"arc"},"clockwise":{"type":"boolean"},"close_sector":{"type":"boolean"},"construction":{"type":"boolean"},
+        "start_point":{"type":"string","description":"Existing point of this sketch to start from, instead of start_x/start_y. The arc then shares it with the curve that ends there."},
+        "end_point":{"type":"string","description":"Existing point on the arc to end at, instead of end_direction_x/end_direction_y."}},
+        "required":["operation","id","center_x","center_y","clockwise","close_sector","construction"],
+        "allOf":[{"oneOf":[{"required":["start_x","start_y"]},{"required":["start_point"]}]},{"oneOf":[{"required":["end_direction_x","end_direction_y"]},{"required":["end_point"]}]}],
+        "additionalProperties":false});
+    for field in [
+        "id",
+        "center_x",
+        "center_y",
+        "start_x",
+        "start_y",
+        "end_direction_x",
+        "end_direction_y",
+    ] {
+        arc["properties"][field] = json!({"type":"string"});
+    }
+    operations.push(arc);
     operations.push(json!({"type":"object","properties":{"operation":{"const":"curve_edit"},"target_id":{"type":"string"},"cutter_id":{"type":"string"},"mode":{"enum":["trim","extend"]},"end":{"enum":["start","end"]},"new_point_id":{"type":"string"},"intersection_index":{"type":"integer","minimum":0},"remove_constraints":{"type":"array","maxItems":62,"uniqueItems":true,"items":{"type":"string"}}},"required":["operation","target_id","cutter_id","mode","end","new_point_id","intersection_index"],"additionalProperties":false}));
     json!({"type":"object","properties":{"path":{"type":"string"},"edit":{"type":"object","properties":{"document_id":{"type":"string","description":"Required for datum-plane edits or arc/ellipse_axes/curve_edit forms; match inspect_sketches.document_id"},"revision":{"type":"string"},"sketch_id":{"type":"string"},"operations":{"type":"array","minItems":1,"maxItems":64,"items":{"oneOf":operations}}},"required":["revision","sketch_id","operations"],"additionalProperties":false},"history":{"type":["object","null"]}},"required":["path","edit"],"additionalProperties":false})
 }

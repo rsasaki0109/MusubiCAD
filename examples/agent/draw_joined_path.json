@@ -1,0 +1,24 @@
+{
+  "task": "MCAD-P17-028",
+  "source": "examples/native_sweep_sketches.ocad.d",
+  "intent": "Continue an existing upright line with a quarter bend and a straight run, sharing end points, so that the three form one smooth sweep path.",
+  "steps": [
+    "Create a sketch on XZ with plan_sketch_create / apply_sketch_create.",
+    "Send each batch below with plan_sketch_edit, then apply_sketch_edit, using the current document identity and revision. A later batch may name points made by an earlier one.",
+    "Call inspect_sweep_creation: the new path is offered with feature:pipe, 86.415927 mm long. As a new body it has 6787.091 mm^3."
+  ],
+  "batches": [
+    [
+      { "operation": "point", "id": "ent:a", "x": "0 mm", "y": "0 mm", "create": true },
+      { "operation": "point", "id": "ent:b", "x": "0 mm", "y": "30 mm", "create": true },
+      { "operation": "line", "id": "ent:up", "start": "ent:a", "end": "ent:b", "construction": false }
+    ],
+    [
+      { "operation": "arc", "id": "ent:bend", "center_x": "20 mm", "center_y": "30 mm", "start_point": "ent:b", "end_direction_x": "20 mm", "end_direction_y": "50 mm", "clockwise": true, "close_sector": false, "construction": false }
+    ],
+    [
+      { "operation": "point", "id": "ent:d", "x": "45 mm", "y": "50 mm", "create": true },
+      { "operation": "line", "id": "ent:across", "start": "ent:bend_end", "end": "ent:d", "construction": false }
+    ]
+  ]
+}

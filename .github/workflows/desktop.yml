@@ -43,6 +43,7 @@ on:
       - tools/native_loft_ui_checks.mjs
       - tools/native_plane_ui_checks.mjs
       - tools/native_sweep_ui_checks.mjs
+      - tools/shared_point_ui_checks.mjs
       - tools/new_part_ui_checks.mjs
       - tools/library_panel_ui_checks.mjs
   push:

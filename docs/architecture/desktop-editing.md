@@ -23,6 +23,11 @@ and verifies one `ShellFeature` against it. It shares references, commit and
 file publication with `edge_creation`. `shell-controls.js` holds only form and
 review state.
 
+P17-028 / [ADR-127](../adr/ADR-127-shared-points-in-drawn-sketches.md) lets drawn
+lines and arcs share points. The UI picks a nearby point from the backend's
+catalogue and rounds other clicks to a grid; the backend resolves the point and
+decides whether the arc may use it.
+
 P17-015 / [ADR-125](../adr/ADR-125-reviewed-native-sweep-controls.md) adds sweep
 controls. `opencad_geometry::SweepShape` predicts the exact solid and refuses paths
 the kernel would build wrongly, for every sweep feature

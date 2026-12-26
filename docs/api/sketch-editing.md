@@ -200,6 +200,16 @@ apply/Undo/Redo covers all additions. Cancel/Escape, branch/closure/view/tool/
 sketch/file/upstream changes and late IPC replies cannot restore an old review.
 An empty arc tool cannot fall back to an unrelated numeric form.
 
+[ADR-127](../adr/ADR-127-shared-points-in-drawn-sketches.md) lets either end be an
+existing point: give `start_point` instead of `start_x`/`start_y`, or `end_point`
+instead of `end_direction_x`/`end_direction_y`. The arc then shares it with the
+curve that ends there, and no `_start` or `_end` point is made. `end_point` must
+lie on the circle within 1e-7 m. See
+[the joined path](../../examples/agent/draw_joined_path.json).
+
+On the canvas, a line or arc click near an existing point uses that point, and
+every other click rounds to the Grid setting (1 mm; 0 turns it off).
+
 The [example](../../examples/agent/create_pointer_arc.json) gives a CCW quarter
 sector V=150*pi mm³, A=80*pi+120 mm² at depth 6 mm; `clockwise:true` gives the
 270° major sector V=450*pi, A=240*pi+120. On +5 mm XY datum the respective

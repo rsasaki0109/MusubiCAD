@@ -228,6 +228,10 @@ are supported, with separate source associations and regenerated frames;
 unsupported/ambiguous/stale/failed-solve candidates refuse. See
 [sketch editing](sketch-editing.md) and `examples/agent/interactive_sketch_edit.json`.
 
+P17-028 / [ADR-127](../adr/ADR-127-shared-points-in-drawn-sketches.md): lines and
+arcs drawn near an existing point share it, so pieces join into loops and sweep
+paths. Other clicks round to the Grid setting. Neither is stored in the document.
+
 ## Pointer circle drafting (MCAD-P17-004)
 
 Choose Draw circle, click its centre and then a radius point in local mm. Pointer

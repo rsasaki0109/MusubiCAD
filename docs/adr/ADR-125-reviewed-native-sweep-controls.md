@@ -46,6 +46,5 @@ history and file publication. No schema or kernel change is needed.
 - Closed and 3D paths, twist, scale and guide rails are not offered.
 - Sweeps authored as patches, and later parameter changes, use the ordinary
   feature path. ADR-126 adds the refusals there, without the volume comparison.
-- Pieces of a path must share end points. Lines and arcs drawn with the pointer
-  get their own points, so a path of several pieces needs point IDs typed into
-  the sketch form, a patch or an agent. A single line or arc can be drawn.
+- Pieces of a path must share end points. Since ADR-127, lines and arcs drawn
+  with the pointer do so when they meet.

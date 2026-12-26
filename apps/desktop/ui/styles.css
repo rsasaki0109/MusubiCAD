@@ -395,6 +395,7 @@ button:disabled:hover {
 #sketch-curve-form { border-top: 1px solid #52606d; padding-top: 0.6rem; }
 #curve-removals { display: grid; gap: 0.25rem; }
 #curve-removals label { display: flex; gap: 0.4rem; align-items: center; }
+.sketch-shared-point { fill: none; stroke: #ffbe63; stroke-width: .5; pointer-events: none; }
 .curve-intersection { fill: #fff; stroke: #135b96; stroke-width: 0.5; cursor: pointer; }
 .curve-intersection.chosen { fill: #f5a623; stroke: #674100; }
 #library-panel { margin-bottom: 14px; }
