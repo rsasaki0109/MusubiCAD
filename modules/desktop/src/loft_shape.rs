@@ -6,7 +6,7 @@
 use crate::predicted_solid::Predicted;
 use opencad_core::{OpenCadError, Result};
 use opencad_feature::{sketch_bridge::placement_from_workplane, PartModel};
-use opencad_geometry::{ProfileSegment, SketchPlacement, SolvedSketch};
+use opencad_geometry::{gauss_legendre, ProfileSegment, SketchPlacement, SolvedSketch};
 use opencad_sketch::workplane::Workplane;
 
 /// Directions closer than this (rad) are parallel.
@@ -237,27 +237,6 @@ fn blend(points: &[Point], weights: impl Iterator<Item = f64>) -> Point {
     sum
 }
 
-/// Ten-point Gauss-Legendre nodes and weights on 0..1, exact to degree 19.
-pub(crate) fn gauss() -> Vec<(f64, f64)> {
-    const N: usize = 10;
-    (0..N)
-        .map(|i| {
-            let mut x = (std::f64::consts::PI * (i as f64 + 0.75) / (N as f64 + 0.5)).cos();
-            let mut slope = 1.;
-            for _ in 0..20 {
-                let (mut last, mut value) = (1., x);
-                for k in 2..=N {
-                    let k = k as f64;
-                    (last, value) = (value, ((2. * k - 1.) * x * value - (k - 1.) * last) / k);
-                }
-                slope = N as f64 * (x * value - last) / (x * x - 1.);
-                x -= value / slope;
-            }
-            ((x + 1.) / 2., 1. / ((1. - x * x) * slope * slope))
-        })
-        .collect()
-}
-
 /// Predict the loft through `sections`. For polygons OCCT counts one corner
 /// twice in its distances, so there is one candidate per corner.
 pub(crate) fn predict(sections: &[&Section]) -> Result<Vec<Predicted>> {
@@ -396,7 +375,7 @@ fn integrate(
         }
     }
     let (mut volume, mut moment) = (0., [0.; 3]);
-    for (t, weight) in gauss() {
+    for (t, weight) in gauss_legendre() {
         let weights = basis(params, t);
         let at = |points: &[Point]| blend(points, weights.iter().map(|w| w.0));
         let height: f64 = weights.iter().zip(heights).map(|(w, h)| w.0 * h).sum();

@@ -26,7 +26,7 @@ the path.
 
 The plan refuses:
 
-- corners of more than 1e-5 rad between path pieces;
+- corners of more than 1e-5 rad between path pieces (1e-4 rad since ADR-126);
 - bends whose tightest side keeps less than a thousandth of the bend radius;
 - sweeps whose sides or ends meet. Both sides and both end faces are drawn as one
   outline in the path plane, which must not touch itself.
@@ -45,7 +45,7 @@ history and file publication. No schema or kernel change is needed.
   outline whose parts would pass above each other without touching.
 - Closed and 3D paths, twist, scale and guide rails are not offered.
 - Sweeps authored as patches, and later parameter changes, use the ordinary
-  feature path, which has none of these checks.
+  feature path. ADR-126 adds the refusals there, without the volume comparison.
 - Pieces of a path must share end points. Lines and arcs drawn with the pointer
   get their own points, so a path of several pieces needs point IDs typed into
   the sketch form, a patch or an agent. A single line or arc can be drawn.

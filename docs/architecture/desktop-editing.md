@@ -24,8 +24,9 @@ file publication with `edge_creation`. `shell-controls.js` holds only form and
 review state.
 
 P17-015 / [ADR-125](../adr/ADR-125-reviewed-native-sweep-controls.md) adds sweep
-controls. `sweep_shape` predicts the exact solid and refuses paths the kernel
-would build wrongly; `predicted_solid` compares lofts and sweeps with their
+controls. `opencad_geometry::SweepShape` predicts the exact solid and refuses paths
+the kernel would build wrongly, for every sweep feature
+([ADR-126](../adr/ADR-126-refuse-unsound-sweeps.md)); `predicted_solid` compares lofts and sweeps with their
 prediction and verifies joins and cuts; `sweep-controls.js` holds only form and
 review state.
 

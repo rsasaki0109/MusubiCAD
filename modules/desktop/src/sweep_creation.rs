@@ -4,19 +4,21 @@ use crate::editor::{
     feature_tree, verify_editor_document_native, EditorEvidence, FeatureEditResult,
 };
 use crate::loft_shape::placement;
-use crate::predicted_solid::{verified_solid, Request};
-use crate::sweep_shape::Sweep;
+use crate::predicted_solid::{verified_solid, Predicted, Request};
 use opencad_ai::DesignPatch;
 use opencad_core::{OpenCadError, Result};
 use opencad_feature::{
     path_to_solved, profile_to_solved, FeatureDefinition, PartModel, SweepFeature,
 };
 use opencad_file::{apply_patch_to_document, read_ocad, DocumentHistory, OcadDocument};
-use opencad_geometry::{GeometryKernel, SolvedSketch};
+use opencad_geometry::{GeometryKernel, SolvedSketch, SweepShape};
 use opencad_sketch::{workplane::Workplane, Sketch};
 use serde::{Deserialize, Serialize};
 
 pub use crate::loft_creation::LoftMode as SweepMode;
+
+/// Allowed difference in volume, relative to the predicted volume.
+const SHAPE_TOLERANCE: f64 = 1e-6;
 
 /// A closed outline that stands square on the start of an open path.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -94,7 +96,7 @@ fn sketches<'a>(doc: &OcadDocument, model: &'a PartModel) -> Vec<(String, String
         .collect()
 }
 
-fn choices(doc: &OcadDocument, model: &PartModel) -> Vec<(SweepChoice, Sweep)> {
+fn choices(doc: &OcadDocument, model: &PartModel) -> Vec<(SweepChoice, SweepShape)> {
     let sketches = sketches(doc, model);
     let mut found = Vec::new();
     for (feature, name, sketch) in &sketches {
@@ -123,11 +125,12 @@ fn choices(doc: &OcadDocument, model: &PartModel) -> Vec<(SweepChoice, Sweep)> {
                 }
                 let Some(sweep) = placement(model, &path_sketch.workplane)
                     .and_then(|plane| path_to_solved(path_sketch, &section, plane).ok())
-                    .and_then(|path| Sweep::new(&section, &path))
+                    .and_then(|path| SweepShape::new(&section, &path).ok())
+                    .filter(SweepShape::starts_square)
                 else {
                     continue;
                 };
-                let [start_m, end_m] = sweep.ends();
+                let [start_m, end_m] = sweep.ends_m();
                 found.push((
                     SweepChoice {
                         sketch_feature: feature.clone(),
@@ -135,7 +138,7 @@ fn choices(doc: &OcadDocument, model: &PartModel) -> Vec<(SweepChoice, Sweep)> {
                         profile_ref: profile_ref.into(),
                         path_sketch_feature: path_feature.clone(),
                         path_name: path_name.clone(),
-                        length_m: sweep.length(),
+                        length_m: sweep.length_m(),
                         start_m,
                         end_m,
                     },
@@ -150,7 +153,7 @@ fn choices(doc: &OcadDocument, model: &PartModel) -> Vec<(SweepChoice, Sweep)> {
 fn state(
     doc: &OcadDocument,
     model: &PartModel,
-    found: &[(SweepChoice, Sweep)],
+    found: &[(SweepChoice, SweepShape)],
 ) -> Result<SweepCreationState> {
     let target = current_body(doc, model).map(|(id, _)| id);
     Ok(SweepCreationState {
@@ -215,7 +218,12 @@ pub fn plan_sweep_create_with_kernel<K: GeometryKernel>(
                 && c.path_sketch_feature == create.path_sketch_feature
         })
         .ok_or_else(|| invalid("choose a current outline and path from the list"))?;
-    let predicted = [sweep.predict()?];
+    let (volume, moment) = sweep.volume_and_moment()?;
+    let predicted = [Predicted {
+        volume,
+        moment,
+        slack: volume * SHAPE_TOLERANCE,
+    }];
     let id = state.suggested_feature_id;
     let solid = verified_solid(
         doc,
