@@ -28,5 +28,5 @@ stay as they were.
   before; a change in smaller steps may succeed.
 - Reporting a real contradiction takes about twice as long.
 - When the direct solve succeeds, it can still find the mirrored solution of a
-  dimensioned shape after a large change. This decision does not change that.
+  dimensioned shape after a large change. ADR-136 addresses that.
 - Assembly mates are solved as before. The file schema does not change.
