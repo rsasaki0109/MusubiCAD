@@ -1962,6 +1962,19 @@
               "b": { "$ref": "#/$defs/equal_target" }
             }
           }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "directed_angle" } }
+          },
+          "then": {
+            "required": ["id", "line_a", "line_b", "expr"],
+            "properties": {
+              "line_a": { "type": "string", "pattern": "^ent:[a-zA-Z0-9_-]+$" },
+              "line_b": { "type": "string", "pattern": "^ent:[a-zA-Z0-9_-]+$" },
+              "expr": { "type": "string" }
+            }
+          }
         }
       ]
     },

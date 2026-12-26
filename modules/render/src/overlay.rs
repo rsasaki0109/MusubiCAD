@@ -428,6 +428,12 @@ fn append_constraint_labels(
                 line_b,
                 expr,
                 ..
+            }
+            | Constraint::DirectedAngle {
+                line_a,
+                line_b,
+                expr,
+                ..
             } => {
                 let Some(anchor) = pair_line_anchor(sketch, &points, line_a, line_b, centroid)
                 else {

@@ -131,6 +131,9 @@ pub enum ConstraintResidual {
     /// both segment lengths, so it is dimensionless and continuous.  It also
     /// vanishes at `target + pi` (opposite direction); solving from a nearby
     /// initial sketch selects the intended branch.
+    ///
+    /// With `directed` the residual is the difference itself in radians,
+    /// between -pi and pi, and vanishes only at `target` (ADR-138).
     Angle {
         ax1: VarId,
         ay1: VarId,
@@ -141,6 +144,7 @@ pub enum ConstraintResidual {
         bx2: VarId,
         by2: VarId,
         target_rad: f64,
+        directed: bool,
     },
     /// One coordinate of a point equals the mean of two coordinates
     /// (a midpoint uses one equation per axis), in meters.
@@ -371,6 +375,7 @@ impl ResidualEquation for ConstraintResidual {
                 bx2,
                 by2,
                 target_rad,
+                directed,
             } => {
                 let sin = normalized_direction_residual(
                     [*ax1, *ay1, *ax2, *ay2],
@@ -385,7 +390,12 @@ impl ResidualEquation for ConstraintResidual {
                     true,
                 );
                 // sin(angle - target) = sin*cos(t) - cos*sin(t)
-                sin * target_rad.cos() - cos * target_rad.sin()
+                let off = sin * target_rad.cos() - cos * target_rad.sin();
+                if *directed {
+                    off.atan2(cos * target_rad.cos() + sin * target_rad.sin())
+                } else {
+                    off
+                }
             }
             Self::Midpoint { point, a, b } => {
                 vars.get(*point) - 0.5 * (vars.get(*a) + vars.get(*b))

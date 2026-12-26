@@ -458,7 +458,7 @@ pub(crate) fn resolve_sketch_constraints(
             | Constraint::Diameter { expr, .. } => {
                 *expr = resolve_expression(expr, scope)?;
             }
-            Constraint::Angle { expr, .. } => {
+            Constraint::Angle { expr, .. } | Constraint::DirectedAngle { expr, .. } => {
                 let value_rad = eval_angle_expr(expr.as_str(), scope)?;
                 *expr = Expression::new(format!("{value_rad} rad"))
                     .map_err(|_| OpenCadError::InvalidExpression(expr.as_str().into()))?;
@@ -560,7 +560,8 @@ fn snapshot_dimension_exprs(sketch: &Sketch) -> Vec<(usize, Expression)> {
             Constraint::Distance { expr, .. }
             | Constraint::Radius { expr, .. }
             | Constraint::Diameter { expr, .. }
-            | Constraint::Angle { expr, .. } => Some((index, expr.clone())),
+            | Constraint::Angle { expr, .. }
+            | Constraint::DirectedAngle { expr, .. } => Some((index, expr.clone())),
             _ => None,
         })
         .collect()
@@ -572,7 +573,8 @@ fn restore_dimension_exprs(sketch: &mut Sketch, originals: &[(usize, Expression)
             Constraint::Distance { expr: target, .. }
             | Constraint::Radius { expr: target, .. }
             | Constraint::Diameter { expr: target, .. }
-            | Constraint::Angle { expr: target, .. },
+            | Constraint::Angle { expr: target, .. }
+            | Constraint::DirectedAngle { expr: target, .. },
         ) = sketch.constraints.get_mut(*index)
         {
             *target = expr.clone();

@@ -136,7 +136,9 @@ document (`examples/agent/author_plate_from_empty_patch.json`), uses:
      Two lines take `{"operation": "parallel", "id", "a", "b"}`, also as
      `perpendicular` and `equal_length`; circles and arcs take `equal_radius`.
      `{"operation": "angle", "id", "a", "b", "expr": "30 deg"}` sets the angle seen
-     between two lines. An `angle` constraint in a patch is the directed one instead.
+     between two lines. In a patch, use a `directed_angle` constraint: `expr` is the
+     angle from `line_a` to `line_b`, counterclockwise. The older `angle` also accepts
+     the opposite direction, so a large change can turn a line around.
      To round a corner of two lines, let `apply_sketch_edit` work it out:
      `{"operation": "round_corner", "id", "corner", "radius"}`, before a feature uses
      the outline.
