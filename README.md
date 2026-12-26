@@ -421,8 +421,8 @@ Every desktop UI command is also available through the CLI or Agent API. See the
 [Git-native workflow](docs/architecture/git-native-workflow.md).
 
 The Tauri desktop shell (`cd apps/desktop/src-tauri && cargo tauri dev`) opens `.ocad.d` documents,
-regenerates previews, edits parameters, undoes and redoes, picks faces, and renders an interactive
-wgpu viewport. See the [desktop guide](apps/desktop/README.md).
+creates parts, sketches and solids through reviewed forms, edits parameters, undoes and redoes, picks
+faces, and renders an interactive wgpu viewport. See the [desktop guide](apps/desktop/README.md).
 
 ## Examples
 
