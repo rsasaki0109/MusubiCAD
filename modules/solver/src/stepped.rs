@@ -9,9 +9,10 @@ pub const MAX_STEP: f64 = 0.25;
 /// Smallest share of the whole change tried before giving up.
 pub const MIN_STEP: f64 = 1.0 / 1024.0;
 /// Upper bound for the number of intermediate solves.
-pub const MAX_STEP_SOLVES: usize = 60;
-/// Gauss-Newton iterations allowed for one intermediate solve.
-pub const STEP_ITERATIONS: usize = 20;
+pub const MAX_STEP_SOLVES: usize = 100;
+/// Gauss-Newton iterations allowed for one intermediate solve.  One that needs
+/// more has left the path and may arrive at a mirrored solution (ADR-136).
+pub const STEP_ITERATIONS: usize = 8;
 
 /// Damping of the intermediate solves.  They start near their solution, where
 /// the default damping only slows down shapes that are almost flat.

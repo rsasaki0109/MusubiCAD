@@ -79,6 +79,10 @@ stored coordinates to zero in steps and follows the solution
 ([ADR-135](../adr/ADR-135-reach-large-size-changes-in-steps.md)). The result must
 satisfy the original equations within the usual tolerance.
 
+If the direct solve moved a sketch without free movement, the same steps check that
+it did not jump to a mirrored shape. Where the results differ, the followed one is
+used ([ADR-136](../adr/ADR-136-keep-the-side-of-a-shape.md)).
+
 ## Tolerances
 
 | Parameter | Default |
@@ -94,7 +98,7 @@ satisfy the original equations within the usual tolerance.
 | Contradiction multiplier | `CONTRADICTION_ERROR_MULTIPLIER` (`10`) |
 | Direction degeneracy | `1e-12 m` |
 | Largest / smallest step share | `stepped::MAX_STEP` (`1/4`) / `stepped::MIN_STEP` (`1/1024`) |
-| Intermediate solves, iterations each | `stepped::MAX_STEP_SOLVES` (`60`), `stepped::STEP_ITERATIONS` (`20`) |
+| Intermediate solves, iterations each | `stepped::MAX_STEP_SOLVES` (`100`), `stepped::STEP_ITERATIONS` (`8`) |
 | Damping λ of intermediate solves | `stepped::STEP_DAMPING` (`1e-8`) |
 
 ## Limitations (MVP)

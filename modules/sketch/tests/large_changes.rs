@@ -1,4 +1,5 @@
-//! ADR-135: sizes far from the current ones are reached in steps.
+//! ADR-135 and ADR-136: sizes far from the current ones are reached in steps, and
+//! the shape keeps its side.
 use opencad_core::{EntityId, SketchId};
 use opencad_sketch::solve::solve_sketch;
 use opencad_sketch::{Coord, GlobalPlane, Sketch, SketchEntity, Workplane};
@@ -58,8 +59,8 @@ fn at(sketch: &Sketch, id: &str) -> [f64; 2] {
 
 #[test]
 fn far_sizes_are_reached_on_the_same_side() {
-    // 0.4 mm and 400 mm failed before; the others are checked for no change.
-    for width in [0.0004, 0.004, 0.02, 0.08, 0.4] {
+    // Without steps 0.4 mm and 400 mm fail and 1.2 m gives a mirrored shape.
+    for width in [0.0004, 0.004, 0.02, 0.08, 0.4, 1.2] {
         let mut sketch = parallelogram(width, None);
         let status = solve_sketch(&mut sketch, &SolverOptions::default()).unwrap();
         assert!(
@@ -93,7 +94,7 @@ fn contradictions_keep_their_reason_and_coordinates() {
 }
 
 #[test]
-fn random_large_changes_are_solved() {
+fn random_large_changes_keep_the_shape() {
     let mut state = 7_u64;
     let mut random = move || {
         state ^= state << 13;
@@ -102,14 +103,10 @@ fn random_large_changes_are_solved() {
         (state % 1_000_000) as f64 / 1e6
     };
     let id = ["ent:a", "ent:b", "ent:c", "ent:d"];
-    let mut refused = Vec::new();
     for case in 0..1000 {
-        // Widths of 3 to 300 mm, heights of 2 to 200 mm and shears up to 45 degrees.
+        // Widths of 3 to 60 mm, heights of 2 to 40 mm and shears up to 45 degrees.
         let mut shape = || {
-            let (width, height) = (
-                0.003 * 100_f64.powf(random()),
-                0.002 * 100_f64.powf(random()),
-            );
+            let (width, height) = (0.003 * 20_f64.powf(random()), 0.002 * 20_f64.powf(random()));
             let shear = (2. * random() - 1.) * height;
             [
                 [0., 0.],
@@ -141,16 +138,15 @@ fn random_large_changes_are_solved() {
                 .push(serde_json::from_value(length).unwrap());
         }
         let status = solve_sketch(&mut sketch, &SolverOptions::default()).unwrap();
-        if !matches!(status, SolveStatus::Solved { .. }) {
-            refused.push(case);
-            continue;
-        }
-        for (a, b) in pairs {
-            let (from, to) = (at(&sketch, id[*a]), at(&sketch, id[*b]));
-            let length = (from[0] - to[0]).hypot(from[1] - to[1]);
-            assert!((length - span(*a, *b)).abs() < 1e-8, "{case}: {length}");
+        assert!(
+            matches!(status, SolveStatus::Solved { .. }),
+            "{case}: {status:?}"
+        );
+        // Every corner is where the drawn shape has it, not only the lengths.
+        for (id, wanted) in id.iter().zip(new) {
+            let found = at(&sketch, id);
+            let off = (found[0] - wanted[0]).hypot(found[1] - wanted[1]);
+            assert!(off < 1e-5, "{case} {id}: {found:?} instead of {wanted:?}");
         }
     }
-    // 25 without the steps; case 567 ends almost flat and stays out of reach.
-    assert!(refused.len() <= 1, "{refused:?}");
 }

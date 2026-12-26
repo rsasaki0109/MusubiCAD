@@ -131,7 +131,8 @@ check; it does not replace the rank-based count.
 
 `solve_in_steps(equations, vars, options)` returns variables that satisfy the
 equations, or `None`. The sketch solver uses it when the direct solve fails after a
-large change ([ADR-135](../adr/ADR-135-reach-large-size-changes-in-steps.md)).
+large change ([ADR-135](../adr/ADR-135-reach-large-size-changes-in-steps.md)), and to
+keep a shape from mirroring ([ADR-136](../adr/ADR-136-keep-the-side-of-a-shape.md)).
 
 Sketch and assembly consumers do not commit the numeric trial variables for
 `Contradictory`, `NonConvergent`, or legacy `Failed` results. Sketches retain

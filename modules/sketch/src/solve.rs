@@ -12,6 +12,9 @@ use crate::entity::{Coord, LineEntity, PointEntity, SketchEntity};
 use crate::solve_state::SolveState;
 use crate::Sketch;
 
+/// Largest coordinate difference (m) between two results for the same shape.
+const SAME_SHAPE_TOLERANCE: f64 = 1e-6;
+
 type SketchProblem = (
     Vec<ConstraintResidual>,
     VariableRegistry,
@@ -25,6 +28,13 @@ fn has_solution(status: &SolveStatus) -> bool {
             | SolveStatus::UnderConstrained { .. }
             | SolveStatus::OverConstrained { .. }
     )
+}
+
+/// Solutions of a fully constrained sketch are isolated points, so anything
+/// further apart than rounding is another shape.
+fn same_shape(a: &VarSet, b: &VarSet) -> bool {
+    let mut pairs = a.values().iter().zip(b.values());
+    pairs.all(|(a, b)| (a - b).abs() <= SAME_SHAPE_TOLERANCE)
 }
 
 /// Solve sketch constraints and write coordinates back into point entities.
@@ -66,10 +76,14 @@ pub fn solve_sketch(sketch: &mut Sketch, options: &SolverOptions) -> Result<Solv
 
     let vars = VarSet::new(values);
     let (mut output, mut status) = solve_with_diagnostics(&equations, vars.clone(), options);
-    if !has_solution(&status) {
-        // A large change can be out of reach from the old coordinates (ADR-135).
+    // From far away the direct solve can miss a solution (ADR-135) or find a
+    // mirrored one (ADR-136).  Free sketches have no other solution to compare.
+    let free = matches!(status, SolveStatus::UnderConstrained { .. });
+    if output.iterations > 0 && !free {
         if let Some(found) = solve_in_steps(&equations, vars, options) {
-            (output, status) = solve_with_diagnostics(&equations, found, options);
+            if !has_solution(&status) || !same_shape(&found, &output.vars) {
+                (output, status) = solve_with_diagnostics(&equations, found, options);
+            }
         }
     }
     if has_solution(&status) {
