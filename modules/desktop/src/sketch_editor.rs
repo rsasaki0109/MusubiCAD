@@ -22,10 +22,12 @@ use serde::{Deserialize, Serialize};
 mod arc;
 mod curve_edit;
 mod ellipse_axes;
+mod round_corner;
 pub use curve_edit::{
     inspect_document_curve_edit, sketch_curve_edit_options_with_kernel, SketchCurveEditEffect,
     SketchCurveEditOptions, SketchCurveEditQuery, SketchCurveTargets,
 };
+pub use round_corner::SketchCornerTargets;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SketchEditorState {
@@ -40,6 +42,7 @@ pub struct SketchEditorRow {
     pub workplane_label: String,
     pub resolved_frame: ResolvedSketchFrame,
     pub constraint_targets: SketchConstraintTargets,
+    pub corner_targets: SketchCornerTargets,
     pub suggested_constraint_id: String,
     pub construction_targets: Vec<SketchConstructionTarget>,
     pub curve_edit_targets: SketchCurveTargets,
@@ -203,6 +206,13 @@ pub enum SketchForm {
         id: String,
         line: String,
         curve: String,
+    },
+    /// Replace the corner of two lines with a tangent arc `id` (ADR-133).
+    RoundCorner {
+        id: String,
+        /// Point that exactly two ordinary lines share.
+        corner: String,
+        radius: String,
     },
     RemoveConstraint {
         id: String,
@@ -410,6 +420,7 @@ pub fn sketch_editor_state_with_kernel<K: GeometryKernel>(
                 .collect(),
             curve_edit_targets: curve_edit::targets(doc, sketch)?,
             constraint_targets: constraint_targets(sketch),
+            corner_targets: round_corner::targets(sketch)?,
             suggested_constraint_id: suggested_constraint_id(sketch),
             construction_targets: sketch
                 .entities
@@ -569,6 +580,7 @@ fn sketch_patch(doc: &OcadDocument, edit: &SketchEdit) -> Result<DesignPatch> {
                     SketchForm::Arc { .. }
                         | SketchForm::EllipseAxes { .. }
                         | SketchForm::CurveEdit { .. }
+                        | SketchForm::RoundCorner { .. }
                 )
             }))
             && edit.document_id.as_deref() != Some(doc.metadata.id.as_str()))
@@ -593,6 +605,13 @@ fn sketch_patch(doc: &OcadDocument, edit: &SketchEdit) -> Result<DesignPatch> {
             ));
         }
         return curve_edit::patch(doc, edit);
+    }
+    if edit
+        .operations
+        .iter()
+        .any(|form| matches!(form, SketchForm::RoundCorner { .. }))
+    {
+        return round_corner::patch(doc, edit);
     }
     let mut ops = Vec::new();
     for form in &edit.operations {

@@ -1488,7 +1488,18 @@ function clearSketchDraft(keepConstraintSelection = false) {
     sketchConstraintSelection=[];
     for(const id of ["constraint-target-a","constraint-target-b","constraint-remove"])document.getElementById(id).value="";
     document.getElementById("construction-target").value="";
+    document.getElementById("corner-target").value="";
   }
+}
+function renderCornerControls(row) {
+  const select=document.getElementById("corner-target"),old=select.value,corners=row?.corner_targets.points??[];select.replaceChildren();
+  const empty=document.createElement("option");empty.value="";empty.textContent=corners.length?"Choose a corner":"No corner of two lines";select.append(empty);
+  for(const id of corners) {
+    const point=row.solved.entities.find(e=>e.id===id),option=document.createElement("option");option.value=id;
+    option.textContent=`${id} · (${(point.x*1000).toFixed(3)}, ${(point.y*1000).toFixed(3)}) mm`;select.append(option);
+  }
+  select.value=corners.includes(old)?old:"";
+  document.getElementById("corner-review").disabled=!select.value;
 }
 function renderConstructionControls(row) {
   const select=document.getElementById("construction-target"),old=select.value;select.replaceChildren();
@@ -1565,7 +1576,7 @@ function renderSketchEditor(state) {
 }
 function drawSketch(row = offsetControls.previewRow() ?? sketchRow()) {
   offsetControls.render(sketchRow());
-  sketchCanvas.replaceChildren(); if (!row) { document.getElementById("sketch-diagnostics").textContent="No admitted source sketch."; renderSketchConstraintControls(null); renderConstructionControls(null); renderCurveControls(null); return; }
+  sketchCanvas.replaceChildren(); if (!row) { document.getElementById("sketch-diagnostics").textContent="No admitted source sketch."; renderSketchConstraintControls(null); renderConstructionControls(null); renderCornerControls(null); renderCurveControls(null); return; }
   const span=Number(document.getElementById("sketch-span").value); if (!Number.isFinite(span)||span<=0) return;
   sketchCanvas.setAttribute("viewBox", `${-span/2} ${-span/3} ${span} ${span*2/3}`);
   const entities=row.solved.entities;
@@ -1587,7 +1598,7 @@ function drawSketch(row = offsetControls.previewRow() ?? sketchRow()) {
   const authored=new Set(row.source.entities.filter(e=>e.type==="point").map(e=>e.id));
   for(const p of points.values()) if(authored.has(p.id)) element("circle",{cx:p.x*1000,cy:-p.y*1000,r:span/150,class:p.construction?"sketch-point construction":"sketch-point"},p.id);
   renderSketchConstraintControls(sketchRow());
-  renderConstructionControls(sketchRow());
+  renderConstructionControls(sketchRow()); renderCornerControls(sketchRow());
   renderCurveControls(sketchRow());
   for (const e of sketchCanvas.querySelectorAll("[data-source-id]")) {
     if (offsetControls.selected().includes(e.dataset.sourceId)) e.classList.add("sketch-selected");
@@ -1598,7 +1609,7 @@ function drawSketch(row = offsetControls.previewRow() ?? sketchRow()) {
   }
   const constructionTarget=document.getElementById("construction-target").value;
   const curveTargets=[document.getElementById("curve-target").value,document.getElementById("curve-cutter").value];
-  for(const element of sketchCanvas.querySelectorAll("[data-source-id]"))if(sketchConstraintSelection.includes(element.dataset.sourceId)||element.dataset.sourceId===constructionTarget||curveTargets.includes(element.dataset.sourceId))element.classList.add("sketch-selected");
+  for(const element of sketchCanvas.querySelectorAll("[data-source-id]"))if(sketchConstraintSelection.includes(element.dataset.sourceId)||element.dataset.sourceId===constructionTarget||element.dataset.sourceId===document.getElementById("corner-target").value||curveTargets.includes(element.dataset.sourceId))element.classList.add("sketch-selected");
   const options=currentCurveOptions();
   if(options)for(const [index,intersection] of options.intersections.entries()) {
     const marker=element("circle",{cx:intersection.position_m[0]*1000,cy:-intersection.position_m[1]*1000,r:span/100,
@@ -1731,6 +1742,7 @@ sketchCanvas.addEventListener("click",event=> {
   if(source)selectSketchConstraintTarget(id,event.shiftKey);
   if(source) {
     document.getElementById("construction-target").value=sketchRow().construction_targets.some(t=>t.id===id)?id:"";
+    document.getElementById("corner-target").value=sketchRow().corner_targets.points.includes(id)?id:"";
     drawSketch();
   }
   if(source?.type==="point") { document.getElementById("sketch-action").value="point";document.getElementById("sketch-id").value=id;document.getElementById("sketch-create").checked=false; }
@@ -1799,6 +1811,18 @@ document.getElementById("sketch-construction-form").addEventListener("submit",as
   clearSketchDraft(true);document.getElementById("sketch-tool").value="select";drawSketch();
   await reviewSketchOperations([form]);
 });
+document.getElementById("corner-target").addEventListener("change",()=>{
+  const corner=document.getElementById("corner-target").value;clearSketchDraft();
+  document.getElementById("corner-target").value=corner;drawSketch();
+});
+document.getElementById("corner-radius").addEventListener("input",()=>{clearSketchDraft(true);drawSketch();});
+document.getElementById("sketch-corner-form").addEventListener("submit",async event=>{
+  event.preventDefault();if(sketchBusy||documentMutationBusy||!currentPath||!sketchRow())return;
+  const corner=document.getElementById("corner-target").value,radius=document.getElementById("corner-radius").value.trim();
+  if(!sketchRow().corner_targets.points.includes(corner)){setStatus("Choose a corner of two lines.");return;}
+  clearSketchDraft(true);document.getElementById("sketch-tool").value="select";drawSketch();
+  await reviewSketchOperations([{operation:"round_corner",id:sketchRow().corner_targets.suggested_id,corner,radius}]);
+});
 document.getElementById("sketch-constraint-form").addEventListener("submit",async event=>{
   event.preventDefault();if(sketchBusy||documentMutationBusy||!currentPath||!sketchRow())return;
   const row=sketchRow(),operation=document.getElementById("constraint-kind").value,a=document.getElementById("constraint-target-a").value,b=document.getElementById("constraint-target-b").value,expr=document.getElementById("constraint-value").value.trim();
@@ -1829,7 +1853,7 @@ document.getElementById("sketch-apply").addEventListener("click",async()=> {
 document.getElementById("sketch-form").addEventListener("input",()=>{clearSketchDraft();drawSketch();});
 document.getElementById("sketch-clear").addEventListener("click",()=>{clearSketchDraft();drawSketch();});
 document.addEventListener("keydown",event=>{
-  if(event.key==="Escape"&&(offsetControls.hasDraft()||circleStart||rectangleStart||arcCenter||ellipseCenter||sketchDraft||reviewedSketch||sketchConstraintSelection.length||document.getElementById("construction-target").value||curveOptions||document.getElementById("curve-target").value||document.getElementById("curve-cutter").value)) {clearSketchDraft();drawSketch();setStatus("Discarded sketch draft.");}
+  if(event.key==="Escape"&&(offsetControls.hasDraft()||circleStart||rectangleStart||arcCenter||ellipseCenter||sketchDraft||reviewedSketch||sketchConstraintSelection.length||document.getElementById("construction-target").value||document.getElementById("corner-target").value||curveOptions||document.getElementById("curve-target").value||document.getElementById("curve-cutter").value)) {clearSketchDraft();drawSketch();setStatus("Discarded sketch draft.");}
 });
 
 // Creation drafts contain only typed intent; the backend owns IDs and source.

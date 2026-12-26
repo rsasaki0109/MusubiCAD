@@ -97,7 +97,38 @@ export async function checkSharedPoints({evaluate,until,source,logicalSource,par
     await until('!documentMutationBusy && document.getElementById("status").textContent==="Undid document edit"','Tangent history');
     assert.deepEqual(logicalSource(),wanted);await evaluate(`${$('status')}.textContent=""`);
   }
-  await change('constraint-kind','horizontal');await change('sketch-span','120');
+  await change('constraint-kind','horizontal');
   checks.push('a line and an arc picked on the canvas become tangent; Undo restores the corner');
+
+  // A third line turns down at a corner, which one arc then rounds.
+  await change('sketch-span','180');await change('sketch-tool','line');await pointer(45.2,49.8);await pointer(45.2,19.8);await apply();
+  const square=logicalSource(),end=drawn().find(e=>e.id==='ent:line_3_b');
+  assert.equal(drawn().find(e=>e.id==='ent:line_3').start,'ent:line_2_b');
+  assert.deepEqual(await evaluate('sketchRow().corner_targets.points'),['ent:line_2_b']);
+  assert.equal(await evaluate(`${$('corner-review')}.disabled`),true);
+  await select('ent:line_2_b',false);assert.equal(await evaluate(`${$('corner-target')}.value`),'ent:line_2_b');
+  const input=async value=>evaluate(`${$('corner-radius')}.value=${JSON.stringify(value)};${$('corner-radius')}.dispatchEvent(new Event("input",{bubbles:true}))`);
+  await input('40 mm');await evaluate(`${$('sketch-corner-form')}.requestSubmit()`);
+  await until('!sketchBusy && document.getElementById("status").textContent.startsWith("Sketch refused:")','Oversized corner refusal');
+  assert.match(await status(),/the radius does not fit/);assert.deepEqual(logicalSource(),square);
+  await select('ent:line_2_b',false);await input('8 mm');await evaluate(`${$('sketch-corner-form')}.requestSubmit()`);
+  await until('!sketchBusy && !document.getElementById("sketch-review").hidden','Corner review');assert.deepEqual(logicalSource(),square);
+  await evaluate(`${$('sketch-apply')}.click()`);
+  await until('!sketchBusy && !documentMutationBusy && document.getElementById("status").textContent==="Applied verified sketch edit."','Corner apply');
+  assert(drawn().some(e=>e.id==='ent:round_1'&&e.type==='arc'));assert(!drawn().some(e=>e.id==='ent:line_2_b'));
+  await until('!sweepControls.busy() && document.querySelectorAll("#sweep-choice option").length>0','Rounded sweep choices');
+  await change('sweep-choice',JSON.stringify({sketch_feature:'feature:pipe',profile_ref:'sketch:pipe/profile:outer',path_sketch_feature:ids.feature}));
+  await evaluate(`${$('sweep-form')}.requestSubmit()`);
+  await until('!sweepControls.busy() && !document.getElementById("sweep-preview").hidden','Rounded sweep review');
+  const drop=50-parseFloat(end.y),long=30+10*Math.PI+25+drop-16+4*Math.PI;assert.equal(end.x,'45.000 mm');
+  const shown=Number((await evaluate(`${$('sweep-effect')}.textContent`)).match(/([\d.]+) mm long/)[1]);assert(Math.abs(shown-long)<1e-3,`${shown} ${long}`);
+  await evaluate(`${$('sweep-cancel')}.click()`);
+  for(const wanted of [square,path]) {
+    await evaluate(`${$('undo-btn')}.click()`);
+    await until('!documentMutationBusy && document.getElementById("status").textContent==="Undid document edit"','Corner history');
+    assert.deepEqual(logicalSource(),wanted);await evaluate(`${$('status')}.textContent=""`);
+  }
+  await change('sketch-span','120');
+  checks.push('a corner picked on the canvas becomes an arc and its path a pipe; a radius without room refuses');
   return checks;
 }

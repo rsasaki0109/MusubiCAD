@@ -1,0 +1,18 @@
+# Round the corners of an outline
+
+1. In a new part, create a sketch on XY.
+2. With **Rectangle**, click (0, 0) and (40, 20). Review and apply.
+3. With **Select**, click a corner. **Round a corner** shows it. Enter `5 mm`, review
+   and apply. Repeat for the other corners.
+4. Extrude the outline by `10 mm`. Its volume is 7785.398 mm³: 8000 mm³ less
+   4 × (1 − π/4) × 5² × 10.
+
+The same edit for `plan_sketch_edit` and `apply_sketch_edit`, as the only operation:
+
+```json
+{ "operation": "round_corner", "id": "ent:round_1", "corner": "ent:rectangle_1_p1", "radius": "5 mm" }
+```
+
+`inspect_sketches` lists the corners in `corner_targets.points`. If the rectangle has
+width and height dimensions, they keep working: the original lines stay as
+construction geometry ([ADR-133](../docs/adr/ADR-133-round-sketch-corners.md)).

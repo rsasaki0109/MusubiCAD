@@ -13,7 +13,7 @@ local-plane presentation and unit-labelled form drafts only (ADR-058).
 
 | MCP tool / Agent method suffix | Request | Result |
 | --- | --- | --- |
-| `inspect_sketches` | `path` | `document_id`, `revision`, rows with unchanged `source`, disposable SI `solved`, `workplane_label`, regenerated `resolved_frame`, `constraint_targets`, `suggested_constraint_id` and `curve_edit_targets` |
+| `inspect_sketches` | `path` | `document_id`, `revision`, rows with unchanged `source`, disposable SI `solved`, `workplane_label`, regenerated `resolved_frame`, `constraint_targets`, `corner_targets`, `suggested_constraint_id` and `curve_edit_targets` |
 | `plan_sketch_edit` | `path`, `edit` | Concrete guarded `patch`, solved candidate `state`, verified SI `evidence`; no writes |
 | `apply_sketch_edit` | `path`, `edit`, optional opaque `history` | Shared feature tree, opaque history and verified SI evidence |
 
@@ -42,6 +42,7 @@ frames are never accepted as mutation intent or written over source references.
 | `distance` | New constraint `id`, point `a`, `b`, length `expr` |
 | `radius` | New constraint `id`, circle `target`, length `expr` |
 | `tangent` | New constraint `id`, `line`, circle or arc `curve` ([ADR-132](../adr/ADR-132-tangent-lines-and-arcs.md)) |
+| `round_corner` | New arc `id`, `corner` from `corner_targets.points`, length `radius`; the only operation in its edit, with `document_id` ([ADR-133](../adr/ADR-133-round-sketch-corners.md)) |
 | `remove_constraint` | Existing constraint `id` |
 
 Coordinates and dimensions carry explicit units, for example `0 mm`, `25 mm`

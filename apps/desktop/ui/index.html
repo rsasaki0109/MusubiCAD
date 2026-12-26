@@ -111,6 +111,13 @@
             <button id="offset-apply" type="button">Create reviewed offset</button>
             <button id="offset-cancel" type="button">Discard offset</button>
           </div>
+          <form id="sketch-corner-form">
+            <h3>Round a corner</h3>
+            <p>Choose a point where two lines meet, on the canvas or below. An arc that continues both lines smoothly replaces the corner. Dimensions to the corner keep working.</p>
+            <label>Corner <select id="corner-target"></select></label>
+            <label>Radius (explicit units or length parameter) <input id="corner-radius" value="5 mm" /></label>
+            <button id="corner-review" type="submit" disabled>Review rounded corner</button>
+          </form>
           <form id="sketch-construction-form">
             <h3>Construction geometry</h3>
             <label>Selected source <select id="construction-target" aria-describedby="construction-info"></select></label>

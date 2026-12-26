@@ -123,6 +123,26 @@ def exercise(binary,root,case):
             elif mutation=='horizontal':sketch['constraints'][0]['line']='ent:disc'
             else:sketch['entities'].append({'type':'point','id':'ent:unused','construction':False,'x':'0 mm','y':'0 mm'})
             path.write_text(json.dumps(candidate));assert source_problems(wrong,desired,baseline),mutation
+        if case=='XY':
+            # Rounding one corner of a drawn 30 x 20 mm rectangle, on a separate copy.
+            part=root/'corner.ocad.d';shutil.copytree(doc,part)
+            def corner(operations):
+                state=mcp.tool('inspect_sketches',{'path':str(part)})
+                return state,{'path':str(part),'edit':{'document_id':state['document_id'],'revision':state['revision'],'sketch_id':create['sketch_id'],'operations':operations}}
+            box={'operation':'rectangle','id':'ent:box','x1':'50 mm','y1':'0 mm','x2':'80 mm','y2':'20 mm','construction':False}
+            mcp.tool('apply_sketch_edit',corner([box])[1])
+            state=corner([])[0];target=next(r for r in state['sketches'] if r['source']['id']==create['sketch_id'])['corner_targets']
+            assert target=={'points':[f'ent:box_p{i}' for i in range(4)],'suggested_id':'ent:round_1'},target
+            form={'operation':'round_corner','id':'ent:round_1','corner':'ent:box_p1','radius':'4 mm'}
+            before=digest(part)
+            for bad in [{**form,'radius':'20 mm'},{**form,'corner':'ent:a'},{**form,'extra':1}]:
+                mcp.tool('plan_sketch_edit',corner([bad])[1],error=True)
+            request=corner([form])[1];plan=mcp.tool('plan_sketch_edit',request)
+            assert plan==agent.call('opencad.plan_sketch_edit',request)['result'] and digest(part)==before
+            solved={e['id']:e for r in plan['state']['sketches'] if r['source']['id']==create['sketch_id'] for e in r['solved']['entities']}
+            for name,x,y in [('center',.076,.004),('start',.076,0),('end',.08,.004)]:
+                p=solved[f'ent:round_1_{name}'];assert math.hypot(p['x']-x,p['y']-y)<1e-7,p
+            mcp.tool('apply_sketch_edit',request);assert digest(part)!=before
         if case=='seeded_XY':
             task=next(t for t in json.loads(mcp_eval.TASKS.read_text())['tasks'] if t['id']=='constrain_selected_circle')
             regen=subprocess.run([str(binary),'regen',str(doc)],capture_output=True,text=True,check=True)
