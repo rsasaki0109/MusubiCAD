@@ -21,6 +21,7 @@ The sketch form of the same name refuses an end of the line itself.
 ## Consequences
 
 - The point may end up beyond the ends of the line; add a dimension to place it.
+- Together with other constraints it can flatten an outline; ADR-140 refuses that.
 - The change is additive: existing files are read, solved and written unchanged, and
   no migration is needed. Older versions refuse a file with this type.
 - The solver needs no new equation: the one for `symmetric` is used with the same

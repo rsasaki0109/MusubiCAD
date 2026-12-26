@@ -687,6 +687,9 @@ Rules shared by every structural operation:
   that has at least one dimension driven by a parameter. The CLI prints them
   to stderr as `warning: ...` for `patch` and `validate`; the exit code does
   not change.
+- **Collapsed outlines.** `sketch '…' has no usable shape` means that only a flat
+  outline or a line without length meets the sizes
+  ([ADR-140](../adr/ADR-140-refuse-collapsed-outlines.md)). Change one of them.
 - **Limits.** A patch holds at most 10,000 operations.
 - **Complete state required.** Structural operations run only through
   `build_patch_candidate` / `DesignPatch::apply_to_state` and the document,

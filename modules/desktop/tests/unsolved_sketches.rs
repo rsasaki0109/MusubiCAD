@@ -1,4 +1,4 @@
-//! ADR-134: nothing is built on a sketch without a solution (integration test: requires OCCT).
+//! ADR-134 and ADR-140: nothing is built on a sketch without a solution or a usable shape (integration test: requires OCCT).
 use opencad_core::{DocumentId, DocumentMetadata};
 use opencad_desktop::{
     apply_patch_and_regenerate,
@@ -180,4 +180,81 @@ fn literal_sizes_are_checked_and_unused_sketches_are_not() {
     doc.parameters = Default::default();
     let error = volume_mm3(&doc).unwrap_err();
     assert!(error.contains("side"), "{error}");
+}
+
+/// ADR-140: sides of 40 mm and 30 mm just reach 70 mm and 10 mm, but only flat.
+#[test]
+fn a_size_that_flattens_the_outline_is_refused() {
+    let kernel = OcctGeometryKernel::new();
+    let (mut doc, sketch, owner) = triangle(&kernel);
+    // While drawing, before any feature uses the outline.
+    let mut drawn = doc.clone();
+    let resize = json!([
+        {"operation": "remove_constraint", "id": "con:bc"},
+        side("con:flat", "ent:b", "ent:c", "70 mm"),
+    ]);
+    let error = edit(&mut drawn, &kernel, &sketch, resize).unwrap_err();
+    assert!(error.contains("its outline is flat"), "{error}");
+    assert_eq!(drawn, doc);
+
+    extrude(&mut doc, &sketch, &owner);
+    let before = doc.clone();
+    for flat in ["70 mm", "10 mm"] {
+        let error = set_side(&mut doc, flat).unwrap_err();
+        assert!(
+            error.contains(&format!("sketch '{sketch}' has no usable shape")),
+            "{error}"
+        );
+        assert!(error.contains("its outline is flat"), "{error}");
+        assert_eq!(doc, before);
+    }
+    // Close to flat is a real shape: Heron's area with sides in mm.
+    for side in [69.999_f64, 69.99999, 10.001] {
+        let mut thin = before.clone();
+        set_side(&mut thin, &format!("{side} mm")).unwrap();
+        let s = (70. + side) / 2.;
+        let area = (s * (s - 40.) * (s - 30.) * (s - side)).sqrt();
+        let volume = volume_mm3(&thin).unwrap();
+        assert!(
+            (volume - 10. * area).abs() < 0.02 * 10. * area,
+            "{side}: {volume}"
+        );
+    }
+}
+
+#[test]
+fn a_stored_flat_sketch_can_be_repaired_in_the_editor() {
+    let kernel = OcctGeometryKernel::new();
+    let (mut doc, sketch, _) = triangle(&kernel);
+    doc.parameters.set_expr("param:side", "70 mm").unwrap();
+    // An edit that leaves it flat is refused; the one that repairs it applies.
+    let error = edit(
+        &mut doc,
+        &kernel,
+        &sketch,
+        json!([point("ent:spare", 5., 5.)]),
+    )
+    .unwrap_err();
+    assert!(error.contains("no usable shape"), "{error}");
+    let repair = json!([{"operation": "remove_constraint", "id": "con:bc"}, side("con:new", "ent:b", "ent:c", "50 mm")]);
+    edit(&mut doc, &kernel, &sketch, repair).unwrap();
+    let flat = json!([{"operation": "remove_constraint", "id": "con:new"}, side("con:bad", "ent:b", "ent:c", "10 mm")]);
+    let error = edit(&mut doc, &kernel, &sketch, flat).unwrap_err();
+    assert!(error.contains("no usable shape"), "{error}");
+}
+
+#[test]
+fn a_foil_is_thin_but_not_flat() {
+    let kernel = OcctGeometryKernel::new();
+    let (mut doc, sketch, owner) = triangle(&kernel);
+    // A right triangle of 40 mm by 2 um: below the width at which a flat outline is suspected.
+    let thin = json!([
+        {"operation": "remove_constraint", "id": "con:bc"}, {"operation": "remove_constraint", "id": "con:ca"},
+        {"operation": "vertical", "id": "con:upright", "line": "ent:ca"},
+        side("con:thin", "ent:c", "ent:a", "0.002 mm"),
+    ]);
+    edit(&mut doc, &kernel, &sketch, thin).unwrap();
+    extrude(&mut doc, &sketch, &owner);
+    let volume = volume_mm3(&doc).unwrap();
+    assert!((volume - 0.4).abs() < 1e-3, "{volume}");
 }

@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use opencad_core::{ConstraintId, EntityId, Expression, OpenCadError, Result, SketchId};
 
+pub mod collapse;
 pub mod constraint;
 pub mod curve_edit;
 pub mod dimension;
@@ -14,6 +15,7 @@ pub mod solve;
 pub mod solve_state;
 pub mod workplane;
 
+pub use collapse::collapsed_outline;
 pub use constraint::{Constraint, DistanceTarget, EntityRef, EqualTarget, LineEnd, RectangleEdge};
 pub use dimension::Dimension;
 pub use entity::{

@@ -56,7 +56,9 @@ and `30 deg`. Same-kind named parameters use the existing expression resolver.
 ADR-108 resolves ordinary point coordinates and circle radii before solving,
 including `origin_x + 1 mm` and `diameter / 4 + 5 mm`, while retaining the exact
 authored expressions. Invalid/angle units or parameter kinds, unknown names and
-non-finite results refuse before solving. Radius/distance must be positive,
+non-finite results refuse before solving. Sizes that only a flat outline or a line
+without length can meet refuse after solving
+([ADR-140](../adr/ADR-140-refuse-collapsed-outlines.md)). Radius/distance must be positive,
 coordinates finite within 1e6 SI units, and ellipse admission remains unchanged.
 Point replacement preserves its construction flag. Primitive replacements
 preserve primitive kind; constraints are added/removed by stable ID.
