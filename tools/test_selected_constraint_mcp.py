@@ -133,6 +133,15 @@ def exercise(binary,root,case):
             mcp.tool('apply_sketch_edit',corner([box])[1])
             state=corner([])[0];target=next(r for r in state['sketches'] if r['source']['id']==create['sketch_id'])['corner_targets']
             assert target=={'points':[f'ent:box_p{i}' for i in range(4)],'suggested_id':'ent:round_1'},target
+            # Pairs of its lines, each planned on its own.
+            stable=digest(part)
+            for kind,a,b,error in [('parallel','ent:box_e0','ent:box_e2',False),('perpendicular','ent:box_e0','ent:box_e1',False),('equal_length','ent:box_e1','ent:box_e3',False),('parallel','ent:box_e0','ent:box_e0',True),('equal_length','ent:box_e0','ent:box_p1',True)]:
+                request=corner([{'operation':kind,'id':'con:pair','a':a,'b':b}])[1];result=mcp.tool('plan_sketch_edit',request,error=error)
+                if not error:
+                    assert result==agent.call('opencad.plan_sketch_edit',request)['result']
+                    row=next(r for r in result['state']['sketches'] if r['source']['id']==create['sketch_id']);found=next(c for c in row['source']['constraints'] if c['id']=='con:pair')
+                    assert found['type']==kind.removesuffix('_length'),found
+                assert digest(part)==stable
             form={'operation':'round_corner','id':'ent:round_1','corner':'ent:box_p1','radius':'4 mm'}
             before=digest(part)
             for bad in [{**form,'radius':'20 mm'},{**form,'corner':'ent:a'},{**form,'extra':1}]:

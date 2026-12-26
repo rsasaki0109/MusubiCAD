@@ -42,6 +42,7 @@ frames are never accepted as mutation intent or written over source references.
 | `distance` | New constraint `id`, point `a`, `b`, length `expr` |
 | `radius` | New constraint `id`, circle `target`, length `expr` |
 | `tangent` | New constraint `id`, `line`, circle or arc `curve` ([ADR-132](../adr/ADR-132-tangent-lines-and-arcs.md)) |
+| `parallel`, `perpendicular`, `equal_length` | New constraint `id`, two different lines `a`, `b` |
 | `round_corner` | New arc `id`, `corner` from `corner_targets.points`, length `radius`; the only operation in its edit, with `document_id` ([ADR-133](../adr/ADR-133-round-sketch-corners.md)) |
 | `remove_constraint` | Existing constraint `id` |
 

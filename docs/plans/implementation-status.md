@@ -11,7 +11,8 @@ are defined in the [canonical roadmap](roadmap.md).
 | Area | Status | Current evidence | Remaining work |
 |---|---|---|---|
 | README hero gallery (MCAD-P15-010) | Implemented; complete upon qualifying main merge | Ten new 600 × 400 looping native CLI GIFs (5,892,465 bytes combined), opening two-column gallery with source links and early Install navigation; reproducible generator and source/output hash, command, frame and timing manifest | Existing rendering/features only; no new CAD or host evidence and no maturity increment |
-| Shapes keep their side (MCAD-P17-037) | Implemented; complete upon qualifying main merge | ADR-136 followed solution replaces a mirrored one; same coordinates otherwise | Rare mirrored results beyond 20-fold changes; under-constrained sketches as before |
+| Line pairs in sketches (MCAD-P17-038) | Implemented; complete upon qualifying main merge | Parallel, perpendicular and equal-length lines on the canvas, Agent API and MCP | Equal radii, angles, midpoints and symmetry only through DesignPatch |
+| Shapes keep their side (MCAD-P17-037) | Complete: PR #213 | ADR-136 followed solution replaces a mirrored one; same coordinates otherwise | Rare mirrored results beyond 20-fold changes; under-constrained sketches as before |
 | Large size changes in sketches (MCAD-P17-036) | Complete: PR #212 | ADR-135 stepped solve after a failed direct solve; same tolerance | A few extreme changes are still refused |
 | Sketches without a solution (MCAD-P17-035) | Complete: PR #211 | ADR-134 regeneration error with the sketch and reason; refused changes leave the part; stored parts repairable | Large changes: see MCAD-P17-036 |
 | Rounded sketch corners (MCAD-P17-034) | Complete: PR #210 | ADR-133 arc in place of a corner of two lines; dimensioned outlines stay fully constrained | Not for outlines a feature already uses; arcs do not turn when a line turns later |
