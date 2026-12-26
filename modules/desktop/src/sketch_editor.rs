@@ -16,7 +16,7 @@ use opencad_file::{
 use opencad_geometry::GeometryKernel;
 use opencad_sketch::{
     CircleEntity, Constraint, Coord, DistanceTarget, EllipseEntity, EntityBase, EntityRef,
-    LineEntity, PointEntity, Sketch, SketchEntity, Workplane,
+    EqualTarget, LineEntity, PointEntity, Sketch, SketchEntity, Workplane,
 };
 use serde::{Deserialize, Serialize};
 mod arc;
@@ -206,6 +206,24 @@ pub enum SketchForm {
         id: String,
         line: String,
         curve: String,
+    },
+    /// Lines `a` and `b` run in the same or opposite direction.
+    Parallel {
+        id: String,
+        a: String,
+        b: String,
+    },
+    /// Lines `a` and `b` are at a right angle.
+    Perpendicular {
+        id: String,
+        a: String,
+        b: String,
+    },
+    /// Lines `a` and `b` have the same length.
+    EqualLength {
+        id: String,
+        a: String,
+        b: String,
     },
     /// Replace the corner of two lines with a tangent arc `id` (ADR-133).
     RoundCorner {
@@ -794,6 +812,21 @@ fn sketch_patch(doc: &OcadDocument, edit: &SketchEdit) -> Result<DesignPatch> {
                 line: EntityId::new(line)?,
                 curve: EntityId::new(curve)?,
             }),
+            SketchForm::Parallel { id, a, b } => Some(Constraint::Parallel {
+                id: ConstraintId::new(id)?,
+                line_a: EntityId::new(a)?,
+                line_b: EntityId::new(b)?,
+            }),
+            SketchForm::Perpendicular { id, a, b } => Some(Constraint::Perpendicular {
+                id: ConstraintId::new(id)?,
+                line_a: EntityId::new(a)?,
+                line_b: EntityId::new(b)?,
+            }),
+            SketchForm::EqualLength { id, a, b } => Some(Constraint::Equal {
+                id: ConstraintId::new(id)?,
+                a: EqualTarget::LineLength(EntityId::new(a)?),
+                b: EqualTarget::LineLength(EntityId::new(b)?),
+            }),
             _ => None,
         };
         if let Some(constraint) = constraint {
@@ -840,6 +873,17 @@ pub fn plan_sketch_edit_with_kernel<K: GeometryKernel>(
         let allowed = match form {
             SketchForm::Horizontal { line, .. } | SketchForm::Vertical { line, .. } => {
                 matches!(source.find_entity(line), Some(SketchEntity::Line(_)))
+            }
+            SketchForm::Parallel { a, b, .. }
+            | SketchForm::Perpendicular { a, b, .. }
+            | SketchForm::EqualLength { a, b, .. } => {
+                let line = |id| matches!(source.find_entity(id), Some(SketchEntity::Line(_)));
+                if a == b {
+                    return Err(OpenCadError::validation(
+                        "constraint requires two different lines",
+                    ));
+                }
+                line(a) && line(b)
             }
             SketchForm::Coincident { a, b, .. } | SketchForm::Distance { a, b, .. } => {
                 point_constraint_allowed(source, a) && point_constraint_allowed(source, b)

@@ -706,6 +706,9 @@ fn sketch_edit_schema() -> Value {
         ("distance", vec!["id", "a", "b", "expr"], vec![]),
         ("radius", vec!["id", "target", "expr"], vec![]),
         ("tangent", vec!["id", "line", "curve"], vec![]),
+        ("parallel", vec!["id", "a", "b"], vec![]),
+        ("perpendicular", vec!["id", "a", "b"], vec![]),
+        ("equal_length", vec!["id", "a", "b"], vec![]),
         ("round_corner", vec!["id", "corner", "radius"], vec![]),
         ("remove_constraint", vec!["id"], vec![]),
     ];

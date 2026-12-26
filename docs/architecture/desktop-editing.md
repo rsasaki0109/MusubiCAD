@@ -252,7 +252,8 @@ P17-033 / [ADR-132](../adr/ADR-132-tangent-lines-and-arcs.md) adds arcs to the
 catalogue and line-to-curve tangency to the same controls.
 P17-034 / [ADR-133](../adr/ADR-133-round-sketch-corners.md) rounds corners in
 `sketch_editor/round_corner.rs`: the backend finds the corners, computes the arc and
-solves the candidate; the UI sends a point and a radius.
+solves the candidate; the UI sends a point and a radius. P17-038 adds line pairs
+(parallel, perpendicular, equal length) to the constraint controls.
 
 The shared solved-copy boundary retains the actual runtime SolveStatus solely
 for refusal explanation. Solve admitted copies before dependent datum-frame

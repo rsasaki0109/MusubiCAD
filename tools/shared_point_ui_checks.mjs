@@ -106,6 +106,23 @@ export async function checkSharedPoints({evaluate,until,source,logicalSource,par
   assert.equal(drawn().find(e=>e.id==='ent:line_3').start,'ent:line_2_b');
   assert.deepEqual(await evaluate('sketchRow().corner_targets.points'),['ent:line_2_b']);
   assert.equal(await evaluate(`${$('corner-review')}.disabled`),true);
+  // Two lines picked on the canvas form a pair; the kind can change without picking again.
+  const picked=()=>evaluate(`["constraint-kind","constraint-target-a","constraint-target-b"].map(id=>document.getElementById(id).value)`);
+  await select('ent:line_2',false);await select('ent:line_3',true);
+  assert.deepEqual(await picked(),['parallel','ent:line_2','ent:line_3']);
+  assert.equal(await evaluate(`${$('constraint-b-name')}.textContent`),'Second line');
+  await change('constraint-kind','equal_length');assert.deepEqual(await picked(),['equal_length','ent:line_2','ent:line_3']);
+  await change('constraint-kind','perpendicular');assert.deepEqual(await picked(),['perpendicular','ent:line_2','ent:line_3']);
+  await evaluate(`${$('sketch-constraint-form')}.requestSubmit()`);
+  await until('!sketchBusy && !document.getElementById("sketch-review").hidden','Line pair review');assert.deepEqual(logicalSource(),square);
+  await evaluate(`${$('sketch-apply')}.click()`);
+  await until('!sketchBusy && !documentMutationBusy && document.getElementById("status").textContent==="Applied verified sketch edit."','Line pair apply');
+  assert.deepEqual(logicalSource()['sketches.json'].sketches.find(s=>s.id===ids.sketch).constraints.map(c=>[c.type,c.line_a,c.line_b]),[['perpendicular','ent:line_2','ent:line_3']]);
+  assert(Math.abs(await evaluate('(()=>{const at=id=>sketchRow().solved.entities.find(e=>e.id===id),run=id=>{const l=at(id),a=at(l.start),b=at(l.end),n=Math.hypot(b.x-a.x,b.y-a.y);return[(b.x-a.x)/n,(b.y-a.y)/n];},p=run("ent:line_2"),q=run("ent:line_3");return p[0]*q[0]+p[1]*q[1];})()'))<1e-8);
+  await evaluate(`${$('undo-btn')}.click()`);
+  await until('!documentMutationBusy && document.getElementById("status").textContent==="Undid document edit"','Line pair history');
+  assert.deepEqual(logicalSource(),square);await evaluate(`${$('status')}.textContent=""`);await change('constraint-kind','horizontal');
+  checks.push('two lines picked on the canvas become parallel, square or equal in length; Undo restores them');
   await select('ent:line_2_b',false);assert.equal(await evaluate(`${$('corner-target')}.value`),'ent:line_2_b');
   const input=async value=>evaluate(`${$('corner-radius')}.value=${JSON.stringify(value)};${$('corner-radius')}.dispatchEvent(new Event("input",{bubbles:true}))`);
   await input('40 mm');await evaluate(`${$('sketch-corner-form')}.requestSubmit()`);
