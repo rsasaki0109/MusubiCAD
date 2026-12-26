@@ -1,0 +1,298 @@
+//! ADR-128 independent physical, source, refusal and history acceptance
+//! (integration test: requires OCCT).
+use opencad_ai::{DesignPatch, PatchOperation};
+use opencad_core::{DocumentId, DocumentMetadata};
+use opencad_desktop::editor::*;
+use opencad_feature::FeatureRegistry;
+use opencad_file::{apply_patch_to_document, document_design_state, DocumentHistory, OcadDocument};
+use opencad_geometry::{GeometryKernel, MassProperties};
+use opencad_kernel_occt::OcctGeometryKernel;
+use std::f64::consts::PI;
+use ExtrudeMode::{Cut, Join, NewBody};
+
+/// Outlines on XY and on planes 15 mm and 40 mm above it, without a body.
+fn fixture_with(change: impl Fn(&str) -> String) -> OcadDocument {
+    let mut doc = OcadDocument::new(DocumentMetadata::new(
+        DocumentId::new("doc:extrude_steps").unwrap(),
+        "Steps",
+    ));
+    let text = change(include_str!(
+        "../../../examples/agent/create_native_loft_sections_patch.json"
+    ));
+    let patch: DesignPatch = serde_json::from_str(&text).unwrap();
+    apply_patch_to_document(&mut doc, &patch).unwrap();
+    doc
+}
+
+fn fixture() -> OcadDocument {
+    fixture_with(str::to_owned)
+}
+
+fn extrude(outline: &str, length: &str, mode: ExtrudeMode) -> FeatureEdit {
+    FeatureEdit::CreateExtrude {
+        id: format!(
+            "feature:{outline}_{}",
+            if mode == Cut { "cut" } else { "add" }
+        ),
+        name: format!("Extruded {outline}"),
+        sketch_feature: format!("feature:{outline}"),
+        profile_ref: format!("sketch:{outline}/profile:outer"),
+        length_expr: length.into(),
+        mode,
+    }
+}
+
+/// The form lists profiles by ID, not by reference; use what it lists.
+fn listed(doc: &OcadDocument, mut edit: FeatureEdit) -> FeatureEdit {
+    if let FeatureEdit::CreateExtrude {
+        sketch_feature,
+        profile_ref,
+        ..
+    } = &mut edit
+    {
+        let tree = feature_tree(doc).unwrap();
+        let row = tree.rows.iter().find(|r| &r.id == sketch_feature).unwrap();
+        *profile_ref = row.closed_profiles[0].clone();
+    }
+    edit
+}
+
+fn plan(doc: &OcadDocument, edit: FeatureEdit) -> opencad_core::Result<FeatureEditPlan> {
+    let revision = feature_tree(doc).unwrap().revision;
+    plan_feature_edit_with_kernel(
+        doc,
+        &revision,
+        listed(doc, edit),
+        &OcctGeometryKernel::new(),
+    )
+}
+
+fn apply(doc: &mut OcadDocument, history: &mut DocumentHistory, edit: FeatureEdit) {
+    let (revision, edit) = (feature_tree(doc).unwrap().revision, listed(doc, edit));
+    apply_feature_edit_with_kernel(doc, &revision, edit, history, &OcctGeometryKernel::new())
+        .unwrap();
+}
+
+fn mass(doc: &OcadDocument) -> MassProperties {
+    let kernel = OcctGeometryKernel::new();
+    let mut model = doc.clone().into_part_model();
+    model
+        .regenerate(
+            &kernel,
+            &FeatureRegistry::with_defaults(),
+            Some(&doc.parameters),
+            Some(&doc.semantic_refs),
+        )
+        .unwrap();
+    kernel
+        .mass_properties(model.active_body().unwrap(), 1.)
+        .unwrap()
+}
+
+fn near(actual: f64, wanted: f64) {
+    assert!(
+        (actual - wanted).abs() <= wanted.abs() * 1e-7 + 1e-6,
+        "{actual} instead of {wanted}"
+    );
+}
+
+#[test]
+fn a_boss_a_pocket_and_a_hole_have_their_volume_and_place() {
+    let mut doc = fixture();
+    let mut history = DocumentHistory::default();
+    let first = plan(&doc, extrude("block_low", "mid_height", NewBody)).unwrap();
+    assert!(first.combination.is_none());
+    apply(
+        &mut doc,
+        &mut history,
+        extrude("block_low", "mid_height", NewBody),
+    );
+
+    // The boss stands on the block, so nothing overlaps.
+    let boss = extrude("block_mid", "10 mm", Join);
+    let reviewed = plan(&doc, boss.clone()).unwrap();
+    let combined = reviewed.combination.unwrap();
+    assert_eq!(combined.target_feature, "feature:block_low_add");
+    assert_eq!(combined.target_name, "Extruded block_low");
+    near(combined.changed_volume_m3 * 1e9, 24. * 20. * 10.);
+    let before = document_design_state(&doc);
+    apply(&mut doc, &mut history, boss);
+    let boss_state = document_design_state(&doc);
+    near(mass(&doc).volume_m3 * 1e9, 18000. + 4800.);
+
+    // From the plane at 15 mm the cut runs down into the block; the boss above
+    // keeps its material, which only the centre of mass can tell.
+    apply(&mut doc, &mut history, extrude("bore_mid", "6 mm", Cut));
+    let (measured, pocket) = (mass(&doc), 25. * PI * 6.);
+    let volume = 22800. - pocket;
+    near(measured.volume_m3 * 1e9, volume);
+    for (axis, moment) in [
+        (0, 4800. * 2. - pocket * 2.),
+        (1, 4800. - pocket),
+        (2, 18000. * 7.5 + 4800. * 20. - pocket * 12.),
+    ] {
+        near(measured.center_of_mass[axis] * 1e3, moment / volume);
+    }
+
+    // From XY the cut runs up. It takes less than its own volume here, because
+    // it passes through the pocket (whole inside it) and out of the 15 mm block
+    // into the 24 x 20 mm boss.
+    let hole = plan(&doc, extrude("bore_low", "60 mm", Cut)).unwrap();
+    let hole = hole.combination.unwrap();
+    near(hole.extrude_volume_m3 * 1e9, 64. * PI * 60.);
+    near(hole.changed_volume_m3 * 1e9, 64. * PI * 25. - pocket);
+
+    // Parameters keep driving the finished part.
+    let patch = DesignPatch::new(vec![PatchOperation::SetParameter {
+        id: "param:mid_height".into(),
+        expr: "20 mm".into(),
+    }]);
+    let mut taller = doc.clone();
+    apply_patch_to_document(&mut taller, &patch).unwrap();
+    near(mass(&taller).volume_m3 * 1e9, 24000. + 4800. - pocket);
+
+    // Undo restores each step exactly.
+    for wanted in [&boss_state, &before] {
+        history.undo(&mut doc).unwrap();
+        assert_eq!(&document_design_state(&doc), wanted);
+    }
+}
+
+#[test]
+fn an_ellipse_can_be_cut_and_joined() {
+    let mut doc = fixture_with(|text| {
+        let mut patch: serde_json::Value = serde_json::from_str(text).unwrap();
+        for operation in patch["operations"].as_array_mut().unwrap() {
+            if operation["entity"]["id"] == "ent:mid_circle" {
+                operation["entity"] = serde_json::json!({
+                    "type": "ellipse", "id": "ent:mid_circle", "center": "ent:mid_center",
+                    "major_radius": "6 mm", "minor_radius": "4 mm", "axis_angle": "30 deg"
+                });
+            }
+        }
+        patch.to_string()
+    });
+    let mut history = DocumentHistory::default();
+    apply(
+        &mut doc,
+        &mut history,
+        extrude("block_low", "15 mm", NewBody),
+    );
+    let joined = plan(&doc, extrude("bore_mid", "5 mm", Join)).unwrap();
+    near(
+        joined.combination.unwrap().changed_volume_m3 * 1e9,
+        24. * PI * 5.,
+    );
+    apply(&mut doc, &mut history, extrude("bore_mid", "5 mm", Cut));
+    near(mass(&doc).volume_m3 * 1e9, 18000. - 24. * PI * 5.);
+}
+
+#[test]
+fn useless_or_broken_combinations_are_refused_without_a_change() {
+    let mut doc = fixture();
+    let refused = |doc: &OcadDocument, edit: FeatureEdit, reason: &str| {
+        let error = plan(doc, edit).unwrap_err().to_string();
+        assert!(error.contains(reason), "{error}");
+    };
+    refused(&doc, extrude("block_low", "5 mm", Join), "no body yet");
+    refused(&doc, extrude("block_low", "5 mm", Cut), "no body yet");
+    let mut history = DocumentHistory::default();
+    apply(
+        &mut doc,
+        &mut history,
+        extrude("block_low", "15 mm", NewBody),
+    );
+    let (state, past) = (document_design_state(&doc), history.clone());
+    // 25 mm above the block.
+    refused(&doc, extrude("block_top", "5 mm", Join), "not one solid");
+    refused(
+        &doc,
+        extrude("block_top", "5 mm", Cut),
+        "along the plane's direction",
+    );
+    // Inside the block, and the whole block.
+    refused(
+        &doc,
+        extrude("bore_low", "5 mm", Join),
+        "not change the body",
+    );
+    refused(&doc, extrude("block_low", "15 mm", Cut), "not one solid");
+    refused(&doc, extrude("bore_low", "0 mm", Cut), "positive");
+    refused(&doc, extrude("bore_low", "5", Cut), "explicit units");
+    let revision = feature_tree(&doc).unwrap().revision;
+    let kernel = OcctGeometryKernel::new();
+    for (revision, edit) in [
+        ("stale", listed(&doc, extrude("bore_low", "5 mm", Cut))),
+        (&*revision, extrude("bore_low", "5 mm", Cut)),
+    ] {
+        let edit = match edit {
+            FeatureEdit::CreateExtrude {
+                id,
+                name,
+                sketch_feature,
+                length_expr,
+                mode,
+                profile_ref,
+            } => FeatureEdit::CreateExtrude {
+                profile_ref: if revision == "stale" {
+                    profile_ref
+                } else {
+                    "profile:absent".into()
+                },
+                id,
+                name,
+                sketch_feature,
+                length_expr,
+                mode,
+            },
+            other => other,
+        };
+        assert!(
+            apply_feature_edit_with_kernel(&mut doc, revision, edit, &mut history, &kernel)
+                .is_err()
+        );
+    }
+    assert_eq!(document_design_state(&doc), state);
+    assert_eq!(history, past);
+}
+
+#[test]
+fn a_cut_that_splits_the_body_is_refused() {
+    // The middle outline becomes a slot, 4 mm wide and longer than the block.
+    let mut doc = fixture_with(|text| {
+        text.replace("\"-10 mm\"", "\"-2 mm\"")
+            .replace("\"14 mm\"", "\"2 mm\"")
+            .replace("\"-9 mm\"", "\"-20 mm\"")
+            .replace("\"11 mm\"", "\"20 mm\"")
+    });
+    let mut history = DocumentHistory::default();
+    apply(
+        &mut doc,
+        &mut history,
+        extrude("block_low", "15 mm", NewBody),
+    );
+    let error = plan(&doc, extrude("block_mid", "15 mm", Cut)).unwrap_err();
+    assert!(error.to_string().contains("not one solid"), "{error}");
+    let groove = plan(&doc, extrude("block_mid", "5 mm", Cut)).unwrap();
+    near(
+        groove.combination.unwrap().changed_volume_m3 * 1e9,
+        4. * 30. * 5.,
+    );
+}
+
+#[test]
+fn the_mode_is_optional_and_checked() {
+    let old = serde_json::json!({"operation": "create_extrude", "id": "feature:a", "name": "A",
+        "sketch_feature": "feature:b", "profile_ref": "p", "length_expr": "5 mm"});
+    let edit: FeatureEdit = serde_json::from_value(old.clone()).unwrap();
+    assert!(matches!(
+        edit,
+        FeatureEdit::CreateExtrude { mode: NewBody, .. }
+    ));
+    assert_eq!(serde_json::to_value(&edit).unwrap(), old);
+    for (mode, valid) in [("join", true), ("cut", true), ("intersect", false)] {
+        let mut value = old.clone();
+        value["mode"] = mode.into();
+        assert_eq!(serde_json::from_value::<FeatureEdit>(value).is_ok(), valid);
+    }
+}

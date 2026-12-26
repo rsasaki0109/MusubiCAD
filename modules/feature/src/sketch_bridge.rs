@@ -76,7 +76,9 @@ pub fn extrude_direction_for_operation(
     Ok(direction)
 }
 
-fn uses_face_local_workplane(sketch: &Sketch) -> bool {
+/// Whether a cut from this sketch runs against its plane's normal. Cuts from
+/// global planes run along it.
+pub fn uses_face_local_workplane(sketch: &Sketch) -> bool {
     matches!(
         sketch.workplane,
         Workplane::FaceRef { .. } | Workplane::DatumPlane { .. } | Workplane::Custom { .. }

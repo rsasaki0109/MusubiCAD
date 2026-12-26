@@ -1,0 +1,37 @@
+{
+  "source": "examples/native_loft_sections.ocad.d",
+  "instructions": "Copy the source to a disposable part. Query list_features before every edit, call plan_feature_edit, review the target body and the changed volume, then apply_feature_edit with the returned history.",
+  "edits": [
+    {
+      "operation": "create_extrude",
+      "id": "feature:block",
+      "name": "Block",
+      "sketch_feature": "feature:block_low",
+      "profile_ref": "profile:loop:0",
+      "length_expr": "mid_height"
+    },
+    {
+      "operation": "create_extrude",
+      "id": "feature:boss",
+      "name": "Boss",
+      "sketch_feature": "feature:block_mid",
+      "profile_ref": "profile:loop:0",
+      "length_expr": "10 mm",
+      "mode": "join"
+    },
+    {
+      "operation": "create_extrude",
+      "id": "feature:bore",
+      "name": "Bore",
+      "sketch_feature": "feature:bore_top",
+      "profile_ref": "profile:circle:ent:top_circle",
+      "length_expr": "30 mm",
+      "mode": "cut"
+    }
+  ],
+  "expected_volumes_mm3": [
+    18000,
+    22800,
+    20490.929301
+  ]
+}

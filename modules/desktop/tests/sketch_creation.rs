@@ -254,6 +254,7 @@ fn physical<K: GeometryKernel>(kernel: &K) {
             sketch_feature: create.feature_id.clone(),
             profile_ref: profile,
             length_expr: "6 mm".into(),
+            mode: Default::default(),
         };
         apply_feature_edit_with_kernel(&mut doc, &tree.revision, edit, &mut history, kernel)
             .unwrap();

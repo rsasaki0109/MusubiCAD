@@ -111,6 +111,7 @@ fn fixture<K: GeometryKernel>(kernel: &K, plane: GlobalPlane, tilted: bool) -> O
             sketch_feature: "feature:sketch_new_1".into(),
             profile_ref: "profile:circle:ent:disc".into(),
             length_expr: "6 mm".into(),
+            mode: Default::default(),
         },
         &mut history,
         kernel,

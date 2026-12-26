@@ -37,7 +37,15 @@ pub struct FeatureRow {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FeatureTree {
     pub revision: String,
+    /// Unused feature ID for the next `create_extrude`.
+    pub suggested_extrude_id: String,
     pub rows: Vec<FeatureRow>,
+}
+
+pub use crate::loft_creation::LoftMode as ExtrudeMode;
+
+fn is_new_body(mode: &ExtrudeMode) -> bool {
+    *mode == ExtrudeMode::NewBody
 }
 
 /// Transport intent, not persisted source. Unknown fields refuse rather than
@@ -51,6 +59,9 @@ pub enum FeatureEdit {
         sketch_feature: String,
         profile_ref: String,
         length_expr: String,
+        /// Joins and cuts use the part's current body (ADR-128).
+        #[serde(default, skip_serializing_if = "is_new_body")]
+        mode: ExtrudeMode,
     },
     SetExpression {
         id: String,
@@ -81,6 +92,19 @@ pub struct FeatureEditPlan {
     pub edit: FeatureEdit,
     pub patch: DesignPatch,
     pub evidence: EditorEvidence,
+    /// Present for extrusions that join or cut the current body.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub combination: Option<ExtrudeCombination>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExtrudeCombination {
+    pub target_feature: String,
+    pub target_name: String,
+    /// Volume of the extrusion alone.
+    pub extrude_volume_m3: f64,
+    /// Volume added to or removed from the part.
+    pub changed_volume_m3: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -179,6 +203,7 @@ pub fn feature_tree(doc: &OcadDocument) -> Result<FeatureTree> {
     }
     Ok(FeatureTree {
         revision: design_state_revision(&document_design_state(doc))?,
+        suggested_extrude_id: crate::edge_creation::free_feature_id(doc, "extrude")?,
         rows,
     })
 }
@@ -213,13 +238,83 @@ fn admitted_length(doc: &OcadDocument, expr: &str) -> Result<f64> {
     Ok(value)
 }
 
-fn edit_patch(doc: &OcadDocument, revision: &str, edit: &FeatureEdit) -> Result<DesignPatch> {
+/// The new-body extrusion of an admitted profile, and its length in metres.
+fn admitted_extrude(
+    doc: &OcadDocument,
+    tree: &FeatureTree,
+    sketch_feature: &str,
+    profile_ref: &str,
+    length_expr: &str,
+) -> Result<(ExtrudeFeature, f64)> {
+    if !tree
+        .rows
+        .iter()
+        .any(|r| r.id == sketch_feature && r.closed_profiles.iter().any(|p| p == profile_ref))
+    {
+        return Err(OpenCadError::validation(
+            "creation requires an admitted authored closed sketch profile",
+        ));
+    }
+    let length = admitted_length(doc, length_expr)?;
+    let mut def = ExtrudeFeature::boss(
+        sketch_feature,
+        profile_ref,
+        ExtrudeExtent::Distance {
+            length: Length::from_meters(length),
+        },
+    );
+    def.length_expr = Some(length_expr.into());
+    Ok((def, length))
+}
+
+fn current_tree(doc: &OcadDocument, revision: &str) -> Result<FeatureTree> {
     let tree = feature_tree(doc)?;
     if tree.revision != revision {
         return Err(OpenCadError::validation(
             "stale feature editor revision; refresh before editing",
         ));
     }
+    Ok(tree)
+}
+
+/// Plan an extrusion that joins or cuts the current body; `None` for other edits.
+fn combined_plan<K: GeometryKernel>(
+    doc: &OcadDocument,
+    revision: &str,
+    edit: &FeatureEdit,
+    kernel: &K,
+) -> Result<Option<FeatureEditPlan>> {
+    let FeatureEdit::CreateExtrude {
+        id,
+        name,
+        sketch_feature,
+        profile_ref,
+        length_expr,
+        mode: mode @ (ExtrudeMode::Join | ExtrudeMode::Cut),
+    } = edit
+    else {
+        return Ok(None);
+    };
+    let tree = current_tree(doc, revision)?;
+    let (def, length) = admitted_extrude(doc, &tree, sketch_feature, profile_ref, length_expr)?;
+    let ((target_feature, target_name), solid) =
+        crate::extrude_combination::combine(doc, kernel, (id, name), *mode, (&def, length))?;
+    Ok(Some(FeatureEditPlan {
+        revision: revision.into(),
+        edit: edit.clone(),
+        patch: solid.patch,
+        evidence: solid.evidence,
+        combination: Some(ExtrudeCombination {
+            target_feature,
+            target_name,
+            extrude_volume_m3: solid.own_volume,
+            changed_volume_m3: solid.changed_volume,
+        }),
+    }))
+}
+
+fn edit_patch(doc: &OcadDocument, revision: &str, edit: &FeatureEdit) -> Result<DesignPatch> {
+    let tree = current_tree(doc, revision)?;
     let operation = match edit {
         FeatureEdit::CreateExtrude {
             id,
@@ -227,25 +322,10 @@ fn edit_patch(doc: &OcadDocument, revision: &str, edit: &FeatureEdit) -> Result<
             sketch_feature,
             profile_ref,
             length_expr,
+            // Combining bodies needs the kernel: see `combined_plan`.
+            mode: _,
         } => {
-            if !tree
-                .rows
-                .iter()
-                .any(|r| &r.id == sketch_feature && r.closed_profiles.contains(profile_ref))
-            {
-                return Err(OpenCadError::validation(
-                    "creation requires an admitted authored closed sketch profile",
-                ));
-            }
-            let length = admitted_length(doc, length_expr)?;
-            let mut def = ExtrudeFeature::boss(
-                sketch_feature,
-                profile_ref,
-                ExtrudeExtent::Distance {
-                    length: Length::from_meters(length),
-                },
-            );
-            def.length_expr = Some(length_expr.clone());
+            let (def, _) = admitted_extrude(doc, &tree, sketch_feature, profile_ref, length_expr)?;
             PatchOperation::AddFeature {
                 node: FeatureNode::new(id, name, FeatureDefinition::Extrude(def)),
                 position: FeaturePosition::end(),
@@ -361,6 +441,9 @@ pub fn plan_feature_edit_with_kernel<K: GeometryKernel>(
     edit: FeatureEdit,
     kernel: &K,
 ) -> Result<FeatureEditPlan> {
+    if let Some(plan) = combined_plan(doc, revision, &edit, kernel)? {
+        return Ok(plan);
+    }
     let patch = edit_patch(doc, revision, &edit)?;
     let dry_run = opencad_file::dry_run_patch_document(doc, &patch);
     opencad_ai::ensure_patch_valid(&dry_run)?;
@@ -375,6 +458,7 @@ pub fn plan_feature_edit_with_kernel<K: GeometryKernel>(
                 bounds_size_m: None,
                 regenerated: Vec::new(),
             },
+            combination: None,
         });
     }
 
@@ -386,6 +470,7 @@ pub fn plan_feature_edit_with_kernel<K: GeometryKernel>(
         edit,
         patch,
         evidence,
+        combination: None,
     })
 }
 

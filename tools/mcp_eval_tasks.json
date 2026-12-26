@@ -2483,6 +2483,36 @@
       "expected_volume_mm3": 6787.090999
     },
     {
+      "id": "create_native_extrudes",
+      "category": "desktop",
+      "source": "examples/native_loft_sections.ocad.d",
+      "document": "native_loft_sections.ocad.d",
+      "prompt": "For the part at {document}, use list_features, plan_feature_edit and apply_feature_edit three times. First extrude the outline of feature:block_low by the parameter mid_height as a new body with ID feature:block. Then extrude the outline of feature:block_mid by 10 mm and join it, with ID feature:boss. Then cut the outline of feature:bore_top 30 mm deep, with ID feature:bore. Name them Block, Boss and Bore. Preserve every existing sketch, feature and parameter. Review each step first.",
+      "expected_native_extrude": {
+        "extrudes": [
+          {
+            "feature_id": "feature:block",
+            "outline": "block_low",
+            "mode": "new_body",
+            "length_expr": "mid_height"
+          },
+          {
+            "feature_id": "feature:boss",
+            "outline": "block_mid",
+            "mode": "join",
+            "length_expr": "10 mm"
+          },
+          {
+            "feature_id": "feature:bore",
+            "outline": "bore_top",
+            "mode": "cut",
+            "length_expr": "30 mm"
+          }
+        ]
+      },
+      "expected_volume_mm3": 20490.929301
+    },
+    {
       "id": "edit_physical_rectangular_revolve",
       "source": "examples/physical_rectangular_revolve.ocad.d",
       "document": "associated_revolve.ocad.d",

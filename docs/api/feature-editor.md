@@ -1,10 +1,11 @@
 # Verified feature-tree editor
 
-MCAD-P14-002 implements the first part editor under ADR-058. Open a **copy** of
+MCAD-P14-002 implements the first part editor under ADR-058; MCAD-P17-029 adds join and cut
+([ADR-128](../adr/ADR-128-reviewed-extrude-join-and-cut.md)). Open a **copy** of
 `examples/cubic_plate.ocad.d` in the Tauri desktop. Feature rows show source IDs,
 names, suppression and admitted dimension expressions. The creation form selects
-an existing authored closed sketch profile and creates a NewBody distance
-extrusion. Enter explicit units, for example `10 mm`, or length parameter names.
+an existing authored closed sketch profile and creates a distance extrusion as
+a new body, or joined to or cut from the current body. Enter explicit units, for example `10 mm`, or length parameter names.
 Review dimension, creation, move or suppression, inspect the exact requested
 change and resulting volume, then Apply. Cancel and preview do not write source.
 Undo/redo share opaque backend history with parameter edits.
@@ -17,7 +18,7 @@ Undo/redo share opaque backend history with parameter edits.
 | `plan_feature_edit_cmd` | `opencad.plan_feature_edit` | `plan_feature_edit` |
 | `apply_feature_edit_cmd` | `opencad.apply_feature_edit` | `apply_feature_edit` |
 
-Listing takes `{path}` and returns `{revision, rows}`. Plan/apply take
+Listing takes `{path}` and returns `{revision, suggested_extrude_id, rows}`. Plan/apply take
 `{path, revision, edit}`; apply optionally accepts `history` and returns
 `{tree, history, evidence}`. `history.history` is the opaque value for the next
 command; clients consume only `can_undo`/`can_redo`. Do not modify snapshots.
@@ -27,6 +28,17 @@ command; clients consume only `can_undo`/`can_redo`. Do not modify snapshots.
 ```json
 {"operation":"create_extrude","id":"feature:second","name":"Second prism","sketch_feature":"feature:cubic_sketch","profile_ref":"profile:bezier:ent:cubic","length_expr":"12 mm"}
 ```
+
+```json
+{"operation":"create_extrude","id":"feature:bore","name":"Bore","sketch_feature":"feature:bore_top","profile_ref":"profile:circle:ent:top_circle","length_expr":"30 mm","mode":"cut"}
+```
+
+`mode` is `new_body` (default), `join` or `cut`. Join and cut use the part's
+current body, which is the last one built. Their plan also returns `combination`:
+`target_feature`, `target_name`, `extrude_volume_m3` for the extrusion alone and
+`changed_volume_m3` for the volume added or removed. An extrusion leaves its plane
+along the normal. A cut does the same from XY, XZ and YZ, but runs against the
+normal from a custom or datum plane.
 
 ```json
 {"operation":"set_expression","id":"feature:second","field":"length_expr","expr":"10 mm"}
@@ -54,7 +66,11 @@ or network collaboration is introduced.
 ## Scope and limitations
 
 - Creation: existing **authored** closed sketch, normal positive Distance
-  extrusion, NewBody only. Stable profile IDs come from backend discovery.
+  extrusion. Stable profile IDs come from backend discovery.
+- Join and cut refuse when nothing would change, when the result is not one
+  solid, for closed cubic outlines and for sketches on body faces. There is no
+  through-all length, reversed direction or choice of another body. They need
+  native OCCT.
 - Editing: distance extrusion length; distance hole/standard-hole depth; fillet
   radius; chamfer distance; linear pattern spacing; shell thickness. Fields with
   stored numbers show an explicit mm expression. Other definitions remain visible
@@ -77,6 +93,11 @@ or network collaboration is introduced.
   separate ecosystem work.
 
 ## Evidence
+
+The [extrude steps example](../../examples/native_extrude_steps.md) builds a block
+with a boss and a bore; its regressions are
+`cargo test -p opencad-desktop --test extrude_combination` and
+`python tools/test_native_extrude_mcp.py --musubicad target/debug/musubicad`.
 
 `examples/agent/feature_tree_edit.json` gives a reproducible four-operation
 workflow. With a=b=40 mm, the closed cubic area is `3ab/20 = 240 mm²` and the

@@ -4,6 +4,7 @@ pub mod chamfer_creation;
 mod edge_creation;
 pub mod editor;
 pub mod export;
+mod extrude_combination;
 pub mod fillet_creation;
 pub mod fixture;
 pub mod hole_creation;
@@ -35,8 +36,8 @@ pub mod template;
 pub mod viewport;
 
 pub use editor::{
-    apply_document_feature_edit, list_document_features, plan_document_feature_edit, FeatureEdit,
-    FeatureEditPlan, FeatureEditResult, FeatureTree,
+    apply_document_feature_edit, list_document_features, plan_document_feature_edit,
+    ExtrudeCombination, ExtrudeMode, FeatureEdit, FeatureEditPlan, FeatureEditResult, FeatureTree,
 };
 pub use export::{export_stl_document, ExportSummary};
 pub use inspect::{inspect_document, DocumentInspect};

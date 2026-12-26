@@ -28,6 +28,10 @@ lines and arcs share points. The UI picks a nearby point from the backend's
 catalogue and rounds other clicks to a grid; the backend resolves the point and
 decides whether the arc may use it.
 
+P17-029 / [ADR-128](../adr/ADR-128-reviewed-extrude-join-and-cut.md) lets the
+feature editor join and cut extrusions. `extrude_combination` predicts the
+extrusion alone and hands it to `predicted_solid`, which loft and sweep share.
+
 P17-015 / [ADR-125](../adr/ADR-125-reviewed-native-sweep-controls.md) adds sweep
 controls. `opencad_geometry::SweepShape` predicts the exact solid and refuses paths
 the kernel would build wrongly, for every sweep feature
