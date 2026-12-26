@@ -142,6 +142,10 @@ def exercise(binary,root,case):
                     row=next(r for r in result['state']['sketches'] if r['source']['id']==create['sketch_id']);found=next(c for c in row['source']['constraints'] if c['id']=='con:pair')
                     assert found['type']=={'angle':'directed_angle'}.get(kind,kind.removesuffix('_length')),found
                 assert digest(part)==stable
+            for item,error in [({'operation':'midpoint','point':'ent:box_p2','line':'ent:box_e0'},False),({'operation':'midpoint','point':'ent:box_p1','line':'ent:box_e0'},True),({'operation':'symmetric','a':'ent:box_p2','b':'ent:box_p3','line':'ent:guide'},False),({'operation':'symmetric','a':'ent:box_p2','b':'ent:box_p2','line':'ent:guide'},True)]:
+                request=corner([{**item,'id':'con:pair'}])[1];result=mcp.tool('plan_sketch_edit',request,error=error)
+                assert error or result==agent.call('opencad.plan_sketch_edit',request)['result']
+                assert digest(part)==stable
             form={'operation':'round_corner','id':'ent:round_1','corner':'ent:box_p1','radius':'4 mm'}
             before=digest(part)
             for bad in [{**form,'radius':'20 mm'},{**form,'corner':'ent:a'},{**form,'extra':1}]:

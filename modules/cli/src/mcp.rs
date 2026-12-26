@@ -710,6 +710,8 @@ fn sketch_edit_schema() -> Value {
         ("perpendicular", vec!["id", "a", "b"], vec![]),
         ("equal_length", vec!["id", "a", "b"], vec![]),
         ("equal_radius", vec!["id", "a", "b"], vec![]),
+        ("midpoint", vec!["id", "point", "line"], vec![]),
+        ("symmetric", vec!["id", "a", "b", "line"], vec![]),
         ("angle", vec!["id", "a", "b", "expr"], vec![]),
         ("round_corner", vec!["id", "corner", "radius"], vec![]),
         ("remove_constraint", vec!["id"], vec![]),

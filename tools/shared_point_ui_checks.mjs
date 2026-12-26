@@ -134,6 +134,24 @@ export async function checkSharedPoints({evaluate,until,source,logicalSource,par
   await until('!documentMutationBusy && document.getElementById("status").textContent==="Undid document edit"','Angle history');
   assert.deepEqual(logicalSource(),square);await evaluate(`${$('status')}.textContent=""`);await change('constraint-kind','horizontal');
   checks.push('two lines picked on the canvas become parallel, square, equal in length or angled; Undo restores them');
+  // The free end goes to the middle of the first line, or mirrors its start across the second line.
+  const first=drawn().find(e=>e.id==='ent:line_1'),targetsNow=()=>evaluate(`["constraint-kind","constraint-target-a","constraint-target-b","constraint-target-c"].map(id=>document.getElementById(id).value)`);
+  const offsets=`(()=>{const at=id=>sketchRow().solved.entities.find(e=>e.id===id),p=at("ent:line_3_b"),s=at(${JSON.stringify(first.start)}),e=at(${JSON.stringify(first.end)}),l=at("ent:line_2"),u=at(l.start),v=at(l.end),d=[v.x-u.x,v.y-u.y];return {middle:Math.hypot(p.x-(s.x+e.x)/2,p.y-(s.y+e.y)/2),mirror:Math.max(Math.abs((p.x-s.x)*d[0]+(p.y-s.y)*d[1]),Math.abs(((p.x+s.x)/2-u.x)*d[1]-((p.y+s.y)/2-u.y)*d[0]))/Math.hypot(...d)};})()`;
+  for(const [picks,wanted,key] of [[['ent:line_3_b','ent:line_1'],['midpoint','ent:line_3_b','ent:line_1',''],'middle'],[['ent:line_3_b',first.start,'ent:line_2'],['symmetric','ent:line_3_b',first.start,'ent:line_2'],'mirror']]) {
+    await change('constraint-kind','horizontal');
+    for(const [n,id] of picks.entries())await select(id,n>0);
+    assert.deepEqual(await targetsNow(),wanted);assert.equal(await evaluate(`${$('constraint-c-label')}.hidden`),key!=='mirror');
+    assert((await evaluate(offsets))[key]>.001);
+    await evaluate(`${$('sketch-constraint-form')}.requestSubmit()`);
+    await until('!sketchBusy && !document.getElementById("sketch-review").hidden',`${key} review`);await evaluate(`${$('sketch-apply')}.click()`);
+    await until('!sketchBusy && !documentMutationBusy && document.getElementById("status").textContent==="Applied verified sketch edit."',`${key} apply`);
+    assert((await evaluate(offsets))[key]<1e-8);
+    await evaluate(`${$('undo-btn')}.click()`);
+    await until('!documentMutationBusy && document.getElementById("status").textContent==="Undid document edit"',`${key} history`);
+    assert.deepEqual(logicalSource(),square);await evaluate(`${$('status')}.textContent=""`);
+  }
+  await change('constraint-kind','horizontal');
+  checks.push('points and a line picked on the canvas give a middle point or a mirrored pair; Undo restores them');
   await select('ent:line_2_b',false);assert.equal(await evaluate(`${$('corner-target')}.value`),'ent:line_2_b');
   const input=async value=>evaluate(`${$('corner-radius')}.value=${JSON.stringify(value)};${$('corner-radius')}.dispatchEvent(new Event("input",{bubbles:true}))`);
   await input('40 mm');await evaluate(`${$('sketch-corner-form')}.requestSubmit()`);
