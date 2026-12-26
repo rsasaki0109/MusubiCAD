@@ -84,6 +84,11 @@ export async function checkSelectedConstraints({evaluate,until,source,logicalSou
   await click('ent:a');await click('ent:b',true);await change('constraint-value','20 mm','input');await review(1);await apply();
   await click('ent:disc');assert.equal(await evaluate('document.getElementById("constraint-kind").value'),'radius');
   assert.deepEqual(await evaluate('Array.from(document.getElementById("constraint-target-a").options).map(o=>o.value)'),['','ent:disc']);
+  // A diameter of twice the radius gives the same disc, and stays chosen when the circle is clicked again.
+  await change('constraint-kind','diameter');await click('ent:disc');assert.equal(await evaluate('document.getElementById("constraint-kind").value'),'diameter');
+  await change('constraint-value','20 mm','input');await review(0);
+  assert.match(await evaluate('document.getElementById("sketch-effect").textContent'),/1884\.956 mm³/);
+  await change('constraint-kind','radius');
   await change('constraint-value','10 mm','input');await review(0);
   assert.match(await evaluate('document.getElementById("sketch-effect").textContent'),/1884\.956 mm³/);await apply();
   assert.deepEqual(sketch().entities,before['sketches.json'].sketches.find(s=>s.id===ids.sketch).entities);

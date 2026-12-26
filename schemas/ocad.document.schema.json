@@ -1975,6 +1975,18 @@
               "expr": { "type": "string" }
             }
           }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "point_on_line" } }
+          },
+          "then": {
+            "required": ["id", "point", "line"],
+            "properties": {
+              "point": { "type": "string", "pattern": "^ent:[a-zA-Z0-9_-]+$" },
+              "line": { "type": "string", "pattern": "^ent:[a-zA-Z0-9_-]+$" }
+            }
+          }
         }
       ]
     },

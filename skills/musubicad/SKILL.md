@@ -69,7 +69,8 @@ arcs must share end points and join smoothly (add `tangent` constraints; the lin
 turns to meet the arc). The `round_corner` sketch form replaces a corner of two
 lines with an arc; `parallel`, `perpendicular`, `equal_length` and
 `angle` (the angle seen between them) relate two lines, `equal_radius` two curves;
-`midpoint` and `symmetric` place points by a line.
+`point_on_line`, `midpoint` and `symmetric` place points by a line;
+`radius` and `diameter` size a circle.
 In patches, prefer the constraint `directed_angle` over `angle`. See `docs/api/sweep-creation.md`
 and `examples/agent/create_native_sweep.json`.
 

@@ -447,13 +447,15 @@ fn append_constraint_labels(
                     up,
                 });
             }
-            Constraint::Midpoint { line, .. }
+            Constraint::PointOnLine { line, .. }
+            | Constraint::Midpoint { line, .. }
             | Constraint::Symmetric { line, .. }
             | Constraint::Tangent { line, .. } => {
                 let Some((anchor, outward)) = line_anchor(sketch, &points, line, centroid) else {
                     continue;
                 };
                 let text = match constraint {
+                    Constraint::PointOnLine { .. } => "P",
                     Constraint::Midpoint { .. } => "M",
                     Constraint::Symmetric { .. } => "S",
                     _ => "T",

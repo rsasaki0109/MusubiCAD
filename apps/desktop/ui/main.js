@@ -1523,10 +1523,10 @@ function sketchSolveLabel(state) {
 }
 const LINE_PAIRS=["parallel","perpendicular","equal_length","angle"];
 function renderSketchConstraintControls(row) {
-  const kind=document.getElementById("constraint-kind").value,tangent=kind==="tangent",lines=LINE_PAIRS.includes(kind),radii=kind==="equal_radius",middle=kind==="midpoint",mirror=kind==="symmetric",pair=kind==="distance"||kind==="coincident"||tangent||lines||radii||middle||mirror,remove=kind==="remove_constraint";
+  const kind=document.getElementById("constraint-kind").value,tangent=kind==="tangent",lines=LINE_PAIRS.includes(kind),radii=kind==="equal_radius",middle=["midpoint","point_on_line"].includes(kind),mirror=kind==="symmetric",pair=kind==="distance"||kind==="coincident"||tangent||lines||radii||middle||mirror,remove=kind==="remove_constraint";
   const targets=row?.constraint_targets;
   const curves=[...targets?.circles??[],...targets?.arcs??[]];
-  const ids=remove?[]:(tangent||lines?targets?.lines:radii?curves:pair?targets?.points:kind==="radius"?targets?.circles:targets?.lines)??[];
+  const ids=remove?[]:(tangent||lines?targets?.lines:radii?curves:pair?targets?.points:["radius","diameter"].includes(kind)?targets?.circles:targets?.lines)??[];
   const label=id=>{
     const entity=row.solved.entities.find(e=>e.id===id);
     return entity?.type==="point"?`${id} · (${(entity.x*1000).toFixed(3)}, ${(entity.y*1000).toFixed(3)}) mm`:id;
@@ -1543,7 +1543,7 @@ function renderSketchConstraintControls(row) {
   document.getElementById("constraint-a-label").hidden=remove;
   document.getElementById("constraint-b-label").hidden=!pair;
   document.getElementById("constraint-c-label").hidden=!mirror;
-  document.getElementById("constraint-value-label").hidden=kind!=="distance"&&kind!=="radius";
+  document.getElementById("constraint-value-label").hidden=!["distance","radius","diameter"].includes(kind);
   document.getElementById("constraint-angle-label").hidden=kind!=="angle";
   document.getElementById("constraint-remove-label").hidden=!remove;
   document.getElementById("constraint-review").disabled=!row;
@@ -1554,7 +1554,7 @@ function selectSketchConstraintTarget(id,extend) {
   const old=[...sketchConstraintSelection];clearSketchDraft(true);
   const kind=document.getElementById("constraint-kind");
   const isLine=i=>targets.lines.includes(i),isCurve=i=>targets.circles.includes(i)||targets.arcs.includes(i),isPoint=i=>targets.points.includes(i);
-  const placed=["midpoint","symmetric"].includes(kind.value);
+  const placed=["point_on_line","midpoint","symmetric"].includes(kind.value);
   if((isLine(id)||isPoint(id))&&(placed||(extend&&old.some(isLine(id)?isPoint:isLine)))) {
     const all=[...old.filter(i=>i!==id),id],points=all.filter(isPoint).slice(-2),line=all.findLast(isLine)??"";
     if(!placed)kind.value=points.length>1?"symmetric":"midpoint";
@@ -1579,7 +1579,7 @@ function selectSketchConstraintTarget(id,extend) {
     document.getElementById("constraint-target-b").value=first?id:"";
     drawSketch();return;
   }
-  if(targets.circles.includes(id))kind.value="radius";
+  if(targets.circles.includes(id)){if(kind.value!=="diameter")kind.value="radius";}
   else if(targets.lines.includes(id)){if(!["horizontal","vertical"].includes(kind.value))kind.value="horizontal";}
   else if(targets.points.includes(id)){if(!["distance","coincident"].includes(kind.value))kind.value="distance";}
   else {clearSketchDraft();drawSketch();return;}
@@ -1853,12 +1853,12 @@ document.getElementById("sketch-constraint-form").addEventListener("submit",asyn
     if(!row.source.constraints.some(c=>c.id===form.id)){setStatus("Choose an existing constraint.");return;}
   }else {
     const mirror=document.getElementById("constraint-target-c").value;
-    if(!a||(operation==="symmetric"&&!mirror)||(["midpoint","symmetric","distance","coincident","tangent","equal_radius",...LINE_PAIRS].includes(operation)&&(!b||a===b))){setStatus("Choose the required distinct source targets.");return;}
+    if(!a||(operation==="symmetric"&&!mirror)||(["point_on_line","midpoint","symmetric","distance","coincident","tangent","equal_radius",...LINE_PAIRS].includes(operation)&&(!b||a===b))){setStatus("Choose the required distinct source targets.");return;}
     if(operation==="horizontal"||operation==="vertical")form.line=a;
     else if(operation==="tangent"){form.line=a;form.curve=b;}
-    else if(operation==="midpoint"){form.point=a;form.line=b;}
+    else if(operation==="midpoint"||operation==="point_on_line"){form.point=a;form.line=b;}
     else if(operation==="symmetric"){form.a=a;form.b=b;form.line=mirror;}
-    else if(operation==="radius"){form.target=a;form.expr=expr;}
+    else if(operation==="radius"||operation==="diameter"){form.target=a;form.expr=expr;}
     else {form.a=a;form.b=b;if(operation==="distance")form.expr=expr;if(operation==="angle")form.expr=document.getElementById("constraint-angle").value.trim();}
   }
   clearSketchDraft(true);document.getElementById("sketch-tool").value="select";drawSketch();
