@@ -1581,11 +1581,33 @@ function drawSketch(row = offsetControls.previewRow() ?? sketchRow()) {
   }
   document.getElementById("sketch-diagnostics").textContent=`${row.workplane_label} · origin ${row.resolved_frame.origin_m.map(v=>(v*1000).toFixed(3)).join(", ")} mm · ${sketchSolveLabel(row.solved.solve_state)} · ${(row.solved.profiles??[]).length} profiles · ${row.source.constraints.length} constraints. Arcs support pointer creation and construction selection; radius/angle field editing, cubic and stored rectangle-helper editing remain outside this form scope.`;
 }
+// An existing point close to the pointer is shared by lines and arcs; other
+// places round to the grid. The backend decides whether a point may be shared.
 function draftPoint(event) {
   const p=sketchCanvas.createSVGPoint(); p.x=event.clientX;p.y=event.clientY;const local=p.matrixTransform(sketchCanvas.getScreenCTM().inverse());
+  const x=local.x,y=-local.y,row=sketchRow(),tool=document.getElementById("sketch-tool").value;
+  if(tool==="line"||(tool==="arc"&&arcCenter)) {
+    let reach=Number(document.getElementById("sketch-span").value)/75,found=null;
+    for(const e of row?.solved.entities??[]) {
+      if(e.type!=="point"||!row.constraint_targets.points.includes(e.id))continue;
+      const distance=Math.hypot(e.x*1000-x,e.y*1000-y);
+      if(distance<=reach){reach=distance;found=e;}
+    }
+    if(found)return {x:`${(found.x*1000).toFixed(9)} mm`,y:`${(found.y*1000).toFixed(9)} mm`,point:found.id};
+  }
+  const step=Number(document.getElementById("sketch-grid").value);
+  const place=value=>Number.isFinite(step)&&step>0?Math.round(value/step)*step+0:value;
   // ViewBox coordinates explicitly labelled mm; the backend evaluates these unit-bearing form strings.
-  return {x:`${local.x.toFixed(3)} mm`,y:`${(-local.y).toFixed(3)} mm`};
+  return {x:`${place(x).toFixed(3)} mm`,y:`${place(y).toFixed(3)} mm`};
 }
+function markSharedPoint(p) {
+  document.getElementById("sketch-shared-point")?.remove();
+  if(!p?.point)return;
+  const e=document.createElementNS("http://www.w3.org/2000/svg","circle"),mm=value=>Number(value.split(" ")[0]);e.id="sketch-shared-point";
+  for(const [key,value] of Object.entries({cx:mm(p.x),cy:-mm(p.y),r:Number(document.getElementById("sketch-span").value)/75,class:"sketch-shared-point"}))e.setAttribute(key,String(value));
+  sketchCanvas.append(e);
+}
+const sharedNote=(...ends)=>{const ids=ends.filter(p=>p.point).map(p=>p.point);return ids.length?` Joined to ${ids.join(" and ")}.`:"";};
 sketchCanvas.addEventListener("click",event=> {
   if(documentMutationBusy||sketchBusy||!sketchRow())return;
   if(document.getElementById("sketch-tool").value==="offset") { offsetControls.add(event.target.dataset.sourceId); return; }
@@ -1630,9 +1652,10 @@ sketchCanvas.addEventListener("click",event=> {
     const used=new Set(sketchRow().source.entities.map(e=>e.id));let n=1;
     while(["","_center","_start","_end","_start_ray","_end_ray"].some(suffix=>used.has(`ent:arc_${n}${suffix}`)))n++;
     const id=`ent:arc_${n}`;
-    sketchDraft=[{operation:"arc",id,center_x:arcCenter.x,center_y:arcCenter.y,start_x:arcStart.x,start_y:arcStart.y,end_direction_x:p.x,end_direction_y:p.y,clockwise:document.getElementById("sketch-arc-direction").value==="cw",close_sector:document.getElementById("sketch-arc-sector").checked,construction:document.getElementById("sketch-construction").checked}];
+    sketchDraft=[{operation:"arc",id,center_x:arcCenter.x,center_y:arcCenter.y,...(arcStart.point?{start_point:arcStart.point}:{start_x:arcStart.x,start_y:arcStart.y}),...(p.point?{end_point:p.point}:{end_direction_x:p.x,end_direction_y:p.y}),clockwise:document.getElementById("sketch-arc-direction").value==="cw",close_sector:document.getElementById("sketch-arc-sector").checked,construction:document.getElementById("sketch-construction").checked}];
+    const shared=sharedNote(arcStart,p);
     drawArcDraft(arcCenter,arcStart,p);arcCenter=null;arcStart=null;
-    document.getElementById("sketch-id").value=id;setStatus("Arc drafted. Review before committing.");return;
+    document.getElementById("sketch-id").value=id;setStatus(`Arc drafted.${shared} Review before committing.`);return;
   }
   if(tool==="rectangle") {
     if(!rectangleStart) {
@@ -1668,10 +1691,13 @@ sketchCanvas.addEventListener("click",event=> {
   }
   if(tool==="line") {
     if(!lineStart){lineStart=p;setStatus("Choose line endpoint (local mm).");return;}
+    if(lineStart.x===p.x&&lineStart.y===p.y){clearSketchDraft();drawSketch();setStatus("Line refused: choose two different places.");return;}
     const source=sketchRow().source, used=new Set(source.entities.map(e=>e.id)); let n=1;while([`ent:line_${n}`,`ent:line_${n}_a`,`ent:line_${n}_b`].some(id=>used.has(id)))n++;
-    const id=`ent:line_${n}`; sketchDraft=[{operation:"point",id:id+"_a",...lineStart,create:true},{operation:"point",id:id+"_b",...p,create:true},{operation:"line",id,start:id+"_a",end:id+"_b",construction:document.getElementById("sketch-construction").checked}];lineStart=null;
-    drawLineDraft(sketchDraft[0], sketchDraft[1]);
-    document.getElementById("sketch-id").value=id;setStatus("Line drafted. Review before committing."); return;
+    const id=`ent:line_${n}`,start=lineStart,ends=[[start,"_a"],[p,"_b"]];
+    sketchDraft=[...ends.filter(([q])=>!q.point).map(([q,suffix])=>({operation:"point",id:id+suffix,x:q.x,y:q.y,create:true})),
+      {operation:"line",id,start:start.point??id+"_a",end:p.point??id+"_b",construction:document.getElementById("sketch-construction").checked}];lineStart=null;
+    drawLineDraft(start,p);
+    document.getElementById("sketch-id").value=id;setStatus(`Line drafted.${sharedNote(start,p)} Review before committing.`); return;
   }
   const id=event.target.dataset.sourceId;
   const source=sketchRow().source.entities.find(e=>e.id===id);
@@ -1691,6 +1717,7 @@ sketchCanvas.addEventListener("click",event=> {
 });
 sketchCanvas.addEventListener("pointermove", event=>{
   if(sketchBusy||documentMutationBusy)return;
+  if(sketchRow()&&["line","arc"].includes(document.getElementById("sketch-tool").value))markSharedPoint(draftPoint(event));
   if(lineStart)drawLineDraft(lineStart,draftPoint(event));
   if(circleStart)drawCircleDraft(circleStart,draftPoint(event));
   if(rectangleStart)drawRectangleDraft(rectangleStart,draftPoint(event));
@@ -1770,7 +1797,7 @@ document.getElementById("sketch-apply").addEventListener("click",async()=> {
   try {const result=await invoke("apply_sketch_edit_cmd",{path:reviewed.path,edit:reviewed.edit,history:documentHistoryState?.history??null});acceptDocumentHistory(result.history);await loadDocument(reviewed.path,{keepParamHistory:true});setStatus("Applied verified sketch edit.");}
   catch(error){setStatus(`Sketch refused: ${error}`);}finally{sketchBusy=false;documentMutationBusy=false;clearSketchDraft();drawSketch();}
 });
-["sketch-select","sketch-tool","sketch-span","sketch-arc-direction","sketch-arc-sector"].forEach(id=>document.getElementById(id).addEventListener("change",()=>{clearSketchDraft();drawSketch();}));
+["sketch-select","sketch-tool","sketch-span","sketch-grid","sketch-arc-direction","sketch-arc-sector"].forEach(id=>document.getElementById(id).addEventListener("change",()=>{clearSketchDraft();drawSketch();}));
 document.getElementById("sketch-form").addEventListener("input",()=>{clearSketchDraft();drawSketch();});
 document.getElementById("sketch-clear").addEventListener("click",()=>{clearSketchDraft();drawSketch();});
 document.addEventListener("keydown",event=>{

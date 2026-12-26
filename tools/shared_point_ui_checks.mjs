@@ -1,0 +1,79 @@
+// ADR-127 actual product canvas and unchanged real IPC on Linux and Windows:
+// a pipe path drawn with clicks only, then swept.
+import assert from 'node:assert/strict';
+import {cpSync, realpathSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+
+export async function checkSharedPoints({evaluate,until,source,logicalSource,partPath}) {
+  const checks=[], fixture=fileURLToPath(new URL('../examples/native_sweep_sketches.ocad.d',import.meta.url));
+  assert.notEqual(realpathSync(partPath),realpathSync(fixture));
+  await until('!documentMutationBusy && !featureBusy && !sketchBusy && !sketchCreateBusy && !planeControls.busy() && !sweepControls.busy()','Prior fixture idle');
+  cpSync(fixture,partPath,{recursive:true});
+  await evaluate('globalThis.__sharedLoaded=false;loadDocument(currentPath).then(()=>{globalThis.__sharedLoaded=true;})');
+  await until('globalThis.__sharedLoaded && featureTree?.rows.some(r=>r.id==="feature:corner") && !document.getElementById("sketch-new-review").disabled && document.getElementById("status").textContent.startsWith("Loaded ")','Path fixture loaded');
+  const $=id=>`document.getElementById(${JSON.stringify(id)})`;
+  const status=()=>evaluate(`${$('status')}.textContent`);
+  async function change(id,value) { await evaluate(`${$(id)}.value=${JSON.stringify(value)};${$(id)}.dispatchEvent(new Event("change",{bubbles:true}))`); }
+  async function pointer(x,y,type='click') {
+    await evaluate(`(()=>{const c=document.getElementById("sketch-canvas"),p=c.createSVGPoint();p.x=${x};p.y=${-y};const v=p.matrixTransform(c.getScreenCTM());c.dispatchEvent(new ${type==='click'?'MouseEvent':'PointerEvent'}(${JSON.stringify(type)},{bubbles:true,clientX:v.x,clientY:v.y}));})()`);
+  }
+  async function apply() {
+    const before=source();await evaluate(`${$('sketch-form')}.requestSubmit()`);
+    await until('!sketchBusy && !document.getElementById("sketch-review").hidden','Drawing review');assert.equal(source(),before);
+    await evaluate(`${$('sketch-apply')}.click()`);
+    await until('!sketchBusy && !documentMutationBusy && document.getElementById("status").textContent==="Applied verified sketch edit."','Drawing apply');
+  }
+  const ids=await evaluate('({sketch:sketchCreationState.suggested_sketch_id,feature:sketchCreationState.suggested_feature_id})');
+  await evaluate(`${$('sketch-new-name')}.value="Drawn path";${$('sketch-new-plane')}.value=Array.from(${$('sketch-new-plane')}.options).find(o=>o.textContent==="XZ").value;${$('sketch-new-form')}.requestSubmit()`);
+  await until('!sketchCreateBusy && !document.getElementById("sketch-new-preview").hidden','Path sketch review');
+  await evaluate(`${$('sketch-new-apply')}.click()`);
+  await until('!sketchCreateBusy && !documentMutationBusy && document.getElementById("status").textContent==="Created verified sketch."','Path sketch');
+  assert.equal(await evaluate(`${$('sketch-select')}.value`),ids.sketch);
+  await change('sketch-span','180');await change('sketch-grid','1');await evaluate(`${$('sketch-construction')}.checked=false`);
+  const drawn=()=>logicalSource()['sketches.json'].sketches.find(s=>s.id===ids.sketch).entities;
+
+  // Imprecise clicks round to the grid; the same place twice is no line.
+  await change('sketch-tool','line');await pointer(.2,-.2);await pointer(.1,-.1);
+  assert.match(await status(),/^Line refused/);assert.equal(await evaluate('sketchDraft'),null);
+  await pointer(.2,-.2);await pointer(.2,29.8);
+  assert.deepEqual((await evaluate('sketchDraft')).slice(0,2).map(p=>[p.x,p.y]),[['0.000 mm','0.000 mm'],['0.000 mm','30.000 mm']]);
+  await apply();
+  checks.push('imprecise canvas clicks round to the grid and a line without length refuses');
+
+  await change('sketch-arc-direction','cw');await evaluate(`${$('sketch-arc-sector')}.checked=false`);
+  await change('sketch-tool','arc');await pointer(20.2,29.8);await pointer(.9,30.8,'pointermove');
+  assert.equal(await evaluate('!!document.getElementById("sketch-shared-point")'),true);
+  await pointer(.9,30.8);await pointer(20.2,49.8,'pointermove');
+  assert.equal(await evaluate('!!document.getElementById("sketch-shared-point")'),false);
+  await pointer(20.2,49.8);
+  assert.match(await status(),/Joined to ent:line_1_b\./);
+  assert.deepEqual(await evaluate('sketchDraft'),[{operation:'arc',id:'ent:arc_1',center_x:'20.000 mm',center_y:'30.000 mm',start_point:'ent:line_1_b',end_direction_x:'20.000 mm',end_direction_y:'50.000 mm',clockwise:true,close_sector:false,construction:false}]);
+  await apply();assert.equal(drawn().length,6);
+  await change('sketch-tool','line');await pointer(20.5,50.4);await pointer(45.2,49.8);
+  assert.match(await status(),/Joined to ent:arc_1_end\./);
+  await apply();
+  assert.equal(drawn().length,8);assert.equal(drawn().find(e=>e.id==='ent:line_2').start,'ent:arc_1_end');
+  checks.push('a click near an existing end shows and shares that point for lines and arcs');
+
+  await until('!sweepControls.busy() && document.querySelectorAll("#sweep-choice option").length>0','Sweep choices');
+  await change('sweep-choice',JSON.stringify({sketch_feature:'feature:pipe',profile_ref:'sketch:pipe/profile:outer',path_sketch_feature:ids.feature}));
+  await evaluate(`${$('sweep-form')}.requestSubmit()`);
+  await until('!sweepControls.busy() && !document.getElementById("sweep-preview").hidden','Drawn sweep review');
+  assert.match(await evaluate(`${$('sweep-effect')}.textContent`),/86\.4159\d* mm long[\s\S]*6787\.09\d+ mm³/);
+  await evaluate(`${$('sweep-cancel')}.click()`);
+  checks.push('a path drawn with clicks only is offered for a sweep with the exact volume');
+
+  // An existing point off the arc is refused by the backend, not bent into place.
+  const before=source();
+  await change('sketch-tool','arc');await pointer(30,20);await pointer(45,50);await pointer(0,0);
+  await evaluate(`${$('sketch-form')}.requestSubmit()`);
+  await until('!sketchBusy && document.getElementById("status").textContent.startsWith("Sketch refused:")','Off-arc refusal');
+  assert.match(await status(),/mm away from the arc/);assert.equal(source(),before);
+  // With the grid off, places away from points stay as clicked.
+  await change('sketch-grid','0');await change('sketch-tool','line');await pointer(-30.4,-20.3);await pointer(-12.3,-7.4);
+  assert(Math.abs(parseFloat(await evaluate('sketchDraft[0].x'))+30.4)<.5);assert(!(await evaluate('sketchDraft')).slice(0,2).every(p=>/\.000 mm$/.test(p.x)&&/\.000 mm$/.test(p.y)));
+  await change('sketch-grid','1');assert.equal(await evaluate('sketchDraft'),null);assert.equal(source(),before);
+  await change('sketch-tool','select');await change('sketch-span','120');await change('sketch-arc-direction','ccw');
+  checks.push('an existing point off the arc refuses without changes and the grid can be turned off');
+  return checks;
+}

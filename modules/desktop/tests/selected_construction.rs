@@ -300,6 +300,8 @@ fn profile_families<K: GeometryKernel>(kernel: &K) {
                 start_y: "0 mm".into(),
                 end_direction_x: "-30 mm".into(),
                 end_direction_y: "10 mm".into(),
+                start_point: None,
+                end_point: None,
                 clockwise: false,
                 close_sector: true,
                 construction: true,

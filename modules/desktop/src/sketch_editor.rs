@@ -113,10 +113,22 @@ pub enum SketchForm {
         id: String,
         center_x: String,
         center_y: String,
+        /// Coordinates of a new start point; leave out with `start_point`.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
         start_x: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
         start_y: String,
+        /// Existing authored point to start from (ADR-127).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        start_point: Option<String>,
+        /// Direction of a new end point; leave out with `end_point`.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
         end_direction_x: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
         end_direction_y: String,
+        /// Existing authored point on the arc to end at (ADR-127).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_point: Option<String>,
         clockwise: bool,
         close_sector: bool,
         construction: bool,
@@ -637,6 +649,11 @@ fn sketch_patch(doc: &OcadDocument, edit: &SketchEdit) -> Result<DesignPatch> {
             if opencad_graph::eval_length_expr_strict(radius, &values)? <= 0.0 {
                 return Err(OpenCadError::validation("radius/distance must be positive"));
             }
+        }
+        if matches!(form, SketchForm::Line { start, end, .. } if start == end) {
+            return Err(OpenCadError::validation(
+                "a line needs two different end points",
+            ));
         }
         let entity = match form {
             SketchForm::Point { id, x, y, .. } => Some(SketchEntity::Point(PointEntity {

@@ -28,4 +28,9 @@ The sharp path is refused: the kernel would drop half of the pipe.
 python tools/test_native_sweep_mcp.py --musubicad target/debug/musubicad
 ```
 
+To draw such a path yourself, use Draw line and Draw arc on a new XZ sketch and
+start each piece at the end of the last one.
+[`agent/draw_joined_path.json`](agent/draw_joined_path.json) holds the same steps
+as typed requests.
+
 See the [API](../docs/api/sweep-creation.md) and ADR-125.

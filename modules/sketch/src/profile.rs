@@ -223,23 +223,25 @@ fn classify_chain(entity_ids: &[EntityId], lines: &[&ChainEdge]) -> ProfileKind 
             .or_insert(0) += 1;
     }
 
-    let start = lines
+    // Walk the chain: any segment may be stored against the walking direction.
+    let mut walk = entity_ids
         .iter()
-        .find(|l| entity_ids.first() == Some(&l.id))
-        .map(|l| l.start.as_str().to_string());
-
-    let end = entity_ids
-        .last()
-        .and_then(|id| lines.iter().find(|l| &l.id == id))
-        .map(|l| l.end.as_str().to_string());
-
-    if let (Some(s), Some(e)) = (start, end) {
-        if s == e && closes_with(entity_ids, lines) {
-            if point_visit_count.values().any(|&c| c > 2) {
-                return ProfileKind::SelfIntersecting;
+        .filter_map(|id| lines.iter().find(|l| &l.id == id));
+    let closed = walk.next().is_some_and(|first| {
+        let end = walk.fold(&first.end, |current, line| {
+            if &line.start == current {
+                &line.end
+            } else {
+                &line.start
             }
-            return ProfileKind::Closed;
+        });
+        end == &first.start
+    });
+    if closed && closes_with(entity_ids, lines) {
+        if point_visit_count.values().any(|&c| c > 2) {
+            return ProfileKind::SelfIntersecting;
         }
+        return ProfileKind::Closed;
     }
 
     if point_visit_count.values().any(|&c| c > 2) {
@@ -334,6 +336,25 @@ mod tests {
         assert_eq!(profiles.len(), 1);
         assert_eq!(profiles[0].kind, ProfileKind::Closed);
         assert_eq!(profiles[0].entity_ids.len(), 4);
+    }
+
+    /// Every segment, the last one included, may be stored in either direction.
+    #[test]
+    fn loops_close_whatever_the_stored_directions() {
+        let corners = ["ent:c0", "ent:c1", "ent:c2", "ent:c3"];
+        for flips in 0..16_u32 {
+            let side = |i: usize| {
+                let (a, b) = (corners[i], corners[(i + 1) % 4]);
+                let (a, b) = if flips >> i & 1 == 1 { (b, a) } else { (a, b) };
+                line(&format!("ent:e{i}"), a, b)
+            };
+            let closed: Vec<_> = (0..4).map(side).collect();
+            let profiles = detect_profiles(&closed).expect("detect");
+            assert_eq!(profiles.len(), 1);
+            assert_eq!(profiles[0].kind, ProfileKind::Closed, "{flips:04b}");
+            let profiles = detect_profiles(&closed[..3]).expect("detect");
+            assert!(profiles.iter().all(|p| !p.is_closed()), "{flips:04b}");
+        }
     }
 
     #[test]

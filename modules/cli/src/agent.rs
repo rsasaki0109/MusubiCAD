@@ -2374,6 +2374,55 @@ mod tests {
         assert_eq!(inspect().result.expect("report")["status"], "regenerated");
     }
 
+    /// ADR-127: the published example draws a path that a sweep can follow.
+    #[test]
+    fn the_joined_path_example_is_offered_for_a_sweep() {
+        let dir = tempdir().expect("tempdir");
+        let examples = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples");
+        let doc = read_ocad(format!("{examples}/native_sweep_sketches.ocad.d")).expect("read");
+        let path = dir.path().join("path.ocad.d");
+        write_expanded_dir(&path, &doc).expect("write");
+        let file = path.to_string_lossy().into_owned();
+        let call = |method: &str, extra: serde_json::Value| {
+            let mut params = extra;
+            params["path"] = file.clone().into();
+            let response = handle_agent_request(&patch_request(method, params));
+            assert!(response.error.is_none(), "{method}: {:?}", response.error);
+            response.result.expect("result")
+        };
+        let state = call("opencad.inspect_sketch_creation", serde_json::json!({}));
+        let sketch = state["suggested_sketch_id"].clone();
+        let owner = state["suggested_feature_id"].clone();
+        call(
+            "opencad.apply_sketch_create",
+            serde_json::json!({ "create": {
+                "document_id": state["document_id"], "revision": state["revision"],
+                "sketch_id": sketch, "feature_id": owner, "name": "Drawn path", "plane": "XZ"
+            }}),
+        );
+        let example = std::fs::read_to_string(format!("{examples}/agent/draw_joined_path.json"));
+        let example: serde_json::Value =
+            serde_json::from_str(&example.expect("example")).expect("json");
+        for operations in example["batches"].as_array().expect("batches") {
+            let state = call("opencad.inspect_sketches", serde_json::json!({}));
+            call(
+                "opencad.apply_sketch_edit",
+                serde_json::json!({ "edit": {
+                    "document_id": state["document_id"], "revision": state["revision"],
+                    "sketch_id": sketch, "operations": operations
+                }}),
+            );
+        }
+        let sweeps = call("opencad.inspect_sweep_creation", serde_json::json!({}));
+        let choices = sweeps["choices"].as_array().expect("choices");
+        let choice = choices
+            .iter()
+            .find(|c| c["path_sketch_feature"] == owner && c["sketch_feature"] == "feature:pipe")
+            .expect("drawn path");
+        let length = choice["length_m"].as_f64().expect("length");
+        assert!((length - (0.055 + 0.01 * std::f64::consts::PI)).abs() < 1e-9);
+    }
+
     #[test]
     fn apply_document_rejects_an_unmet_expected_effect() {
         let dir = tempdir().expect("tempdir");
