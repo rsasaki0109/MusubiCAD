@@ -101,6 +101,7 @@ pub(crate) fn combine<K: GeometryKernel>(
     if mode == LoftMode::Cut && uses_face_local_workplane(sketch) {
         direction = direction.map(|d| -d);
     }
+    let (_, direction) = boss.extent.forward(direction);
     let length = match length_m {
         Some(length_m) => Length::from_meters(length_m),
         None => through_all_length(kernel, &target_body, plane.origin_m, direction)?,
@@ -138,7 +139,7 @@ pub(crate) fn combine<K: GeometryKernel>(
     .map_err(|error| {
         if mode == LoftMode::Cut && error.to_string().contains("would not change the body") {
             invalid(
-                "the cut would not change the body; a cut runs into the part from a datum plane, and along the plane's direction from XY, XZ or YZ",
+                "the cut would not change the body; a cut runs into the part from a datum plane, and along the plane's direction from XY, XZ or YZ, unless it is reversed",
             )
         } else {
             error

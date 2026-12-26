@@ -8,7 +8,7 @@
 
 use indexmap::IndexMap;
 use opencad_core::{OpenCadError, Result};
-use opencad_geometry::ExtrudeExtent;
+use opencad_geometry::{ExtrudeExtent, ExtrudeOperation};
 use opencad_graph::{eval_angle_expr, eval_length_expr};
 
 use crate::feature::FeatureDefinition;
@@ -59,6 +59,9 @@ fn extent(
     scope: &IndexMap<String, f64>,
 ) -> Result<()> {
     match extent {
+        ExtrudeExtent::Reversed { .. } | ExtrudeExtent::ReversedThroughAll => Err(
+            OpenCadError::validation(format!("{field} cannot be reversed")),
+        ),
         ExtrudeExtent::ThroughAll => Ok(()),
         ExtrudeExtent::Distance { length: stored }
         | ExtrudeExtent::Symmetric { length: stored } => {
@@ -115,9 +118,17 @@ impl FeatureDefinition {
             }
             Self::Sketch(_) => Ok(()),
             Self::ProjectedSketch(def) => def.validate(),
+            Self::Extrude(def)
+                if def.extent == ExtrudeExtent::ReversedThroughAll
+                    && (def.operation != ExtrudeOperation::Cut || def.length_expr.is_some()) =>
+            {
+                Err(OpenCadError::validation(
+                    "reversed_through_all is for a cut without length_expr",
+                ))
+            }
             Self::Extrude(def) => extent(
                 "extrude length",
-                &def.extent,
+                &def.extent.forward([0.; 3]).0,
                 def.length_expr.as_ref(),
                 scope,
             ),

@@ -111,6 +111,7 @@ fn complete<K: GeometryKernel>(kernel: &K) -> (OcadDocument, DocumentHistory) {
             length_expr: "6 mm".into(),
             mode: Default::default(),
             through_all: false,
+            reversed: false,
         },
         &mut history,
         kernel,

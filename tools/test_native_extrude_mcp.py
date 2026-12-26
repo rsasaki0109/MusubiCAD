@@ -94,6 +94,20 @@ def exercise(binary, root):
             volume = mesh_volume(triangles(stl.read_bytes()))*1e9
             assert abs(volume/((1200-64*math.pi)*height)-1) < 2e-3, volume
 
+        # A 20 x 24 boss outline at 15 mm, cut upwards or downwards from its plane in a 40 mm block.
+        turned = root/'turned.ocad.d'
+        shutil.copytree(ROOT/RECIPE['source'], turned)
+        def plan_turned(edit, error=False):
+            revision = mcp.tool('list_features', {'path': str(turned)})['revision']
+            return mcp.tool('plan_feature_edit', {'path': str(turned), 'revision': revision, 'edit': edit}, error=error)
+        block = {**RECIPE['edits'][0], 'length_expr': 'top_height'}
+        mcp.tool('apply_feature_edit', {'path': str(turned), 'revision': mcp.tool('list_features', {'path': str(turned)})['revision'], 'edit': block})
+        pocket = {**bore, 'sketch_feature': 'feature:bore_mid', 'profile_ref': 'profile:circle:ent:mid_circle'}
+        for way, depth in [({}, 15), ({'reversed': True}, 25)]:
+            plan = plan_turned({**pocket, **way})
+            assert abs(plan['combination']['changed_volume_m3']*1e9/(25*math.pi*depth)-1) < 1e-6, plan
+        plan_turned({**pocket, 'reversed': 'yes'}, error=True)
+
         case, wrong = {'extrudes': STEPS}, root/'wrong.ocad.d'
         shutil.copytree(doc, wrong)
         for mutation in ['length', 'operation', 'target', 'suppressed', 'sketch']:

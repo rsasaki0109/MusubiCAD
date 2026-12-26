@@ -546,6 +546,9 @@ impl GeometryKernel for OcctGeometryKernel {
                 ExtrudeExtent::Distance { length } => length.meters(),
                 ExtrudeExtent::Symmetric { length } => length.meters() * 2.0,
                 ExtrudeExtent::ThroughAll => 1.0,
+                ExtrudeExtent::Reversed { .. } | ExtrudeExtent::ReversedThroughAll => {
+                    return Err(ExtrudeExtent::reversed_in_kernel())
+                }
             };
             if length_m <= 0.0 {
                 return Err(OpenCadError::validation("extrude length must be positive"));

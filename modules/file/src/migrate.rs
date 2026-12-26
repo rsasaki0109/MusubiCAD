@@ -103,6 +103,9 @@ use crate::document::OcadDocument;
 // MCAD-P18-005: absent `parameter_overrides` is empty. Overrides are only
 // valid on library_part instances, so older readers refuse those documents
 // through the discriminator instead of silently dropping the overrides.
+// ADR-130 additive migration: the `reversed` and `reversed_through_all` extrude
+// extents are new; existing extents serialize unchanged, and readers predating
+// MCAD-P17-031 refuse the new discriminators instead of building the wrong side.
 pub fn migrate_to_current(mut doc: OcadDocument) -> Result<OcadDocument> {
     if let Some(assembly) = doc.assembly.take() {
         doc.assembly = Some(assembly.sorted_deterministic());

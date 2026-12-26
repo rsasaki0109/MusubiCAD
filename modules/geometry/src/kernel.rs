@@ -73,9 +73,49 @@ pub enum ExtrudeOperation {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ExtrudeExtent {
-    Distance { length: Length },
+    Distance {
+        length: Length,
+    },
     ThroughAll,
-    Symmetric { length: Length },
+    Symmetric {
+        length: Length,
+    },
+    /// `Distance` the other way (ADR-130). Older readers refuse this tag.
+    Reversed {
+        length: Length,
+    },
+    /// `ThroughAll` the other way, for cuts only.
+    ReversedThroughAll,
+}
+
+impl ExtrudeExtent {
+    pub fn is_reversed(&self) -> bool {
+        matches!(self, Self::Reversed { .. } | Self::ReversedThroughAll)
+    }
+
+    /// The same solid as a forward extent and its direction. Kernels take only
+    /// forward extents.
+    pub fn forward(&self, direction: [f64; 3]) -> (Self, [f64; 3]) {
+        let back = direction.map(|d| -d);
+        match self {
+            Self::Reversed { length } => (Self::Distance { length: *length }, back),
+            Self::ReversedThroughAll => (Self::ThroughAll, back),
+            other => (other.clone(), direction),
+        }
+    }
+
+    /// This extent with an evaluated length. A reversed distance stays reversed.
+    pub fn with_length(&self, length: Length) -> Self {
+        match self {
+            Self::Reversed { .. } => Self::Reversed { length },
+            _ => Self::Distance { length },
+        }
+    }
+
+    /// Refusal of an extent that was not passed through [`Self::forward`].
+    pub fn reversed_in_kernel() -> OpenCadError {
+        OpenCadError::validation("kernels extrude forward extents only")
+    }
 }
 
 /// A face picked by geometry: a point on (or in the plane of) the face and
@@ -915,6 +955,9 @@ impl GeometryKernel for MockGeometryKernel {
             ExtrudeExtent::Distance { length } => length.meters(),
             ExtrudeExtent::Symmetric { length } => length.meters() * 2.0,
             ExtrudeExtent::ThroughAll => 1.0,
+            ExtrudeExtent::Reversed { .. } | ExtrudeExtent::ReversedThroughAll => {
+                return Err(ExtrudeExtent::reversed_in_kernel())
+            }
         };
         if length <= 0.0 {
             return Err(OpenCadError::validation("extrude length must be positive"));

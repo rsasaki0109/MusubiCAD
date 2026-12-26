@@ -24,6 +24,29 @@
   },
   "additionalProperties": false,
   "$defs": {
+    "extrude": {
+      "type": "object",
+      "required": ["extent"],
+      "properties": {
+        "extent": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["type", "length"],
+              "properties": {
+                "type": { "enum": ["distance", "symmetric", "reversed"] },
+                "length": { "type": "object", "required": ["value_si"], "properties": { "value_si": { "type": "number" } } }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["type"],
+              "properties": { "type": { "enum": ["through_all", "reversed_through_all"] } }
+            }
+          ]
+        }
+      }
+    },
     "seated_standard_hole": {
       "type": "object",
       "required": [
@@ -2873,7 +2896,8 @@
             "$ref": "#/$defs/cylindrical_draft"
           }
         },
-        {
+        {"if": {"properties": {"type": {"const": "extrude"}}, "required": ["type"]}, "then": {"$ref": "#/$defs/extrude"}},
+          {
           "if": {
             "properties": {
               "type": {

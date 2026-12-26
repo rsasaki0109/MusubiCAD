@@ -40,6 +40,7 @@ fn extrude(outline: &str, length: &str, mode: ExtrudeMode) -> FeatureEdit {
         through_all: length.is_empty(),
         length_expr: length.into(),
         mode,
+        reversed: false,
     }
 }
 
@@ -241,6 +242,7 @@ fn useless_or_broken_combinations_are_refused_without_a_change() {
                 length_expr,
                 mode,
                 through_all,
+                reversed,
                 profile_ref,
             } => FeatureEdit::CreateExtrude {
                 profile_ref: if revision == "stale" {
@@ -254,6 +256,7 @@ fn useless_or_broken_combinations_are_refused_without_a_change() {
                 length_expr,
                 mode,
                 through_all,
+                reversed,
             },
             other => other,
         };
@@ -372,4 +375,115 @@ fn a_cut_through_all_takes_no_length() {
         reviewed.combination.unwrap().changed_volume_m3 * 1e9,
         25. * PI * 15.,
     );
+}
+
+fn reversed(mut edit: FeatureEdit) -> FeatureEdit {
+    if let FeatureEdit::CreateExtrude { reversed, .. } = &mut edit {
+        *reversed = true;
+    }
+    edit
+}
+
+#[test]
+fn reversed_extrusions_run_the_other_way_and_stay_reversed() {
+    let mut doc = fixture();
+    let mut history = DocumentHistory::default();
+    // From the plane at 15 mm down to 5 mm, then a boss from XY down to -4 mm
+    // cannot touch it, but one from the plane at 40 mm down to 15 mm can.
+    apply(
+        &mut doc,
+        &mut history,
+        reversed(extrude("block_mid", "10 mm", NewBody)),
+    );
+    let measured = mass(&doc);
+    near(measured.volume_m3 * 1e9, 4800.);
+    near(measured.center_of_mass[2] * 1e3, 10.);
+    let apart = plan(&doc, reversed(extrude("block_low", "4 mm", Join))).unwrap_err();
+    assert!(apart.to_string().contains("not one solid"), "{apart}");
+    apply(
+        &mut doc,
+        &mut history,
+        reversed(extrude("block_top", "25 mm", Join)),
+    );
+    let (joined, top) = (mass(&doc), 30. * 26. * 25.);
+    near(joined.volume_m3 * 1e9, 4800. + top);
+    near(
+        joined.center_of_mass[2] * 1e3,
+        (4800. * 10. + top * 27.5) / (4800. + top),
+    );
+
+    // A cut from the plane at 15 mm runs down; reversed, up through the rest.
+    for (length, height) in [("6 mm", 6.), ("", 25.)] {
+        let cut = plan(&doc, reversed(extrude("bore_mid", length, Cut))).unwrap();
+        near(
+            cut.combination.unwrap().changed_volume_m3 * 1e9,
+            25. * PI * height,
+        );
+    }
+    apply(
+        &mut doc,
+        &mut history,
+        reversed(extrude("bore_mid", "", Cut)),
+    );
+    let volume = 4800. + top - 25. * PI * 25.;
+    let measured = mass(&doc);
+    near(measured.volume_m3 * 1e9, volume);
+    near(
+        measured.center_of_mass[2] * 1e3,
+        (4800. * 10. + (top - 25. * PI * 25.) * 27.5) / volume,
+    );
+
+    // Editing the length keeps the direction, and so does the saved file.
+    let revision = feature_tree(&doc).unwrap().revision;
+    let edit = FeatureEdit::SetExpression {
+        id: "feature:block_mid_add".into(),
+        field: "length_expr".into(),
+        expr: "mid_height - 3 mm".into(),
+    };
+    apply_feature_edit_with_kernel(
+        &mut doc,
+        &revision,
+        edit,
+        &mut history,
+        &OcctGeometryKernel::new(),
+    )
+    .unwrap();
+    near(mass(&doc).volume_m3 * 1e9, volume + 480. * 2.);
+    let folder = std::env::temp_dir().join(format!("musubicad-reversed-{}", std::process::id()));
+    let path = folder.join("part.ocad.d");
+    opencad_file::write_ocad(&path, &doc).unwrap();
+    let read = opencad_file::read_ocad(&path);
+    let text = std::fs::read_to_string(path.join("graph/features.json"));
+    std::fs::remove_dir_all(&folder).unwrap();
+    let (read, text) = (read.unwrap(), text.unwrap());
+    assert_eq!(document_design_state(&read), document_design_state(&doc));
+    assert!(text.contains("\"reversed\"") && text.contains("\"reversed_through_all\""));
+    near(mass(&read).volume_m3 * 1e9, volume + 480. * 2.);
+}
+
+#[test]
+fn reversed_extents_are_refused_where_they_mean_nothing() {
+    use opencad_feature::{ExtrudeFeature, FeatureDefinition, HoleFeature};
+    use opencad_geometry::ExtrudeExtent;
+    let scope = Default::default();
+    let extrude = |extent| ExtrudeFeature::boss("feature:s", "p", extent);
+    let length = opencad_core::Length::from_meters(0.01);
+    let valid = |definition: FeatureDefinition| definition.validate_values(&scope).is_ok();
+    assert!(valid(FeatureDefinition::Extrude(extrude(
+        ExtrudeExtent::Reversed { length }
+    ))));
+    assert!(!valid(FeatureDefinition::Extrude(extrude(
+        ExtrudeExtent::ReversedThroughAll
+    ))));
+    let zero = opencad_core::Length::from_meters(0.);
+    assert!(!valid(FeatureDefinition::Extrude(extrude(
+        ExtrudeExtent::Reversed { length: zero }
+    ))));
+    for depth in [
+        ExtrudeExtent::Reversed { length },
+        ExtrudeExtent::ReversedThroughAll,
+    ] {
+        let hole = HoleFeature::through("feature:s", "p", depth, "feature:b");
+        assert!(!valid(FeatureDefinition::Hole(hole)));
+    }
 }
