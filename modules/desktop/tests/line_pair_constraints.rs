@@ -1,4 +1,4 @@
-//! P17-038 and P17-039: angled, parallel, perpendicular and equal lines (integration test: requires OCCT).
+//! P17-038 to P17-041: symmetric, angled, parallel, perpendicular and equal lines (integration test: requires OCCT).
 use opencad_core::{DocumentId, DocumentMetadata};
 use opencad_desktop::{
     editor::{feature_tree, verify_editor_document_native},
@@ -318,4 +318,78 @@ fn a_line_is_never_turned_around() {
         assert!((found - wanted).abs() < 1e-4, "{wanted}: {found}");
         part.history.undo(&mut part.doc).unwrap();
     }
+}
+
+#[test]
+fn a_mirrored_outline_stays_centred() {
+    // A construction axis and the quadrilateral become an isosceles trapezoid.
+    let mut part = Part::quadrilateral();
+    let point = |id: &str, x: f64, y: f64| json!({"operation": "point", "id": id, "x": format!("{x} mm"), "y": format!("{y} mm"), "create": true});
+    part.draw(json!([
+        point("ent:s", 21., -5.), point("ent:t", 22., 45.),
+        {"operation": "line", "id": "ent:axis", "start": "ent:s", "end": "ent:t", "construction": true},
+    ]))
+    .unwrap();
+    let mirror = |id: &str, a: &str, b: &str| json!({"operation": "symmetric", "id": id, "a": a, "b": b, "line": "ent:axis"});
+    let size = |id: &str, a: &str, b: &str, expr: &str| json!({"operation": "distance", "id": id, "a": a, "b": b, "expr": expr});
+    part.draw(json!([
+        {"operation": "vertical", "id": "con:upright", "line": "ent:axis"},
+        mirror("con:low", "ent:a", "ent:b"), mirror("con:high", "ent:d", "ent:c"),
+        size("con:wide", "ent:a", "ent:b", "side"), size("con:narrow", "ent:c", "ent:d", "20 mm"),
+        size("con:slope", "ent:b", "ent:c", "26 mm"),
+    ]))
+    .unwrap();
+    for side in [40_f64, 60., 24.] {
+        let mut changed = part.doc.clone();
+        std::mem::swap(&mut part.doc, &mut changed);
+        part.doc
+            .parameters
+            .set_expr("param:side", &format!("{side} mm"))
+            .unwrap();
+        let height = (26_f64.powi(2) - ((side - 20.) / 2.).powi(2)).sqrt();
+        let area = (side + 20.) / 2. * height;
+        assert!((part.area() - area).abs() < 1e-3, "{side}: {}", part.area());
+        part.doc = changed;
+    }
+}
+
+#[test]
+fn a_hole_stays_in_the_middle_of_a_diagonal() {
+    let mut part = Part::quadrilateral();
+    part.draw(json!([
+        {"operation": "line", "id": "ent:diagonal", "start": "ent:a", "end": "ent:c", "construction": true},
+        {"operation": "point", "id": "ent:m", "x": "15 mm", "y": "10 mm", "create": true},
+        {"operation": "midpoint", "id": "con:middle", "point": "ent:m", "line": "ent:diagonal"},
+    ]))
+    .unwrap();
+    let state = sketch_editor_state_with_kernel(&part.doc, &part.kernel).unwrap();
+    let at = |id: &str| match state.sketches[0].solved.find_entity(id) {
+        Some(SketchEntity::Point(p)) => match (&p.x, &p.y) {
+            (Coord::Literal(x), Coord::Literal(y)) => [*x, *y],
+            other => panic!("{other:?}"),
+        },
+        other => panic!("{other:?}"),
+    };
+    let (a, c, m) = (at("ent:a"), at("ent:c"), at("ent:m"));
+    for axis in 0..2 {
+        assert!((m[axis] - (a[axis] + c[axis]) / 2.).abs() < 1e-8);
+    }
+
+    let before = part.doc.clone();
+    let middle = |point: &str, line: &str| json!([{"operation": "midpoint", "id": "con:bad", "point": point, "line": line}]);
+    let mirror = |a: &str, b: &str, line: &str| json!([{"operation": "symmetric", "id": "con:bad", "a": a, "b": b, "line": line}]);
+    for (form, reason) in [
+        (middle("ent:a", "ent:ab"), "is an end of"),
+        (middle("ent:ab", "ent:bc"), "targets"),
+        (middle("ent:m", "ent:b"), "targets"),
+        (
+            mirror("ent:b", "ent:b", "ent:diagonal"),
+            "two different points",
+        ),
+        (mirror("ent:b", "ent:a", "ent:diagonal"), "is an end of"),
+    ] {
+        let error = part.draw(form).unwrap_err();
+        assert!(error.contains(reason), "{error}");
+    }
+    assert_eq!(part.doc, before);
 }

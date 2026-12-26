@@ -239,6 +239,19 @@ pub enum SketchForm {
         a: String,
         b: String,
     },
+    /// The point is halfway between the ends of the line.
+    Midpoint {
+        id: String,
+        point: String,
+        line: String,
+    },
+    /// Points `a` and `b` mirror each other across the line.
+    Symmetric {
+        id: String,
+        a: String,
+        b: String,
+        line: String,
+    },
     /// Replace the corner of two lines with a tangent arc `id` (ADR-133).
     RoundCorner {
         id: String,
@@ -313,6 +326,22 @@ fn point_constraint_allowed(sketch: &Sketch, id: &str) -> bool {
         && !sketch.entities.iter().any(|e| {
             matches!(e, SketchEntity::CubicBezier(c) if c.control_points.iter().any(|p| p.as_str()==id))
         })
+}
+/// Whether both can be constrained together.  An end of the line itself could
+/// only meet such a constraint by collapsing something.
+fn point_beside_line(sketch: &Sketch, point: &str, line: &str) -> Result<bool> {
+    let Some(SketchEntity::Line(ends)) = sketch.find_entity(line) else {
+        return Ok(false);
+    };
+    if [&ends.start, &ends.end]
+        .iter()
+        .any(|id| id.as_str() == point)
+    {
+        return Err(OpenCadError::validation(format!(
+            "'{point}' is an end of '{line}'; choose another point or line"
+        )));
+    }
+    Ok(point_constraint_allowed(sketch, point))
 }
 fn constraint_targets(sketch: &Sketch) -> SketchConstraintTargets {
     let mut targets = SketchConstraintTargets {
@@ -841,6 +870,17 @@ fn sketch_patch(doc: &OcadDocument, edit: &SketchEdit) -> Result<DesignPatch> {
                 a: EqualTarget::LineLength(EntityId::new(a)?),
                 b: EqualTarget::LineLength(EntityId::new(b)?),
             }),
+            SketchForm::Midpoint { id, point, line } => Some(Constraint::Midpoint {
+                id: ConstraintId::new(id)?,
+                point: EntityId::new(point)?,
+                line: EntityId::new(line)?,
+            }),
+            SketchForm::Symmetric { id, a, b, line } => Some(Constraint::Symmetric {
+                id: ConstraintId::new(id)?,
+                a: EntityId::new(a)?,
+                b: EntityId::new(b)?,
+                line: EntityId::new(line)?,
+            }),
             SketchForm::EqualRadius { id, a, b } => Some(Constraint::Equal {
                 id: ConstraintId::new(id)?,
                 a: EqualTarget::Radius(EntityId::new(a)?),
@@ -899,6 +939,15 @@ pub fn plan_sketch_edit_with_kernel<K: GeometryKernel>(
         let allowed = match form {
             SketchForm::Horizontal { line, .. } | SketchForm::Vertical { line, .. } => {
                 matches!(source.find_entity(line), Some(SketchEntity::Line(_)))
+            }
+            SketchForm::Midpoint { point, line, .. } => point_beside_line(source, point, line)?,
+            SketchForm::Symmetric { a, b, line, .. } => {
+                if a == b {
+                    return Err(OpenCadError::validation(
+                        "symmetry requires two different points",
+                    ));
+                }
+                point_beside_line(source, a, line)? && point_beside_line(source, b, line)?
             }
             SketchForm::Angle { id, .. } => {
                 line_angle::verify(&candidate, source, id)?;

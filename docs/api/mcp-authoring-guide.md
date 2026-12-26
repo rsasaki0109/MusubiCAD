@@ -135,7 +135,9 @@ document (`examples/agent/author_plate_from_empty_patch.json`), uses:
      The line turns to meet the arc; arc angles are authored and stay.
      Two lines take `{"operation": "parallel", "id", "a", "b"}`, also as
      `perpendicular` and `equal_length`; circles and arcs take `equal_radius`.
-     `{"operation": "angle", "id", "a", "b", "expr": "30 deg"}` sets the angle seen
+     `{"operation": "midpoint", "id", "point", "line"}` and
+     `{"operation": "symmetric", "id", "a", "b", "line"}` place points on a line or
+     across it. `{"operation": "angle", "id", "a", "b", "expr": "30 deg"}` sets the angle seen
      between two lines. In a patch, use a `directed_angle` constraint: `expr` is the
      angle from `line_a` to `line_b`, counterclockwise. The older `angle` also accepts
      the opposite direction, so a large change can turn a line around.

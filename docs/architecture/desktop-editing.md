@@ -256,7 +256,8 @@ solves the candidate; the UI sends a point and a radius. P17-038 adds line pairs
 (parallel, perpendicular, equal length) to the constraint controls. P17-039 /
 [ADR-137](../adr/ADR-137-angles-seen-between-lines.md) adds equal radii and angles;
 `sketch_editor/line_angle.rs` turns the angle seen into a `directed_angle`
-([ADR-138](../adr/ADR-138-directed-angle-constraint.md)).
+([ADR-138](../adr/ADR-138-directed-angle-constraint.md)). P17-041 adds midpoints and
+symmetry.
 
 The shared solved-copy boundary retains the actual runtime SolveStatus solely
 for refusal explanation. Solve admitted copies before dependent datum-frame

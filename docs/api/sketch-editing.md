@@ -45,6 +45,8 @@ frames are never accepted as mutation intent or written over source references.
 | `parallel`, `perpendicular`, `equal_length` | New constraint `id`, two different lines `a`, `b` |
 | `equal_radius` | New constraint `id`, two different circles or arcs `a`, `b` |
 | `angle` | New constraint `id`, two different lines `a`, `b`, `expr`: the angle seen between them, above `0 deg` and below `180 deg` ([ADR-137](../adr/ADR-137-angles-seen-between-lines.md)); stored as `directed_angle` |
+| `midpoint` | New constraint `id`, `point`, `line` that does not end at the point |
+| `symmetric` | New constraint `id`, two different points `a`, `b`, mirror `line` that ends at neither |
 | `round_corner` | New arc `id`, `corner` from `corner_targets.points`, length `radius`; the only operation in its edit, with `document_id` ([ADR-133](../adr/ADR-133-round-sketch-corners.md)) |
 | `remove_constraint` | Existing constraint `id` |
 

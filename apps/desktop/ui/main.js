@@ -1486,7 +1486,7 @@ function clearSketchDraft(keepConstraintSelection = false) {
   document.getElementById("sketch-review").hidden = true;
   if (!keepConstraintSelection) {
     sketchConstraintSelection=[];
-    for(const id of ["constraint-target-a","constraint-target-b","constraint-remove"])document.getElementById(id).value="";
+    for(const id of ["constraint-target-a","constraint-target-b","constraint-target-c","constraint-remove"])document.getElementById(id).value="";
     document.getElementById("construction-target").value="";
     document.getElementById("corner-target").value="";
   }
@@ -1523,7 +1523,7 @@ function sketchSolveLabel(state) {
 }
 const LINE_PAIRS=["parallel","perpendicular","equal_length","angle"];
 function renderSketchConstraintControls(row) {
-  const kind=document.getElementById("constraint-kind").value,tangent=kind==="tangent",lines=LINE_PAIRS.includes(kind),radii=kind==="equal_radius",pair=kind==="distance"||kind==="coincident"||tangent||lines||radii,remove=kind==="remove_constraint";
+  const kind=document.getElementById("constraint-kind").value,tangent=kind==="tangent",lines=LINE_PAIRS.includes(kind),radii=kind==="equal_radius",middle=kind==="midpoint",mirror=kind==="symmetric",pair=kind==="distance"||kind==="coincident"||tangent||lines||radii||middle||mirror,remove=kind==="remove_constraint";
   const targets=row?.constraint_targets;
   const curves=[...targets?.circles??[],...targets?.arcs??[]];
   const ids=remove?[]:(tangent||lines?targets?.lines:radii?curves:pair?targets?.points:kind==="radius"?targets?.circles:targets?.lines)??[];
@@ -1537,22 +1537,32 @@ function renderSketchConstraintControls(row) {
     for(const value of options){const option=document.createElement("option");option.value=value;option.textContent=describe(value);select.append(option);}
     select.value=options.includes(old)?old:"";
   };
-  fill("constraint-target-a",ids,label);fill("constraint-target-b",tangent?curves:pair?ids:[],label);
-  document.getElementById("constraint-b-name").textContent=tangent?"Circle or arc":lines?"Second line":radii?"Second circle or arc":"Second point";
+  fill("constraint-target-a",ids,label);fill("constraint-target-b",tangent?curves:middle?targets?.lines??[]:pair?ids:[],label);fill("constraint-target-c",mirror?targets?.lines??[]:[],label);
+  document.getElementById("constraint-b-name").textContent=tangent?"Circle or arc":lines?"Second line":radii?"Second circle or arc":middle?"Line":"Second point";
   fill("constraint-remove",row?.source.constraints.map(c=>c.id)??[],id=>{const c=row.source.constraints.find(c=>c.id===id);return `${c.type} · ${id}${c.expr?` · ${c.expr}`:""}`;});
   document.getElementById("constraint-a-label").hidden=remove;
   document.getElementById("constraint-b-label").hidden=!pair;
+  document.getElementById("constraint-c-label").hidden=!mirror;
   document.getElementById("constraint-value-label").hidden=kind!=="distance"&&kind!=="radius";
   document.getElementById("constraint-angle-label").hidden=kind!=="angle";
   document.getElementById("constraint-remove-label").hidden=!remove;
   document.getElementById("constraint-review").disabled=!row;
-  sketchConstraintSelection=[document.getElementById("constraint-target-a").value,document.getElementById("constraint-target-b").value].filter(Boolean);
+  sketchConstraintSelection=["constraint-target-a","constraint-target-b","constraint-target-c"].map(id=>document.getElementById(id).value).filter(Boolean);
 }
 function selectSketchConstraintTarget(id,extend) {
   const row=sketchRow(),targets=row?.constraint_targets;if(!targets)return;
   const old=[...sketchConstraintSelection];clearSketchDraft(true);
   const kind=document.getElementById("constraint-kind");
-  const isLine=i=>targets.lines.includes(i),isCurve=i=>targets.circles.includes(i)||targets.arcs.includes(i);
+  const isLine=i=>targets.lines.includes(i),isCurve=i=>targets.circles.includes(i)||targets.arcs.includes(i),isPoint=i=>targets.points.includes(i);
+  const placed=["midpoint","symmetric"].includes(kind.value);
+  if((isLine(id)||isPoint(id))&&(placed||(extend&&old.some(isLine(id)?isPoint:isLine)))) {
+    const all=[...old.filter(i=>i!==id),id],points=all.filter(isPoint).slice(-2),line=all.findLast(isLine)??"";
+    if(!placed)kind.value=points.length>1?"symmetric":"midpoint";
+    renderSketchConstraintControls(row);
+    const mirror=kind.value==="symmetric",values=mirror?[points[0],points[1],line]:[points.at(-1),line,""];
+    ["a","b","c"].forEach((part,i)=>{document.getElementById(`constraint-target-${part}`).value=values[i]??"";});
+    drawSketch();return;
+  }
   if((isLine(id)||isCurve(id))&&(kind.value==="tangent"||(extend&&old.some(isLine(id)?isCurve:isLine)))) {
     kind.value="tangent";renderSketchConstraintControls(row);
     const pair=[...old,id];
@@ -1842,16 +1852,19 @@ document.getElementById("sketch-constraint-form").addEventListener("submit",asyn
     form.id=document.getElementById("constraint-remove").value;
     if(!row.source.constraints.some(c=>c.id===form.id)){setStatus("Choose an existing constraint.");return;}
   }else {
-    if(!a||(["distance","coincident","tangent","equal_radius",...LINE_PAIRS].includes(operation)&&(!b||a===b))){setStatus("Choose the required distinct source targets.");return;}
+    const mirror=document.getElementById("constraint-target-c").value;
+    if(!a||(operation==="symmetric"&&!mirror)||(["midpoint","symmetric","distance","coincident","tangent","equal_radius",...LINE_PAIRS].includes(operation)&&(!b||a===b))){setStatus("Choose the required distinct source targets.");return;}
     if(operation==="horizontal"||operation==="vertical")form.line=a;
     else if(operation==="tangent"){form.line=a;form.curve=b;}
+    else if(operation==="midpoint"){form.point=a;form.line=b;}
+    else if(operation==="symmetric"){form.a=a;form.b=b;form.line=mirror;}
     else if(operation==="radius"){form.target=a;form.expr=expr;}
     else {form.a=a;form.b=b;if(operation==="distance")form.expr=expr;if(operation==="angle")form.expr=document.getElementById("constraint-angle").value.trim();}
   }
   clearSketchDraft(true);document.getElementById("sketch-tool").value="select";drawSketch();
   await reviewSketchOperations([form]);
 });
-for(const id of ["constraint-kind","constraint-target-a","constraint-target-b","constraint-remove"])document.getElementById(id).addEventListener("change",()=>{clearSketchDraft(true);drawSketch();});
+for(const id of ["constraint-kind","constraint-target-a","constraint-target-b","constraint-target-c","constraint-remove"])document.getElementById(id).addEventListener("change",()=>{clearSketchDraft(true);drawSketch();});
 for(const id of ["constraint-value","constraint-angle"])document.getElementById(id).addEventListener("input",()=>{clearSketchDraft(true);drawSketch();});
 document.getElementById("sketch-apply").addEventListener("click",async()=> {
   if(sketchBusy||documentMutationBusy||!reviewedSketch)return;const reviewed=reviewedSketch;
