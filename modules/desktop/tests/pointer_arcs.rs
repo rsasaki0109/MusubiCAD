@@ -110,6 +110,7 @@ fn extrude<K: GeometryKernel>(doc: &mut OcadDocument, history: &mut DocumentHist
             profile_ref: owner.closed_profiles[0].clone(),
             length_expr: "6 mm".into(),
             mode: Default::default(),
+            through_all: false,
         },
         history,
         kernel,

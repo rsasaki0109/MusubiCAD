@@ -59,6 +59,14 @@ export async function checkNativeExtrude({evaluate,until,source,logicalSource,pa
   await fill('block_top','5 mm','join','Apart');await refuse(/not one solid/);
   checks.push('native extrude refuses a cut that misses and a join that does not touch, without source or history changes');
 
+  // From XY a cut runs up, so the bore of radius 8 passes the whole block at any height.
+  await fill('bore_low','1 mm','cut_through','Through');assert(await evaluate(`${$('feature-length')}.disabled`));
+  assert.match(await review(),/through all, cut from Block: removes 3015\.929 mm³\. Result: 14984\.071 mm³/);const through=await apply();
+  const cut=through['features.json'].feature_nodes.find(n=>n.id==='feature:extrude_2').definition;
+  assert.deepEqual([cut.extent,cut.operation,cut.length_expr??null],[{type:'through_all'},'cut',null]);
+  await history('undo');assert.deepEqual(logicalSource(),block);await change('feature-mode','new_body');assert(!await evaluate(`${$('feature-length')}.disabled`));
+  checks.push('native extrude cuts through all without a length');
+
   await fill('block_mid','10 mm','join','Boss');await review();await change('feature-mode','cut');assert(await hidden());
   await fill('block_mid','10 mm','join','Boss');await change('feature-id','feature:boss');await review();
   await evaluate(`${$('feature-cancel')}.click()`);assert(await hidden());assert.deepEqual(logicalSource(),block);

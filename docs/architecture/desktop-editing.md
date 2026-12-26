@@ -31,6 +31,8 @@ decides whether the arc may use it.
 P17-029 / [ADR-128](../adr/ADR-128-reviewed-extrude-join-and-cut.md) lets the
 feature editor join and cut extrusions. `extrude_combination` predicts the
 extrusion alone and hands it to `predicted_solid`, which loft and sweep share.
+Cuts through all get their length from the target body in the feature layer
+([ADR-129](../adr/ADR-129-through-all-cuts-follow-the-body.md)).
 
 P17-015 / [ADR-125](../adr/ADR-125-reviewed-native-sweep-controls.md) adds sweep
 controls. `opencad_geometry::SweepShape` predicts the exact solid and refuses paths

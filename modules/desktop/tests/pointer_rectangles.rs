@@ -147,6 +147,7 @@ fn physical<K: GeometryKernel>(kernel: &K) {
                 profile_ref: owner.closed_profiles[0].clone(),
                 length_expr: "6 mm".into(),
                 mode: Default::default(),
+                through_all: false,
             },
             &mut history,
             kernel,

@@ -2,12 +2,14 @@
 import argparse
 import copy
 import json
+import math
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 import mcp_eval
 from native_extrude_eval import graph_source, placed_problems, source_problems
+from sketch_creation_eval import triangles, volume as mesh_volume
 from test_cylindrical_draft_mcp import Client, canonical_digest, digest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -71,6 +73,26 @@ def exercise(binary, root):
             assert result == twin
             history = result['history']
             assert canonical_digest(doc) == wanted and canonical_digest(peer) == wanted
+
+        # A bore through all: 64 pi mm2 from a 1200 mm2 block, also after it grows past 1 m.
+        through = root/'through.ocad.d'
+        shutil.copytree(ROOT/RECIPE['source'], through)
+        bore = {k: v for k, v in RECIPE['edits'][2].items() if k != 'length_expr'}
+        bore.update(sketch_feature='feature:bore_low', profile_ref='profile:circle:ent:low_circle', through_all=True)
+        for edit in [RECIPE['edits'][0], bore]:
+            revision = mcp.tool('list_features', {'path': str(through)})['revision']
+            for bad in [{**bore, 'length_expr': '5 mm'}, {**bore, 'mode': 'join'}, {**bore, 'through_all': False}]:
+                mcp.tool('plan_feature_edit', {'path': str(through), 'revision': revision, 'edit': bad}, error=True)
+            mcp.tool('apply_feature_edit', {'path': str(through), 'revision': revision, 'edit': edit})
+        parameters = through/'graph/parameters.json'
+        for height in [15, 2500]:
+            data = json.loads(parameters.read_text())
+            data['parameters']['param:mid_height']['expr'] = f'{height} mm'
+            parameters.write_text(json.dumps(data))
+            regen = subprocess.run([str(binary), 'export', str(through), str(stl)], capture_output=True, text=True)
+            assert regen.returncode == 0, regen.stderr
+            volume = mesh_volume(triangles(stl.read_bytes()))*1e9
+            assert abs(volume/((1200-64*math.pi)*height)-1) < 2e-3, volume
 
         case, wrong = {'extrudes': STEPS}, root/'wrong.ocad.d'
         shutil.copytree(doc, wrong)

@@ -57,7 +57,8 @@ with an existing point ID instead of coordinates. See
 For a simple extrusion (P17-029), use `list_features`, `plan_feature_edit` and
 `apply_feature_edit` with `create_extrude` and `mode`: `new_body`, `join` or `cut`.
 A cut runs into the part from a datum plane, and along the plane's direction from
-XY, XZ or YZ. See `docs/api/feature-editor.md` and
+XY, XZ or YZ. For a hole through the part, use `through_all: true` in place of a
+length (P17-030). See `docs/api/feature-editor.md` and
 `examples/agent/create_native_extrudes.json`.
 
 For a new sweep (P17-015), use `inspect_sweep_creation`, `plan_sweep_create` and

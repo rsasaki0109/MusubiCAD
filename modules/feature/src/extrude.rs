@@ -2,8 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use opencad_core::{OpenCadError, Result};
-use opencad_geometry::{BooleanOp, ExtrudeExtent, ExtrudeOperation};
+use opencad_core::{Length, OpenCadError, Result};
+use opencad_geometry::{BooleanOp, ExtrudeExtent, ExtrudeOperation, GeometryKernel, KernelBody};
 
 use crate::feature::{Feature, FeatureDefinition, FeatureNode, FeatureOutput, RegenContext};
 use crate::sketch_bridge::{extrude_direction_for_operation, profile_to_solved_with_context};
@@ -23,6 +23,31 @@ pub struct ExtrudeFeature {
     /// Target body feature for cut/join operations.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub target_feature: Option<String>,
+}
+
+/// Length of a through-all cut that runs along `direction`, a unit vector, from
+/// a plane through `origin_m`: past the farthest corner of the body's bounding
+/// box, by 1 mm and 0.1 %. When the body lies behind the plane there is nothing
+/// to cut, and any length will do.
+pub fn through_all_length(
+    kernel: &dyn GeometryKernel,
+    target: &KernelBody,
+    origin_m: [f64; 3],
+    direction: [f64; 3],
+) -> Result<Length> {
+    let bounds = kernel.bounding_box(target)?;
+    let farthest: f64 = (0..3)
+        .map(|i| {
+            let along = |corner: f64| (corner - origin_m[i]) * direction[i];
+            along(bounds.min[i]).max(along(bounds.max[i]))
+        })
+        .sum();
+    if !farthest.is_finite() {
+        return Err(OpenCadError::validation(
+            "through-all cut needs a body with finite bounds",
+        ));
+    }
+    Ok(Length::from_meters(farthest.max(0.) * 1.001 + 1e-3))
 }
 
 /// Extrude feature executor wired to `GeometryKernel`.
@@ -75,13 +100,16 @@ impl Feature for ExtrudeFeatureExecutor {
                         "cut extrude requires target_feature",
                     ));
                 };
-                kernel.extrude(
-                    wire,
-                    def.extent.clone(),
-                    ExtrudeOperation::Cut,
-                    Some(target),
-                    direction,
-                )?
+                let extent = match &def.extent {
+                    ExtrudeExtent::ThroughAll => {
+                        let origin = solved.placement.map_or([0.; 3], |plane| plane.origin_m);
+                        ExtrudeExtent::Distance {
+                            length: through_all_length(kernel, &target, origin, direction)?,
+                        }
+                    }
+                    other => other.clone(),
+                };
+                kernel.extrude(wire, extent, ExtrudeOperation::Cut, Some(target), direction)?
             }
             ExtrudeOperation::Join => {
                 let new_body = kernel.extrude(

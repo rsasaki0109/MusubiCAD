@@ -58,10 +58,15 @@ pub enum FeatureEdit {
         name: String,
         sketch_feature: String,
         profile_ref: String,
+        /// Left out for a cut through all.
+        #[serde(default, skip_serializing_if = "String::is_empty")]
         length_expr: String,
         /// Joins and cuts use the part's current body (ADR-128).
         #[serde(default, skip_serializing_if = "is_new_body")]
         mode: ExtrudeMode,
+        /// Cut through the whole body, however thick it becomes (ADR-129).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        through_all: bool,
     },
     SetExpression {
         id: String,
@@ -239,13 +244,14 @@ fn admitted_length(doc: &OcadDocument, expr: &str) -> Result<f64> {
 }
 
 /// The new-body extrusion of an admitted profile, and its length in metres.
+/// Without a length it runs through all.
 fn admitted_extrude(
     doc: &OcadDocument,
     tree: &FeatureTree,
     sketch_feature: &str,
     profile_ref: &str,
-    length_expr: &str,
-) -> Result<(ExtrudeFeature, f64)> {
+    length_expr: Option<&String>,
+) -> Result<(ExtrudeFeature, Option<f64>)> {
     if !tree
         .rows
         .iter()
@@ -255,15 +261,16 @@ fn admitted_extrude(
             "creation requires an admitted authored closed sketch profile",
         ));
     }
-    let length = admitted_length(doc, length_expr)?;
-    let mut def = ExtrudeFeature::boss(
-        sketch_feature,
-        profile_ref,
+    let length = length_expr
+        .map(|expr| admitted_length(doc, expr))
+        .transpose()?;
+    let extent = length.map_or(ExtrudeExtent::ThroughAll, |length| {
         ExtrudeExtent::Distance {
             length: Length::from_meters(length),
-        },
-    );
-    def.length_expr = Some(length_expr.into());
+        }
+    });
+    let mut def = ExtrudeFeature::boss(sketch_feature, profile_ref, extent);
+    def.length_expr = length_expr.cloned();
     Ok((def, length))
 }
 
@@ -291,12 +298,19 @@ fn combined_plan<K: GeometryKernel>(
         profile_ref,
         length_expr,
         mode: mode @ (ExtrudeMode::Join | ExtrudeMode::Cut),
+        through_all,
     } = edit
     else {
         return Ok(None);
     };
     let tree = current_tree(doc, revision)?;
-    let (def, length) = admitted_extrude(doc, &tree, sketch_feature, profile_ref, length_expr)?;
+    let (def, length) = admitted_extrude(
+        doc,
+        &tree,
+        sketch_feature,
+        profile_ref,
+        (!through_all).then_some(length_expr),
+    )?;
     let ((target_feature, target_name), solid) =
         crate::extrude_combination::combine(doc, kernel, (id, name), *mode, (&def, length))?;
     Ok(Some(FeatureEditPlan {
@@ -324,8 +338,10 @@ fn edit_patch(doc: &OcadDocument, revision: &str, edit: &FeatureEdit) -> Result<
             length_expr,
             // Combining bodies needs the kernel: see `combined_plan`.
             mode: _,
+            through_all: _,
         } => {
-            let (def, _) = admitted_extrude(doc, &tree, sketch_feature, profile_ref, length_expr)?;
+            let (def, _) =
+                admitted_extrude(doc, &tree, sketch_feature, profile_ref, Some(length_expr))?;
             PatchOperation::AddFeature {
                 node: FeatureNode::new(id, name, FeatureDefinition::Extrude(def)),
                 position: FeaturePosition::end(),
@@ -441,6 +457,19 @@ pub fn plan_feature_edit_with_kernel<K: GeometryKernel>(
     edit: FeatureEdit,
     kernel: &K,
 ) -> Result<FeatureEditPlan> {
+    if let FeatureEdit::CreateExtrude {
+        length_expr,
+        mode,
+        through_all: true,
+        ..
+    } = &edit
+    {
+        if *mode != ExtrudeMode::Cut || !length_expr.is_empty() {
+            return Err(OpenCadError::validation(
+                "through_all is for a cut, and replaces length_expr",
+            ));
+        }
+    }
     if let Some(plan) = combined_plan(doc, revision, &edit, kernel)? {
         return Ok(plan);
     }

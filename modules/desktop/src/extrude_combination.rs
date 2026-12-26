@@ -3,13 +3,15 @@ use crate::edge_creation::regenerated;
 use crate::loft_creation::LoftMode;
 use crate::loft_shape::placement;
 use crate::predicted_solid::{verified_combination, Predicted, Request, VerifiedSolid};
-use opencad_core::{OpenCadError, Result};
+use opencad_core::{Length, OpenCadError, Result};
 use opencad_feature::{
-    profile_to_solved, uses_face_local_workplane, ExtrudeFeature, FeatureDefinition,
+    profile_to_solved, through_all_length, uses_face_local_workplane, ExtrudeFeature,
+    FeatureDefinition,
 };
 use opencad_file::OcadDocument;
 use opencad_geometry::{
-    ExtrudeOperation, GeometryKernel, ProfileSegment, SketchPlacement, SolvedSketch, SweepShape,
+    ExtrudeExtent, ExtrudeOperation, GeometryKernel, ProfileSegment, SketchPlacement, SolvedSketch,
+    SweepShape,
 };
 use opencad_sketch::workplane::Workplane;
 
@@ -62,17 +64,18 @@ fn predict(
     })
 }
 
-/// Join or cut the admitted new-body extrusion `boss` of length `length_m`.
+/// Join or cut the admitted new-body extrusion `boss`, whose length is `length_m`
+/// unless it cuts through the whole body.
 /// Also returns the ID and name of the body's feature.
 pub(crate) fn combine<K: GeometryKernel>(
     doc: &OcadDocument,
     kernel: &K,
     (id, name): (&str, &str),
     mode: LoftMode,
-    (boss, length_m): (&ExtrudeFeature, f64),
+    (boss, length_m): (&ExtrudeFeature, Option<f64>),
 ) -> Result<((String, String), VerifiedSolid)> {
     let model = regenerated(doc, kernel)?;
-    let (target, _) = crate::edge_creation::current_body(doc, &model)
+    let (target, target_body) = crate::edge_creation::current_body(doc, &model)
         .ok_or_else(|| invalid("the part has no body yet; make a new body first"))?;
     let target_name = model
         .nodes
@@ -98,12 +101,16 @@ pub(crate) fn combine<K: GeometryKernel>(
     if mode == LoftMode::Cut && uses_face_local_workplane(sketch) {
         direction = direction.map(|d| -d);
     }
-    let predicted = [predict(&outline, plane, direction, length_m)?];
+    let length = match length_m {
+        Some(length_m) => Length::from_meters(length_m),
+        None => through_all_length(kernel, &target_body, plane.origin_m, direction)?,
+    };
+    let predicted = [predict(&outline, plane, direction, length.meters())?];
     // A cut can run against the plane's normal, unlike a new body, so the
     // extrusion alone is built here and not from a trial feature.
     let own = kernel.extrude(
         kernel.make_wire_from_sketch(&outline)?,
-        boss.extent.clone(),
+        ExtrudeExtent::Distance { length },
         ExtrudeOperation::NewBody,
         None,
         direction,
