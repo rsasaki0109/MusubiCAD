@@ -202,6 +202,18 @@ pub enum SketchForm {
         target: String,
         expr: String,
     },
+    /// The size across a circle.
+    Diameter {
+        id: String,
+        target: String,
+        expr: String,
+    },
+    /// The point is on the line or its extension (ADR-139).
+    PointOnLine {
+        id: String,
+        point: String,
+        line: String,
+    },
     /// The line touches the circle or arc without a corner (ADR-132).
     Tangent {
         id: String,
@@ -731,6 +743,7 @@ fn sketch_patch(doc: &OcadDocument, edit: &SketchEdit) -> Result<DesignPatch> {
         }
         if let SketchForm::Circle { radius, .. }
         | SketchForm::Radius { expr: radius, .. }
+        | SketchForm::Diameter { expr: radius, .. }
         | SketchForm::Distance { expr: radius, .. } = form
         {
             coord(doc, radius, false)?;
@@ -850,6 +863,19 @@ fn sketch_patch(doc: &OcadDocument, edit: &SketchEdit) -> Result<DesignPatch> {
                     expr: Expression::new(expr)?,
                 })
             }
+            SketchForm::Diameter { id, target, expr } => {
+                coord(doc, expr, false)?;
+                Some(Constraint::Diameter {
+                    id: ConstraintId::new(id)?,
+                    target: EntityId::new(target)?,
+                    expr: Expression::new(expr)?,
+                })
+            }
+            SketchForm::PointOnLine { id, point, line } => Some(Constraint::PointOnLine {
+                id: ConstraintId::new(id)?,
+                point: EntityId::new(point)?,
+                line: EntityId::new(line)?,
+            }),
             SketchForm::Tangent { id, line, curve } => Some(Constraint::Tangent {
                 id: ConstraintId::new(id)?,
                 line: EntityId::new(line)?,
@@ -940,7 +966,8 @@ pub fn plan_sketch_edit_with_kernel<K: GeometryKernel>(
             SketchForm::Horizontal { line, .. } | SketchForm::Vertical { line, .. } => {
                 matches!(source.find_entity(line), Some(SketchEntity::Line(_)))
             }
-            SketchForm::Midpoint { point, line, .. } => point_beside_line(source, point, line)?,
+            SketchForm::PointOnLine { point, line, .. }
+            | SketchForm::Midpoint { point, line, .. } => point_beside_line(source, point, line)?,
             SketchForm::Symmetric { a, b, line, .. } => {
                 if a == b {
                     return Err(OpenCadError::validation(
@@ -976,7 +1003,7 @@ pub fn plan_sketch_edit_with_kernel<K: GeometryKernel>(
             SketchForm::Coincident { a, b, .. } | SketchForm::Distance { a, b, .. } => {
                 point_constraint_allowed(source, a) && point_constraint_allowed(source, b)
             }
-            SketchForm::Radius { target, .. } => {
+            SketchForm::Radius { target, .. } | SketchForm::Diameter { target, .. } => {
                 matches!(source.find_entity(target), Some(SketchEntity::Circle(_)))
             }
             SketchForm::Tangent { line, curve, .. } => {

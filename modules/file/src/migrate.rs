@@ -109,6 +109,8 @@ use crate::document::OcadDocument;
 // ADR-138 additive migration: the `directed_angle` constraint is new. An existing
 // `angle` keeps its meaning, which also allows the opposite direction, and is never
 // rewritten. Readers predating MCAD-P17-040 refuse the new tag.
+// ADR-139 additive migration: the `point_on_line` constraint is new. Existing
+// constraints are unchanged; readers predating MCAD-P17-042 refuse the new tag.
 pub fn migrate_to_current(mut doc: OcadDocument) -> Result<OcadDocument> {
     if let Some(assembly) = doc.assembly.take() {
         doc.assembly = Some(assembly.sorted_deterministic());

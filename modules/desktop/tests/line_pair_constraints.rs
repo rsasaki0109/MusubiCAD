@@ -1,4 +1,4 @@
-//! P17-038 to P17-041: symmetric, angled, parallel, perpendicular and equal lines (integration test: requires OCCT).
+//! P17-038 to P17-042: symmetric, angled, parallel, perpendicular and equal lines (integration test: requires OCCT).
 use opencad_core::{DocumentId, DocumentMetadata};
 use opencad_desktop::{
     editor::{feature_tree, verify_editor_document_native},
@@ -386,6 +386,77 @@ fn a_hole_stays_in_the_middle_of_a_diagonal() {
             "two different points",
         ),
         (mirror("ent:b", "ent:a", "ent:diagonal"), "is an end of"),
+    ] {
+        let error = part.draw(form).unwrap_err();
+        assert!(error.contains(reason), "{error}");
+    }
+    assert_eq!(part.doc, before);
+}
+
+#[test]
+fn a_corner_slides_along_a_line_and_a_hole_has_a_diameter() {
+    let mut part = Part::quadrilateral();
+    // A slanted guide from (0, 30) to (60, 60) mm; the corner ends on its extension or on it.
+    let point = |id: &str, x: f64, y: f64| json!({"operation": "point", "id": id, "x": format!("{x} mm"), "y": format!("{y} mm"), "create": true});
+    part.draw(json!([
+        point("ent:g", 0., 30.), point("ent:h", 60., 60.),
+        {"operation": "line", "id": "ent:guide", "start": "ent:g", "end": "ent:h", "construction": true},
+        {"operation": "point_on_line", "id": "con:on", "point": "ent:c", "line": "ent:guide"},
+        point("ent:m", 15., 10.),
+        {"operation": "circle", "id": "ent:hole", "center": "ent:m", "radius": "3 mm", "construction": false, "create": true},
+        {"operation": "diameter", "id": "con:bore", "target": "ent:hole", "expr": "9 mm"},
+    ]))
+    .unwrap();
+    let state = sketch_editor_state_with_kernel(&part.doc, &part.kernel).unwrap();
+    let solved = &state.sketches[0].solved;
+    let at = |id: &str| match solved.find_entity(id) {
+        Some(SketchEntity::Point(p)) => match (&p.x, &p.y) {
+            (Coord::Literal(x), Coord::Literal(y)) => [*x, *y],
+            other => panic!("{other:?}"),
+        },
+        other => panic!("{other:?}"),
+    };
+    let (g, h, c) = (at("ent:g"), at("ent:h"), at("ent:c"));
+    let along = [h[0] - g[0], h[1] - g[1]];
+    let off = (along[0] * (c[1] - g[1]) - along[1] * (c[0] - g[0])) / along[0].hypot(along[1]);
+    assert!(off.abs() < 1e-8, "{off}");
+    let Some(SketchEntity::Circle(hole)) = solved.find_entity("ent:hole") else {
+        panic!("hole")
+    };
+    assert!(matches!(hole.radius, Coord::Literal(r) if (r - 0.0045).abs() < 1e-9));
+
+    let stored = part.doc.sketches[0].constraints.iter();
+    let stored = stored
+        .filter(|c| c.id().as_str() == "con:on")
+        .collect::<Vec<_>>();
+    assert_eq!(
+        serde_json::to_value(stored).unwrap(),
+        json!([{"type": "point_on_line", "id": "con:on", "point": "ent:c", "line": "ent:guide"}])
+    );
+    let folder = tempfile::tempdir().unwrap();
+    for name in ["slide.ocad", "slide.ocad.d"] {
+        let path = folder.path().join(name);
+        opencad_file::write_ocad(&path, &part.doc).unwrap();
+        assert_eq!(
+            opencad_file::read_ocad(&path).unwrap().sketches,
+            part.doc.sketches
+        );
+    }
+
+    let before = part.doc.clone();
+    for (form, reason) in [
+        (
+            json!([{"operation": "point_on_line", "id": "con:bad", "point": "ent:g", "line": "ent:guide"}]),
+            "is an end of",
+        ),
+        (
+            json!([{"operation": "diameter", "id": "con:bad", "target": "ent:ab", "expr": "9 mm"}]),
+            "targets",
+        ),
+        (
+            json!([{"operation": "diameter", "id": "con:bad", "target": "ent:hole", "expr": "0 mm"}]),
+            "must be positive",
+        ),
     ] {
         let error = part.draw(form).unwrap_err();
         assert!(error.contains(reason), "{error}");

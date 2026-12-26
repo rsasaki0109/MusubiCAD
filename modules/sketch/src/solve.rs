@@ -421,6 +421,22 @@ fn build_constraint(
                 target_rad: parse_angle_expr(expr.as_str())?,
             });
         }
+        Constraint::PointOnLine { point, line, .. } => {
+            let (px, py) = point_xy(registry, point.as_str())?;
+            let (lx1, ly1, lx2, ly2) = line_endpoints(registry, lines, line.as_str())?;
+            validate_direction_line(line.as_str(), lines, point_coords)?;
+            // The midpoint of a point with itself is the point.
+            equations.push(ConstraintResidual::SymmetricMidpointOnLine {
+                px,
+                py,
+                qx: px,
+                qy: py,
+                lx1,
+                ly1,
+                lx2,
+                ly2,
+            });
+        }
         Constraint::Midpoint { point, line, .. } => {
             let (px, py) = point_xy(registry, point.as_str())?;
             let endpoints = line_endpoints(registry, lines, line.as_str())?;
@@ -573,7 +589,7 @@ fn validate_solved_direction_lines(
             | Constraint::Perpendicular { line_a, line_b, .. }
             | Constraint::Angle { line_a, line_b, .. }
             | Constraint::DirectedAngle { line_a, line_b, .. } => (line_a, line_b),
-            Constraint::Tangent { line, .. } => (line, line),
+            Constraint::Tangent { line, .. } | Constraint::PointOnLine { line, .. } => (line, line),
             _ => continue,
         };
         for line_id in [line_a, line_b] {
@@ -1497,6 +1513,26 @@ mod tests {
         assert!((parse_angle_expr("0.5 rad").unwrap() - 0.5).abs() < 1e-15);
         assert!((parse_angle_expr("0.5").unwrap() - 0.5).abs() < 1e-15);
         assert!(parse_angle_expr("30 mm").is_err());
+    }
+
+    #[test]
+    fn a_point_on_a_line_keeps_one_freedom() {
+        let mut sketch = two_line_sketch((0.5, 0.5));
+        let id = |id: &str| EntityId::new(id).expect("id");
+        let before = solve_sketch(&mut sketch, &SolverOptions::default()).expect("solve");
+        sketch
+            .add_constraint(Constraint::PointOnLine {
+                id: ConstraintId::new("con:on").expect("id"),
+                point: id("ent:p3"),
+                line: id("ent:line_a"),
+            })
+            .expect("point on line");
+        let after = solve_sketch(&mut sketch, &SolverOptions::default()).expect("solve");
+        let free = |status: &SolveStatus| match status {
+            SolveStatus::UnderConstrained { dof, .. } => *dof,
+            _ => 0,
+        };
+        assert_eq!(free(&before), free(&after) + 1, "{before:?} {after:?}");
     }
 
     #[test]

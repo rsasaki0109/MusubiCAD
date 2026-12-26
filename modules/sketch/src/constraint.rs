@@ -67,6 +67,12 @@ pub enum Constraint {
         line_b: EntityId,
         expr: Expression,
     },
+    /// `point` lies anywhere on `line` or on its extension (ADR-139).
+    PointOnLine {
+        id: ConstraintId,
+        point: EntityId,
+        line: EntityId,
+    },
     /// `point` lies at the midpoint of `line`.
     Midpoint {
         id: ConstraintId,
@@ -215,6 +221,7 @@ impl Constraint {
             | Self::Equal { id, .. }
             | Self::Angle { id, .. }
             | Self::DirectedAngle { id, .. }
+            | Self::PointOnLine { id, .. }
             | Self::Midpoint { id, .. }
             | Self::Symmetric { id, .. }
             | Self::Tangent { id, .. } => id,
@@ -240,7 +247,9 @@ impl Constraint {
             | Self::Perpendicular { line_a, line_b, .. }
             | Self::Angle { line_a, line_b, .. }
             | Self::DirectedAngle { line_a, line_b, .. } => vec![line_a, line_b],
-            Self::Midpoint { point, line, .. } => vec![point, line],
+            Self::PointOnLine { point, line, .. } | Self::Midpoint { point, line, .. } => {
+                vec![point, line]
+            }
             Self::Symmetric { a, b, line, .. } => vec![a, b, line],
             Self::Tangent { line, curve, .. } => vec![line, curve],
             Self::Distance { target, .. } => match target {

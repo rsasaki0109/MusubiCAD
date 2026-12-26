@@ -2451,6 +2451,7 @@
                       "equal",
                       "angle",
                       "directed_angle",
+                      "point_on_line",
                       "midpoint",
                       "symmetric",
                       "tangent"
