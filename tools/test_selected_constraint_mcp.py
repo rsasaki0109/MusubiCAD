@@ -135,8 +135,8 @@ def exercise(binary,root,case):
             assert target=={'points':[f'ent:box_p{i}' for i in range(4)],'suggested_id':'ent:round_1'},target
             # Pairs of its lines, each planned on its own.
             stable=digest(part)
-            for kind,a,b,error in [('parallel','ent:box_e0','ent:box_e2',False),('perpendicular','ent:box_e0','ent:box_e1',False),('equal_length','ent:box_e1','ent:box_e3',False),('parallel','ent:box_e0','ent:box_e0',True),('equal_length','ent:box_e0','ent:box_p1',True)]:
-                request=corner([{'operation':kind,'id':'con:pair','a':a,'b':b}])[1];result=mcp.tool('plan_sketch_edit',request,error=error)
+            for kind,a,b,error in [('parallel','ent:box_e0','ent:box_e2',False),('perpendicular','ent:box_e0','ent:box_e1',False),('equal_length','ent:box_e1','ent:box_e3',False),('parallel','ent:box_e0','ent:box_e0',True),('equal_length','ent:box_e0','ent:box_p1',True),('angle','ent:box_e0','ent:box_e1',False),('angle','ent:box_e0','ent:box_e0',True),('equal_radius','ent:disc','ent:box_e0',True)]:
+                request=corner([{'operation':kind,'id':'con:pair','a':a,'b':b,**({'expr':'70 deg'} if kind=='angle' else {})}])[1];result=mcp.tool('plan_sketch_edit',request,error=error)
                 if not error:
                     assert result==agent.call('opencad.plan_sketch_edit',request)['result']
                     row=next(r for r in result['state']['sketches'] if r['source']['id']==create['sketch_id']);found=next(c for c in row['source']['constraints'] if c['id']=='con:pair')
