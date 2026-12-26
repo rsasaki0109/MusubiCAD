@@ -188,6 +188,7 @@ fn physical<K: GeometryKernel>(kernel: &K) {
                 length_expr: "6 mm".into(),
                 mode: Default::default(),
                 through_all: false,
+                reversed: false,
             },
             &mut history,
             kernel,
@@ -489,6 +490,7 @@ fn datum_drafts_do_not_disable_assertions_or_profile_consumers() {
             length_expr: "6 mm".into(),
             mode: Default::default(),
             through_all: false,
+            reversed: false,
         },
         &mut history,
         &kernel

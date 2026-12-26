@@ -200,9 +200,7 @@ fn resolve_feature_node(
         FeatureDefinition::Extrude(extrude) => {
             if let Some(expr) = &extrude.length_expr {
                 let meters = eval_length_expr(expr, values)?;
-                extrude.extent = ExtrudeExtent::Distance {
-                    length: Length::from_meters(meters),
-                };
+                extrude.extent = extrude.extent.with_length(Length::from_meters(meters));
             }
         }
         FeatureDefinition::SeatedStandardHole(def) => {

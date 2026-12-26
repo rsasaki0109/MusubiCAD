@@ -256,6 +256,7 @@ fn physical<K: GeometryKernel>(kernel: &K) {
             length_expr: "6 mm".into(),
             mode: Default::default(),
             through_all: false,
+            reversed: false,
         };
         apply_feature_edit_with_kernel(&mut doc, &tree.revision, edit, &mut history, kernel)
             .unwrap();

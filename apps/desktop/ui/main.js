@@ -1002,7 +1002,7 @@ async function reviewFeatureEdit(edit, selectionEdit = null) {
     const volume = plan.evidence.volume_m3;
     const admitted = plan.edit;
     const detail = admitted.operation === "set_expression" ? `${admitted.field} = ${admitted.expr}`
-      : admitted.operation === "create_extrude" ? `${admitted.sketch_feature} / ${admitted.profile_ref}, ${admitted.through_all ? "through all" : `length ${admitted.length_expr}`}, ${extrudeResult(plan)}`
+      : admitted.operation === "create_extrude" ? `${admitted.sketch_feature} / ${admitted.profile_ref}, ${admitted.through_all ? "through all" : `length ${admitted.length_expr}`}${admitted.reversed ? ", reversed" : ""}, ${extrudeResult(plan)}`
       : admitted.operation === "move" ? `position ${Object.entries(admitted.position).map(([key, value]) => `${key} ${value}`).join(" ")}`
       : admitted.suppressed ? "suppress" : "enable";
 
@@ -1067,6 +1067,7 @@ document.getElementById("feature-create").addEventListener("submit", event => {
   if (!profile) return;
   const mode = document.getElementById("feature-mode").value;
   const extent = mode === "cut_through" ? { mode: "cut", through_all: true } : { mode, length_expr: document.getElementById("feature-length").value.trim() };
+  if (document.getElementById("feature-reversed").checked) extent.reversed = true;
   reviewFeatureEdit({ operation: "create_extrude", ...JSON.parse(profile), id: document.getElementById("feature-id").value.trim(), name: document.getElementById("feature-name").value.trim(), ...extent });
 });
 document.getElementById("feature-cancel").addEventListener("click", cancelFeatureReview);

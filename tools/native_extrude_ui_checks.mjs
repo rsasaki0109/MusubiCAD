@@ -67,6 +67,15 @@ export async function checkNativeExtrude({evaluate,until,source,logicalSource,pa
   await history('undo');assert.deepEqual(logicalSource(),block);await change('feature-mode','new_body');assert(!await evaluate(`${$('feature-length')}.disabled`));
   checks.push('native extrude cuts through all without a length');
 
+  // From the plane at 40 mm down to the block, only possible the other way.
+  const reverse=on=>evaluate(`${$('feature-reversed')}.checked=${on};${$('feature-reversed')}.dispatchEvent(new Event("input",{bubbles:true}))`);
+  await reverse(true);await fill('block_top','25 mm','join','Hanging boss');
+  assert.match(await review(),/length 25 mm, reversed, join to Block: adds 19500\.000 mm³\. Result: 37500\.000 mm³/);
+  await reverse(false);assert(await hidden());await reverse(true);await review();const hung=await apply();
+  assert.deepEqual(hung['features.json'].feature_nodes.find(n=>n.id==='feature:extrude_2').definition.extent,{type:'reversed',length:{value_si:0.025}});
+  await reverse(false);await history('undo');assert.deepEqual(logicalSource(),block);
+  checks.push('native extrude joins a boss that runs the other way from its plane');
+
   await fill('block_mid','10 mm','join','Boss');await review();await change('feature-mode','cut');assert(await hidden());
   await fill('block_mid','10 mm','join','Boss');await change('feature-id','feature:boss');await review();
   await evaluate(`${$('feature-cancel')}.click()`);assert(await hidden());assert.deepEqual(logicalSource(),block);

@@ -40,7 +40,9 @@ in place of `length_expr`; it then passes the whole body and follows its size
 `target_feature`, `target_name`, `extrude_volume_m3` for the extrusion alone and
 `changed_volume_m3` for the volume added or removed. An extrusion leaves its plane
 along the normal. A cut does the same from XY, XZ and YZ, but runs against the
-normal from a custom or datum plane.
+normal from a custom or datum plane. `"reversed":true` runs the other way, in any
+mode ([ADR-130](../adr/ADR-130-reversed-extrusions.md)). It is stored as the extent
+`reversed` or `reversed_through_all`, which older versions refuse to read.
 
 ```json
 {"operation":"set_expression","id":"feature:second","field":"length_expr","expr":"10 mm"}
@@ -71,7 +73,7 @@ or network collaboration is introduced.
   extrusion. Stable profile IDs come from backend discovery.
 - Join and cut refuse when nothing would change, when the result is not one
   solid, for closed cubic outlines and for sketches on body faces. There is no
-  reversed direction or choice of another body. They need
+  two-sided extrusion or choice of another body. They need
   native OCCT.
 - Editing: distance extrusion length; distance hole/standard-hole depth; fillet
   radius; chamfer distance; linear pattern spacing; shell thickness. Fields with

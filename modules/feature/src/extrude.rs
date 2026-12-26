@@ -76,7 +76,9 @@ impl Feature for ExtrudeFeatureExecutor {
                 "closed cubic supports NewBody extrusion only",
             ));
         }
-        let direction = extrude_direction_for_operation(sketch, ctx, def.operation)?;
+        let (extent, direction) =
+            def.extent
+                .forward(extrude_direction_for_operation(sketch, ctx, def.operation)?);
         let kernel = ctx.kernel();
         let wire = kernel.make_wire_from_sketch(&solved)?;
 
@@ -87,38 +89,29 @@ impl Feature for ExtrudeFeatureExecutor {
             .transpose()?;
 
         let body = match def.operation {
-            ExtrudeOperation::NewBody => kernel.extrude(
-                wire,
-                def.extent.clone(),
-                ExtrudeOperation::NewBody,
-                None,
-                direction,
-            )?,
+            ExtrudeOperation::NewBody => {
+                kernel.extrude(wire, extent, ExtrudeOperation::NewBody, None, direction)?
+            }
             ExtrudeOperation::Cut => {
                 let Some(target) = target_body else {
                     return Err(OpenCadError::validation(
                         "cut extrude requires target_feature",
                     ));
                 };
-                let extent = match &def.extent {
+                let extent = match extent {
                     ExtrudeExtent::ThroughAll => {
                         let origin = solved.placement.map_or([0.; 3], |plane| plane.origin_m);
                         ExtrudeExtent::Distance {
                             length: through_all_length(kernel, &target, origin, direction)?,
                         }
                     }
-                    other => other.clone(),
+                    other => other,
                 };
                 kernel.extrude(wire, extent, ExtrudeOperation::Cut, Some(target), direction)?
             }
             ExtrudeOperation::Join => {
-                let new_body = kernel.extrude(
-                    wire,
-                    def.extent.clone(),
-                    ExtrudeOperation::NewBody,
-                    None,
-                    direction,
-                )?;
+                let new_body =
+                    kernel.extrude(wire, extent, ExtrudeOperation::NewBody, None, direction)?;
                 let Some(target) = target_body else {
                     return Err(OpenCadError::validation(
                         "join extrude requires target_feature",

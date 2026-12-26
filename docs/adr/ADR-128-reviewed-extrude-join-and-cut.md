@@ -39,7 +39,7 @@ tree also returns a free ID for the next extrusion.
 - Refused: a cut or join that changes nothing, a join that does not touch the
   body, a cut that splits it or removes all of it, and joins or cuts of closed
   cubic outlines or from sketches on body faces.
-- There is no through-all length (added for cuts by ADR-129), no reversed or two-sided direction, and no
+- There is no through-all length (added for cuts by ADR-129), no reversed (added by ADR-130) or two-sided direction, and no
   choice of another body. Such features can still be written as a patch.
 - Later parameter changes regenerate normally and do not repeat these checks.
 - No schema or kernel change is needed.

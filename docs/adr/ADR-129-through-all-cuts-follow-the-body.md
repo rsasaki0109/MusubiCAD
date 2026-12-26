@@ -27,7 +27,7 @@ The plan is checked as in ADR-128, with the computed length.
 - Cuts through parts longer than 1 m, and elliptical cuts, are now complete.
   Existing documents that were cut short change to the full cut.
 - The cut still runs one way from its plane. A plane in the middle of a body cuts
-  only one side.
+  only one side. ADR-130 adds the other way.
 - `through_all` is still not useful for a new body or a join: the kernel's fixed
   length remains there, and the form does not offer it.
 - The stored format does not change.

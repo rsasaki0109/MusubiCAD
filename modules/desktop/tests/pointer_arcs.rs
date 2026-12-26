@@ -111,6 +111,7 @@ fn extrude<K: GeometryKernel>(doc: &mut OcadDocument, history: &mut DocumentHist
             length_expr: "6 mm".into(),
             mode: Default::default(),
             through_all: false,
+            reversed: false,
         },
         history,
         kernel,

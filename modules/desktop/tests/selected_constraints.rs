@@ -106,6 +106,7 @@ fn fixture<K: GeometryKernel>(kernel: &K, plane: GlobalPlane, tilted: bool) -> O
             length_expr: "6 mm".into(),
             mode: Default::default(),
             through_all: false,
+            reversed: false,
         },
         &mut history,
         kernel,
