@@ -128,6 +128,8 @@ document (`examples/agent/author_plate_from_empty_patch.json`), uses:
      design angle: `"start_angle": "slot_angle - 90 deg"`. Add `tangent`
      constraints between the straight sides and the arcs to record the
      intent: `{"type": "tangent", "id": "con:bottom_tangent", "line": "ent:bottom", "curve": "ent:right"}`.
+     `apply_sketch_edit` takes it as `{"operation": "tangent", "id", "line", "curve"}`.
+     The line turns to meet the arc; arc angles are authored and stay.
      `examples/agent/author_slanted_slot_patch.json` authors a slot at a
      `slot_angle` this way.
 4. **Driving constraints.**

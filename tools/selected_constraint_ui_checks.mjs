@@ -57,7 +57,7 @@ export async function checkSelectedConstraints({evaluate,until,source,logicalSou
     return {source:source(),history:await evaluate('JSON.stringify(documentHistoryState)'),preview:await evaluate('document.getElementById("preview").src')};
   }
   async function unchanged(saved) {assert.deepEqual(await stableState(),saved);}
-  assert.deepEqual(await evaluate('sketchRow().constraint_targets'),{points:['ent:a','ent:b'],lines:['ent:guide'],circles:['ent:disc']});
+  assert.deepEqual(await evaluate('sketchRow().constraint_targets'),{points:['ent:a','ent:b'],lines:['ent:guide'],circles:['ent:disc'],arcs:[]});
   assert.match(await evaluate('document.getElementById("sketch-diagnostics").textContent'),/3 DOF/);
   await click('ent:guide');assert.equal(await evaluate('document.getElementById("constraint-target-a").value'),'ent:guide');
   assert.deepEqual(await evaluate('["constraint-b-label","constraint-value-label","constraint-remove-label"].map(id=>getComputedStyle(document.getElementById(id)).display)'),['none','none','none']);

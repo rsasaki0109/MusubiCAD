@@ -52,7 +52,7 @@ def exercise(binary,root,case):
         unconstrained=canonical_digest(doc)
         for i,form in enumerate(example['constraints']):
             state=parity('inspect_sketches',{});row=next(r for r in state['sketches'] if r['source']['id']==create['sketch_id'])
-            assert row['constraint_targets']=={'points':['ent:a','ent:b'],'lines':['ent:guide'],'circles':['ent:disc']}
+            assert row['constraint_targets']=={'points':['ent:a','ent:b'],'lines':['ent:guide'],'circles':['ent:disc'],'arcs':[]}
             assert row['suggested_constraint_id']==form['id'] and dof(row)==3-i
             request=edit([form]);before=digest(doc);plan=parity('plan_sketch_edit',{'edit':request})
             assert digest(doc)==before and len(plan['patch']['operations'])==1
@@ -76,6 +76,15 @@ def exercise(binary,root,case):
             if reason:assert reason in json.dumps(refused),refused
             if reason:assert reason in json.dumps(twin),twin
             assert digest(doc)==stable
+        # A separate line turns and moves until it touches the 10 mm circle about (2, -3).
+        touch=[{'operation':'point','id':'ent:t1','x':'-20 mm','y':'8 mm','create':True},{'operation':'point','id':'ent:t2','x':'20 mm','y':'9 mm','create':True},
+            {'operation':'line','id':'ent:touch','start':'ent:t1','end':'ent:t2','construction':True},{'operation':'tangent','id':'con:touch','line':'ent:touch','curve':'ent:disc'}]
+        plan=parity('plan_sketch_edit',{'edit':edit(touch)});assert digest(doc)==stable
+        solved={e['id']:e for r in plan['state']['sketches'] if r['source']['id']==create['sketch_id'] for e in r['solved']['entities']}
+        (x1,y1),(x2,y2),(cx,cy)=[(solved[i]['x'],solved[i]['y']) for i in ['ent:t1','ent:t2','ent:a']]
+        assert abs(abs((x2-x1)*(cy-y1)-(y2-y1)*(cx-x1))/math.hypot(x2-x1,y2-y1)-.01)<1e-8
+        for line,curve in [('ent:guide','ent:a'),('ent:disc','ent:disc')]:
+            mcp.tool('plan_sketch_edit',{'path':str(doc),'edit':edit([{'operation':'tangent','id':'con:bad','line':line,'curve':curve}])},error=True);assert digest(doc)==stable
         collision=edit([{'operation':'remove_constraint','id':'con:control_1'},example['constraints'][0]])
         refused=mcp.tool('apply_sketch_edit',{'path':str(doc),'edit':collision,'history':history},error=True)
         assert 'cannot be reused' in json.dumps(refused) and digest(doc)==stable

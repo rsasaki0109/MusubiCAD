@@ -40,7 +40,7 @@ Existing requests keep their meaning, and the file schema does not change.
 - Drawing over an existing point joins it. To place a separate point there, use
   the point form.
 - Smooth joins depend on where the arc's centre is placed. There is no tangent
-  tool; the join is exact on the grid but is not stored as a constraint.
+  tool; the join is exact on the grid but is not stored as a constraint. ADR-132 adds the constraint.
 - Some existing sketches gain a closed profile. Where a sketch has several loops,
   the first closed one is its `profile:outer`, so that name can move to a loop
   that used to be missed.

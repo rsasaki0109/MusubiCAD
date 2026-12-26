@@ -65,7 +65,8 @@ length (P17-030). `reversed: true` runs the other way (P17-031);
 For a new sweep (P17-015), use `inspect_sweep_creation`, `plan_sweep_create` and
 `apply_sweep_create`. Draw the closed outline and the open path in two sketches.
 The path must start on the outline's plane at a right angle, and its lines and
-arcs must share end points and join smoothly. See `docs/api/sweep-creation.md`
+arcs must share end points and join smoothly (add `tangent` constraints; the line
+turns to meet the arc). See `docs/api/sweep-creation.md`
 and `examples/agent/create_native_sweep.json`.
 
 For a new construction plane (P17-026), use `inspect_plane_creation`,

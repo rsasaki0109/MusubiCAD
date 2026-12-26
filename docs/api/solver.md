@@ -36,7 +36,10 @@ continuous. It also vanishes at `target + π`, the reversed direction, so the
 solver keeps the branch nearest the current sketch. Angle, symmetric, and
 tangent constraints validate their lines against the same `1e-12 m`
 degeneracy tolerance as direction constraints. A tangent `curve` that is not
-a circle or arc is a validation error.
+a circle or arc is a validation error. When the line ends at an end of the arc, the
+constraint makes it square to the radius there
+([ADR-132](../adr/ADR-132-tangent-lines-and-arcs.md)). Arc angles are authored, so
+the line turns and the arc does not.
 
 ```json
 { "type": "angle", "id": "con:tilt", "line_a": "ent:e0", "line_b": "ent:e1", "expr": "30 deg" }

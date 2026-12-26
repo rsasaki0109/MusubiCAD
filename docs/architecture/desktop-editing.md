@@ -248,6 +248,8 @@ point-pair selection plus explicit authored-constraint removal. It displays
 actual backend DOF and solver refusal reasons. A shared review function, existing
 sequence/path invalidation and unchanged apply/history handler serve both
 selected controls and compatible raw forms. No frontend solve or graph write.
+P17-033 / [ADR-132](../adr/ADR-132-tangent-lines-and-arcs.md) adds arcs to the
+catalogue and line-to-curve tangency to the same controls.
 
 The shared solved-copy boundary retains the actual runtime SolveStatus solely
 for refusal explanation. Solve admitted copies before dependent datum-frame
