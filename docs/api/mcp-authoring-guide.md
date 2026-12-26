@@ -2,9 +2,10 @@
 
 MCAD-P17-029 lets `create_extrude` in `plan_feature_edit` and `apply_feature_edit`
 [join or cut the current body](feature-editor.md) with `mode`. MCAD-P17-030 adds
-`through_all` for cuts that follow the body's size, and MCAD-P17-031 `reversed`.
-In a patch these are the extrude extents `through_all`, `reversed` (with `length`)
-and `reversed_through_all`.
+`through_all` for cuts that follow the body's size, MCAD-P17-031 `reversed` and
+MCAD-P17-032 `symmetric` (the length to each side).
+In a patch these are the extrude extents `through_all`, `reversed` and
+`symmetric` (with `length`) and `reversed_through_all`.
 
 MCAD-P17-015 adds [reviewed sweep creation](sweep-creation.md): call
 `inspect_sweep_creation`, pass one returned outline and path pair to

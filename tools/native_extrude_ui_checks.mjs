@@ -68,13 +68,21 @@ export async function checkNativeExtrude({evaluate,until,source,logicalSource,pa
   checks.push('native extrude cuts through all without a length');
 
   // From the plane at 40 mm down to the block, only possible the other way.
-  const reverse=on=>evaluate(`${$('feature-reversed')}.checked=${on};${$('feature-reversed')}.dispatchEvent(new Event("input",{bubbles:true}))`);
-  await reverse(true);await fill('block_top','25 mm','join','Hanging boss');
+  const turn=way=>evaluate(`${$('feature-direction')}.value=${JSON.stringify(way)};${$('feature-direction')}.dispatchEvent(new Event("input",{bubbles:true}))`);
+  await turn('reversed');await fill('block_top','25 mm','join','Hanging boss');
   assert.match(await review(),/length 25 mm, reversed, join to Block: adds 19500\.000 mm³\. Result: 37500\.000 mm³/);
-  await reverse(false);assert(await hidden());await reverse(true);await review();const hung=await apply();
+  await turn('');assert(await hidden());await turn('reversed');await review();const hung=await apply();
   assert.deepEqual(hung['features.json'].feature_nodes.find(n=>n.id==='feature:extrude_2').definition.extent,{type:'reversed',length:{value_si:0.025}});
-  await reverse(false);await history('undo');assert.deepEqual(logicalSource(),block);
+  await turn('');await history('undo');assert.deepEqual(logicalSource(),block);
   checks.push('native extrude joins a boss that runs the other way from its plane');
+
+  // 25 mm to each side of the plane at 40 mm, so 15 mm to 65 mm.
+  await turn('symmetric');await fill('block_top','25 mm','join','Both sides');
+  assert.match(await review(),/length 25 mm to each side, join to Block: adds 39000\.000 mm³\. Result: 57000\.000 mm³/);
+  const sided=await apply();
+  assert.deepEqual(sided['features.json'].feature_nodes.find(n=>n.id==='feature:extrude_2').definition.extent,{type:'symmetric',length:{value_si:0.025}});
+  await turn('');await history('undo');assert.deepEqual(logicalSource(),block);
+  checks.push('native extrude joins a boss that runs to both sides of its plane');
 
   await fill('block_mid','10 mm','join','Boss');await review();await change('feature-mode','cut');assert(await hidden());
   await fill('block_mid','10 mm','join','Boss');await change('feature-id','feature:boss');await review();

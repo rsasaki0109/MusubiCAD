@@ -102,8 +102,8 @@ provide additional Cursor/authenticated Gemini evidence or desktop signatures.
 v0.4.0 is prepared by MCAD-P15-011: versions agree and the
 [release notes](../releases/v0.4.0.md) are merged. MCAD-P15-017 extends the
 notes with MCAD-P15-012 to P15-016, and MCAD-P15-020 with the work up to
-PR #203; MCAD-P17-029 to P17-031 add extrude joins,
-cuts and reversed extrusions. Tag a `main` commit that includes all of it: earlier commits still
+PR #203; MCAD-P17-029 to P17-032 add extrude joins,
+cuts, reversed and two-sided extrusions. Tag a `main` commit that includes all of it: earlier commits still
 contain the wrong shapes the notes list. It is not published
 until its tag passes every native gate and the official assets are verified
 after download.

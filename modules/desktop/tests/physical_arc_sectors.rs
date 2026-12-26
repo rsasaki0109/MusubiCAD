@@ -112,6 +112,7 @@ fn complete<K: GeometryKernel>(kernel: &K) -> (OcadDocument, DocumentHistory) {
             mode: Default::default(),
             through_all: false,
             reversed: false,
+            symmetric: false,
         },
         &mut history,
         kernel,

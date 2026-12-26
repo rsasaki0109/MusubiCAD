@@ -3,7 +3,6 @@
 use indexmap::IndexMap;
 
 use opencad_core::{Expression, Length, OpenCadError, Result};
-use opencad_geometry::ExtrudeExtent;
 use opencad_graph::{eval_angle_expr, eval_length_expr, evaluate_param_graph, ParamGraph};
 use opencad_sketch::{solve_sketch, Constraint, Sketch};
 use opencad_solver::{SolveStatus, SolverOptions};
@@ -214,17 +213,14 @@ fn resolve_feature_node(
         }
         FeatureDefinition::StandardHole(def) => {
             if let Some(expr) = &def.hole.depth_expr {
-                def.hole.depth = ExtrudeExtent::Distance {
-                    length: Length::from_meters(eval_length_expr(expr, values)?),
-                };
+                let depth = Length::from_meters(eval_length_expr(expr, values)?);
+                def.hole.depth = def.hole.depth.with_length(depth);
             }
         }
         FeatureDefinition::Hole(hole) => {
             if let Some(expr) = &hole.depth_expr {
                 let meters = eval_length_expr(expr, values)?;
-                hole.depth = ExtrudeExtent::Distance {
-                    length: Length::from_meters(meters),
-                };
+                hole.depth = hole.depth.with_length(Length::from_meters(meters));
             }
         }
         FeatureDefinition::Fillet(fillet) => {
@@ -271,9 +267,7 @@ fn resolve_feature_node(
             }
             if let Some(expr) = &rib.length_expr {
                 let meters = eval_length_expr(expr, values)?;
-                rib.extent = ExtrudeExtent::Distance {
-                    length: Length::from_meters(meters),
-                };
+                rib.extent = rib.extent.with_length(Length::from_meters(meters));
             }
         }
         FeatureDefinition::Shell(shell) => {
@@ -600,6 +594,7 @@ pub fn resolve_ellipse_parameters(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use opencad_geometry::ExtrudeExtent;
     use opencad_graph::ParamGraph;
 
     #[test]
@@ -748,6 +743,37 @@ mod tests {
             panic!("distance extent");
         };
         assert!((length.meters() - 0.008).abs() < 1e-9);
+    }
+
+    #[test]
+    fn symmetric_holes_and_ribs_keep_both_sides() {
+        let old = ExtrudeExtent::Symmetric {
+            length: Length::from_meters(0.001),
+        };
+        let mut hole = crate::HoleFeature::through("feature:s", "p", old.clone(), "feature:b");
+        hole.depth_expr = Some("4 mm".into());
+        let rib = crate::RibFeature {
+            sketch_feature: "feature:s".into(),
+            centerline_ref: "ent:line".into(),
+            target_feature: "feature:b".into(),
+            thickness: Length::from_meters(0.002),
+            thickness_expr: None,
+            extent: old,
+            length_expr: Some("4 mm".into()),
+        };
+        for definition in [FeatureDefinition::Hole(hole), FeatureDefinition::Rib(rib)] {
+            let mut node = FeatureNode::new("feature:f", "F", definition);
+            resolve_feature_node(&mut node, &IndexMap::new()).expect("resolve");
+            let extent = match node.definition {
+                FeatureDefinition::Hole(def) => def.depth,
+                FeatureDefinition::Rib(def) => def.extent,
+                _ => unreachable!(),
+            };
+            let ExtrudeExtent::Symmetric { length } = extent else {
+                panic!("one side was lost: {extent:?}");
+            };
+            assert!((length.meters() - 0.004).abs() < 1e-12);
+        }
     }
 
     #[test]

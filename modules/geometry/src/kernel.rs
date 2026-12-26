@@ -104,10 +104,11 @@ impl ExtrudeExtent {
         }
     }
 
-    /// This extent with an evaluated length. A reversed distance stays reversed.
+    /// This extent with an evaluated length. It keeps its direction and sides.
     pub fn with_length(&self, length: Length) -> Self {
         match self {
             Self::Reversed { .. } => Self::Reversed { length },
+            Self::Symmetric { .. } => Self::Symmetric { length },
             _ => Self::Distance { length },
         }
     }

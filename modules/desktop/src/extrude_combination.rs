@@ -86,11 +86,11 @@ pub(crate) fn combine<K: GeometryKernel>(
         _ => None,
     }
     .ok_or_else(|| invalid("missing sketch"))?;
-    let plane = placement(&model, &sketch.workplane)
+    let mut plane = placement(&model, &sketch.workplane)
         .ok_or_else(|| invalid("join and cut need a sketch on a global, custom or datum plane"))?;
     let mut flat = sketch.clone();
     flat.workplane = Workplane::xy();
-    let outline = SolvedSketch {
+    let mut outline = SolvedSketch {
         placement: Some(plane),
         ..profile_to_solved(&flat, &boss.profile_ref)?
     };
@@ -105,6 +105,16 @@ pub(crate) fn combine<K: GeometryKernel>(
     let length = match length_m {
         Some(length_m) => Length::from_meters(length_m),
         None => through_all_length(kernel, &target_body, plane.origin_m, direction)?,
+    };
+    // Both sides are one extrusion of twice the length from its far end.
+    let length = if matches!(boss.extent, ExtrudeExtent::Symmetric { .. }) {
+        for (origin, d) in plane.origin_m.iter_mut().zip(direction) {
+            *origin -= d * length.meters();
+        }
+        outline.placement = Some(plane);
+        Length::from_meters(length.meters() * 2.)
+    } else {
+        length
     };
     let predicted = [predict(&outline, plane, direction, length.meters())?];
     // A cut can run against the plane's normal, unlike a new body, so the

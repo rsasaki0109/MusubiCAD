@@ -257,6 +257,7 @@ fn physical<K: GeometryKernel>(kernel: &K) {
             mode: Default::default(),
             through_all: false,
             reversed: false,
+            symmetric: false,
         };
         apply_feature_edit_with_kernel(&mut doc, &tree.revision, edit, &mut history, kernel)
             .unwrap();
