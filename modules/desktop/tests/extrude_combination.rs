@@ -41,6 +41,7 @@ fn extrude(outline: &str, length: &str, mode: ExtrudeMode) -> FeatureEdit {
         length_expr: length.into(),
         mode,
         reversed: false,
+        symmetric: false,
     }
 }
 
@@ -243,6 +244,7 @@ fn useless_or_broken_combinations_are_refused_without_a_change() {
                 mode,
                 through_all,
                 reversed,
+                symmetric,
                 profile_ref,
             } => FeatureEdit::CreateExtrude {
                 profile_ref: if revision == "stale" {
@@ -257,6 +259,7 @@ fn useless_or_broken_combinations_are_refused_without_a_change() {
                 mode,
                 through_all,
                 reversed,
+                symmetric,
             },
             other => other,
         };
@@ -485,5 +488,90 @@ fn reversed_extents_are_refused_where_they_mean_nothing() {
     ] {
         let hole = HoleFeature::through("feature:s", "p", depth, "feature:b");
         assert!(!valid(FeatureDefinition::Hole(hole)));
+    }
+}
+
+fn both_sides(mut edit: FeatureEdit) -> FeatureEdit {
+    if let FeatureEdit::CreateExtrude { symmetric, .. } = &mut edit {
+        *symmetric = true;
+    }
+    edit
+}
+
+#[test]
+fn symmetric_extrusions_keep_both_sides_when_a_length_drives_them() {
+    let mut doc = fixture();
+    let mut history = DocumentHistory::default();
+    // 10 mm to each side of the plane at 15 mm.
+    apply(
+        &mut doc,
+        &mut history,
+        both_sides(extrude("block_mid", "10 mm", NewBody)),
+    );
+    let measured = mass(&doc);
+    near(measured.volume_m3 * 1e9, 480. * 20.);
+    near(measured.center_of_mass[2] * 1e3, 15.);
+
+    // From 15 mm to 65 mm around the plane at 40 mm; 10 mm of it is in the block.
+    let join = plan(&doc, both_sides(extrude("block_top", "25 mm", Join))).unwrap();
+    near(
+        join.combination.unwrap().changed_volume_m3 * 1e9,
+        780. * 50. - 480. * 10.,
+    );
+    apply(
+        &mut doc,
+        &mut history,
+        both_sides(extrude("bore_mid", "4 mm", Cut)),
+    );
+    let bored = 480. * 20. - 25. * PI * 8.;
+    let measured = mass(&doc);
+    near(measured.volume_m3 * 1e9, bored);
+    near(measured.center_of_mass[2] * 1e3, 15.);
+
+    // The tree offers the length, an edit keeps both sides, and so does the file.
+    let tree = feature_tree(&doc).unwrap();
+    let edit = FeatureEdit::SetExpression {
+        id: "feature:block_mid_add".into(),
+        field: "length_expr".into(),
+        expr: "mid_height - 3 mm".into(),
+    };
+    apply_feature_edit_with_kernel(
+        &mut doc,
+        &tree.revision,
+        edit,
+        &mut history,
+        &OcctGeometryKernel::new(),
+    )
+    .unwrap();
+    near(mass(&doc).volume_m3 * 1e9, bored + 480. * 4.);
+    near(mass(&doc).center_of_mass[2] * 1e3, 15.);
+    let folder = std::env::temp_dir().join(format!("musubicad-symmetric-{}", std::process::id()));
+    let path = folder.join("part.ocad.d");
+    opencad_file::write_ocad(&path, &doc).unwrap();
+    let read = opencad_file::read_ocad(&path);
+    std::fs::remove_dir_all(&folder).unwrap();
+    near(mass(&read.unwrap()).volume_m3 * 1e9, bored + 480. * 4.);
+
+    for edit in [
+        both_sides(reversed(extrude("bore_mid", "4 mm", Cut))),
+        both_sides(extrude("bore_mid", "", Cut)),
+    ] {
+        let error = plan(&doc, edit).unwrap_err().to_string();
+        assert!(error.contains("symmetric needs a length_expr"), "{error}");
+    }
+}
+
+#[test]
+fn an_evaluated_length_keeps_the_kind_of_extent() {
+    use opencad_core::Length;
+    use opencad_geometry::ExtrudeExtent::*;
+    let (old, length) = (Length::from_meters(0.001), Length::from_meters(0.002));
+    for (stored, evaluated) in [
+        (Distance { length: old }, Distance { length }),
+        (Reversed { length: old }, Reversed { length }),
+        (Symmetric { length: old }, Symmetric { length }),
+        (ThroughAll, Distance { length }),
+    ] {
+        assert_eq!(stored.with_length(length), evaluated);
     }
 }

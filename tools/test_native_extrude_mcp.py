@@ -103,10 +103,12 @@ def exercise(binary, root):
         block = {**RECIPE['edits'][0], 'length_expr': 'top_height'}
         mcp.tool('apply_feature_edit', {'path': str(turned), 'revision': mcp.tool('list_features', {'path': str(turned)})['revision'], 'edit': block})
         pocket = {**bore, 'sketch_feature': 'feature:bore_mid', 'profile_ref': 'profile:circle:ent:mid_circle'}
-        for way, depth in [({}, 15), ({'reversed': True}, 25)]:
+        sides = {'through_all': False, 'length_expr': '4 mm', 'symmetric': True}
+        for way, depth in [({}, 15), ({'reversed': True}, 25), (sides, 8)]:
             plan = plan_turned({**pocket, **way})
             assert abs(plan['combination']['changed_volume_m3']*1e9/(25*math.pi*depth)-1) < 1e-6, plan
-        plan_turned({**pocket, 'reversed': 'yes'}, error=True)
+        for refused in [{'reversed': 'yes'}, {'symmetric': True}, {**sides, 'reversed': True}]:
+            plan_turned({**pocket, **refused}, error=True)
 
         case, wrong = {'extrudes': STEPS}, root/'wrong.ocad.d'
         shutil.copytree(doc, wrong)

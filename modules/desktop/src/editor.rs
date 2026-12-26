@@ -70,6 +70,9 @@ pub enum FeatureEdit {
         /// Run the other way from the sketch plane (ADR-130).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         reversed: bool,
+        /// Run the length to each side of the sketch plane (ADR-131).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        symmetric: bool,
     },
     SetExpression {
         id: String,
@@ -133,9 +136,9 @@ fn part(doc: &OcadDocument) -> Result<()> {
 
 fn length_field(definition: &FeatureDefinition) -> Option<(&str, String)> {
     let extent_length = |e: &ExtrudeExtent| match e {
-        ExtrudeExtent::Distance { length } | ExtrudeExtent::Reversed { length } => {
-            Some(length.meters())
-        }
+        ExtrudeExtent::Distance { length }
+        | ExtrudeExtent::Reversed { length }
+        | ExtrudeExtent::Symmetric { length } => Some(length.meters()),
         _ => None,
     };
     let (field, expr, value) = match definition {
@@ -256,7 +259,7 @@ fn admitted_extrude(
     sketch_feature: &str,
     profile_ref: &str,
     length_expr: Option<&String>,
-    reversed: bool,
+    (reversed, symmetric): (bool, bool),
 ) -> Result<(ExtrudeFeature, Option<f64>)> {
     if !tree
         .rows
@@ -270,7 +273,13 @@ fn admitted_extrude(
     let length = length_expr
         .map(|expr| admitted_length(doc, expr))
         .transpose()?;
+    if symmetric && (reversed || length.is_none()) {
+        return Err(OpenCadError::validation(
+            "symmetric needs a length_expr, and cannot be reversed",
+        ));
+    }
     let extent = match (length.map(Length::from_meters), reversed) {
+        (Some(length), _) if symmetric => ExtrudeExtent::Symmetric { length },
         (Some(length), false) => ExtrudeExtent::Distance { length },
         (Some(length), true) => ExtrudeExtent::Reversed { length },
         (None, false) => ExtrudeExtent::ThroughAll,
@@ -307,6 +316,7 @@ fn combined_plan<K: GeometryKernel>(
         mode: mode @ (ExtrudeMode::Join | ExtrudeMode::Cut),
         through_all,
         reversed,
+        symmetric,
     } = edit
     else {
         return Ok(None);
@@ -318,7 +328,7 @@ fn combined_plan<K: GeometryKernel>(
         sketch_feature,
         profile_ref,
         (!through_all).then_some(length_expr),
-        *reversed,
+        (*reversed, *symmetric),
     )?;
     let ((target_feature, target_name), solid) =
         crate::extrude_combination::combine(doc, kernel, (id, name), *mode, (&def, length))?;
@@ -349,6 +359,7 @@ fn edit_patch(doc: &OcadDocument, revision: &str, edit: &FeatureEdit) -> Result<
             mode: _,
             through_all: _,
             reversed,
+            symmetric,
         } => {
             let (def, _) = admitted_extrude(
                 doc,
@@ -356,7 +367,7 @@ fn edit_patch(doc: &OcadDocument, revision: &str, edit: &FeatureEdit) -> Result<
                 sketch_feature,
                 profile_ref,
                 Some(length_expr),
-                *reversed,
+                (*reversed, *symmetric),
             )?;
             PatchOperation::AddFeature {
                 node: FeatureNode::new(id, name, FeatureDefinition::Extrude(def)),

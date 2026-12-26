@@ -99,6 +99,7 @@ fn extrude<K: GeometryKernel>(doc: &mut OcadDocument, history: &mut DocumentHist
             mode: Default::default(),
             through_all: false,
             reversed: false,
+            symmetric: false,
         },
         history,
         kernel,

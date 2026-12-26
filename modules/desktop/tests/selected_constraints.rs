@@ -107,6 +107,7 @@ fn fixture<K: GeometryKernel>(kernel: &K, plane: GlobalPlane, tilted: bool) -> O
             mode: Default::default(),
             through_all: false,
             reversed: false,
+            symmetric: false,
         },
         &mut history,
         kernel,

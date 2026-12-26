@@ -509,7 +509,7 @@ fn tools() -> Vec<Tool> {
 
 /// Agent API method behind each delegating tool (for parity checks).
 fn feature_edit_schema() -> Value {
-    json!({"type":"object","properties":{"path":{"type":"string"},"revision":{"type":"string"},"edit":{"type":"object","description":"FeatureEdit: operation create_extrude with id/name/sketch_feature/profile_ref/length_expr and optional mode new_body (default), join or cut, which use the current body (a cut may give through_all true instead of length_expr), and optional reversed true to run the other way from the sketch plane; set_expression with id/field/expr; move with id/position; suppress with id/suppressed."},"history":{"type":"object"}},"required":["path","revision","edit"],"additionalProperties":false})
+    json!({"type":"object","properties":{"path":{"type":"string"},"revision":{"type":"string"},"edit":{"type":"object","description":"FeatureEdit: operation create_extrude with id/name/sketch_feature/profile_ref/length_expr and optional mode new_body (default), join or cut, which use the current body (a cut may give through_all true instead of length_expr), and optional reversed true to run the other way from the sketch plane or symmetric true to run the length to each side of it; set_expression with id/field/expr; move with id/position; suppress with id/suppressed."},"history":{"type":"object"}},"required":["path","revision","edit"],"additionalProperties":false})
 }
 
 fn selection_edit_schema() -> Value {
