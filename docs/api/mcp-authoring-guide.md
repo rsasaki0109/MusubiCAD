@@ -130,6 +130,9 @@ document (`examples/agent/author_plate_from_empty_patch.json`), uses:
      intent: `{"type": "tangent", "id": "con:bottom_tangent", "line": "ent:bottom", "curve": "ent:right"}`.
      `apply_sketch_edit` takes it as `{"operation": "tangent", "id", "line", "curve"}`.
      The line turns to meet the arc; arc angles are authored and stay.
+     To round a corner of two lines, let `apply_sketch_edit` work it out:
+     `{"operation": "round_corner", "id", "corner", "radius"}`, before a feature uses
+     the outline.
      `examples/agent/author_slanted_slot_patch.json` authors a slot at a
      `slot_angle` this way.
 4. **Driving constraints.**

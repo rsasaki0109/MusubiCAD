@@ -706,6 +706,7 @@ fn sketch_edit_schema() -> Value {
         ("distance", vec!["id", "a", "b", "expr"], vec![]),
         ("radius", vec!["id", "target", "expr"], vec![]),
         ("tangent", vec!["id", "line", "curve"], vec![]),
+        ("round_corner", vec!["id", "corner", "radius"], vec![]),
         ("remove_constraint", vec!["id"], vec![]),
     ];
     let mut operations: Vec<Value> = forms.into_iter().map(|(operation, strings, booleans)| {
@@ -734,7 +735,7 @@ fn sketch_edit_schema() -> Value {
     }
     operations.push(arc);
     operations.push(json!({"type":"object","properties":{"operation":{"const":"curve_edit"},"target_id":{"type":"string"},"cutter_id":{"type":"string"},"mode":{"enum":["trim","extend"]},"end":{"enum":["start","end"]},"new_point_id":{"type":"string"},"intersection_index":{"type":"integer","minimum":0},"remove_constraints":{"type":"array","maxItems":62,"uniqueItems":true,"items":{"type":"string"}}},"required":["operation","target_id","cutter_id","mode","end","new_point_id","intersection_index"],"additionalProperties":false}));
-    json!({"type":"object","properties":{"path":{"type":"string"},"edit":{"type":"object","properties":{"document_id":{"type":"string","description":"Required for datum-plane edits or arc/ellipse_axes/curve_edit forms; match inspect_sketches.document_id"},"revision":{"type":"string"},"sketch_id":{"type":"string"},"operations":{"type":"array","minItems":1,"maxItems":64,"items":{"oneOf":operations}}},"required":["revision","sketch_id","operations"],"additionalProperties":false},"history":{"type":["object","null"]}},"required":["path","edit"],"additionalProperties":false})
+    json!({"type":"object","properties":{"path":{"type":"string"},"edit":{"type":"object","properties":{"document_id":{"type":"string","description":"Required for datum-plane edits or arc/ellipse_axes/curve_edit/round_corner forms; match inspect_sketches.document_id"},"revision":{"type":"string"},"sketch_id":{"type":"string"},"operations":{"type":"array","minItems":1,"maxItems":64,"items":{"oneOf":operations}}},"required":["revision","sketch_id","operations"],"additionalProperties":false},"history":{"type":["object","null"]}},"required":["path","edit"],"additionalProperties":false})
 }
 
 #[cfg(test)]

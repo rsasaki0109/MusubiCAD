@@ -37,8 +37,8 @@ The path is one open chain of lines and arcs that share end points, in its own
 sketch on a global, custom or datum plane. It starts on the outline's plane at a
 right angle. Unknown fields are rejected.
 
-Refused: sharp corners (a [tangent constraint](sketch-editing.md) between the line and
-the arc removes one), bends too tight for the outline, sweeps that would run
+Refused: sharp corners ([round the corner](sketch-editing.md), or make the line and
+the arc tangent), bends too tight for the outline, sweeps that would run
 into themselves, and joins or cuts that do not change the body or do not leave
 one solid. The first three are also refused in a sweep written as a patch
 ([ADR-126](../adr/ADR-126-refuse-unsound-sweeps.md)).
