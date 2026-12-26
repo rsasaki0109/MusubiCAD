@@ -62,6 +62,7 @@ pub fn apply_parameters(model: &mut PartModel, parameters: &ParamGraph) -> Resul
     if parameters.evaluation_order()?.is_empty()
         && !contains_cubic
         && !has_sketch_form_source(model)
+        && model.sketches.values().all(|s| s.constraints.is_empty())
         && !model.nodes.values().any(|n| {
             matches!(
                 n.definition,
@@ -111,20 +112,48 @@ pub fn apply_parameters(model: &mut PartModel, parameters: &ParamGraph) -> Resul
     } else {
         evaluate_param_graph(parameters)?
     };
+    // A sketch that no active feature uses has no effect on the part.
+    let used: std::collections::BTreeSet<String> = model
+        .nodes
+        .values()
+        .filter(|node| !node.suppressed)
+        .filter_map(|node| node.definition.sketch_output_id().map(Into::into))
+        .collect();
     for sketch in model.sketches.values_mut() {
         let originals = snapshot_dimension_exprs(sketch);
         let cubic_sources = snapshot_cubic_point_sources(sketch);
         let result = resolve_sketch_constraints(sketch, &values)
-            .and_then(|()| solve_sketch(sketch, &SolverOptions::default()).map(|_| ()))
-            .and_then(|()| retain_cubic_solution(sketch));
+            .and_then(|()| solve_sketch(sketch, &SolverOptions::default()))
+            .and_then(|status| retain_cubic_solution(sketch).map(|()| status));
         // A rejected resolved curve must not literalize authored point sources.
         restore_cubic_point_sources(sketch, &cubic_sources);
         restore_dimension_exprs(sketch, &originals);
-        result?;
+        let status = result?;
+        // Its coordinates are not a solution, so nothing may be built on them
+        // (ADR-134).
+        if let Some(reason) = failure(&status).filter(|_| used.contains(sketch.id.as_str())) {
+            return Err(OpenCadError::validation(format!(
+                "sketch '{}' cannot be solved: {reason}",
+                sketch.id
+            )));
+        }
         sketch.update_profiles()?;
     }
     apply_feature_parameters(model, &values)?;
     Ok(())
+}
+
+/// Why a solve gave no usable coordinates.  Redundant constraints that agree
+/// are not a failure.
+fn failure(status: &SolveStatus) -> Option<&'static str> {
+    match status {
+        SolveStatus::Contradictory { .. } => Some("constraints are contradictory"),
+        SolveStatus::NonConvergent { .. } => Some("constraint solve did not converge"),
+        SolveStatus::Failed { .. } => Some("constraint solve failed"),
+        SolveStatus::Solved { .. }
+        | SolveStatus::UnderConstrained { .. }
+        | SolveStatus::OverConstrained { .. } => None,
+    }
 }
 
 /// Solve a copy of `sketch` with the parameter `values` (metres / radians by
@@ -156,9 +185,7 @@ pub fn solved_sketch_copy(sketch: &Sketch, values: &IndexMap<String, f64>) -> Re
                 SolveStatus::OverConstrained { redundant, .. } => {
                     format!("{redundant} redundant constraints")
                 }
-                SolveStatus::Contradictory { .. } => "constraints are contradictory".into(),
-                SolveStatus::NonConvergent { .. } => "constraint solve did not converge".into(),
-                _ => "constraint solve failed".into(),
+                _ => failure(&status).unwrap_or("constraint solve failed").into(),
             };
             Err(opencad_core::OpenCadError::validation(format!(
                 "sketch edit requires a successfully solved sketch: {reason}"

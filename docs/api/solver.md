@@ -132,7 +132,9 @@ check; it does not replace the rank-based count.
 Sketch and assembly consumers do not commit the numeric trial variables for
 `Contradictory`, `NonConvergent`, or legacy `Failed` results. Sketches retain
 their prior coordinates and store the diagnostic message in `SolveState`;
-assemblies return a validation error containing that message.
+assemblies return a validation error containing that message. Part regeneration
+refuses to build on such a sketch and names it
+([ADR-134](../adr/ADR-134-unsolved-sketches-stop-regeneration.md)).
 
 ## Regression fixture
 

@@ -69,6 +69,9 @@ not prove global inconsistency.
 | `NonConvergent` | Did not converge and no contradiction was proven |
 | `Failed` | Legacy compatibility variant; new diagnostics do not emit it |
 
+The last three give no coordinates. Part regeneration stops on them for sketches in
+use ([ADR-134](../adr/ADR-134-unsolved-sketches-stop-regeneration.md)).
+
 ## Tolerances
 
 | Parameter | Default |
