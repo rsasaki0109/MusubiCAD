@@ -77,8 +77,9 @@ This guide is served to MCP clients as the resource
    later parameter edit. Add horizontal/vertical and dimension constraints
    until the warning disappears.
    `validate_document` lists the same warnings for a whole document.
-   The error `sketch '…' cannot be solved` means its sizes contradict each other or
-   changed too much at once: correct the size or remove the conflicting constraint.
+   The error `sketch '…' cannot be solved` means its sizes contradict each other:
+   correct the size or remove the conflicting constraint. Rarely, a very large change
+   of a size is out of reach: make it in smaller steps.
 4. Optionally, `review_patch` writes a before/after HTML review with images
    and mass and bounds changes.
 5. `patch_apply` validates and verifies the patch again and writes the

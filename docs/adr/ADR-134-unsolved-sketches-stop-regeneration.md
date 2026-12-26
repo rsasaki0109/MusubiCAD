@@ -36,7 +36,7 @@ These are unchanged:
   Two test fixtures that left out the parameters of their part were corrected.
 - A valid sketch can fail after a large change of a size, if the solver does not
   reach the new solution from the old coordinates. This was silently wrong before.
-  A change in smaller steps may succeed.
+  A change in smaller steps may succeed. ADR-135 makes this rare.
 - All 96 part, assembly and drawing documents under `examples/` regenerate with
   the same result and volume as before.
 - The file schema does not change.

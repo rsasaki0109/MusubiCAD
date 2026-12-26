@@ -2,8 +2,9 @@ use indexmap::IndexMap;
 
 use opencad_core::{OpenCadError, Result};
 use opencad_solver::{
-    point_x, point_y, radius_var, solve_with_diagnostics, ConstraintResidual, LengthTerm,
-    SolveStatus, SolverOptions, VarSet, VariableRegistry, DIRECTION_DEGENERACY_TOLERANCE_M,
+    point_x, point_y, radius_var, solve_in_steps, solve_with_diagnostics, ConstraintResidual,
+    LengthTerm, SolveStatus, SolverOptions, VarSet, VariableRegistry,
+    DIRECTION_DEGENERACY_TOLERANCE_M,
 };
 
 use crate::constraint::{Constraint, DistanceTarget, EntityRef, EqualTarget, LineEnd};
@@ -16,6 +17,15 @@ type SketchProblem = (
     VariableRegistry,
     IndexMap<String, (f64, f64)>,
 );
+
+fn has_solution(status: &SolveStatus) -> bool {
+    matches!(
+        status,
+        SolveStatus::Solved { .. }
+            | SolveStatus::UnderConstrained { .. }
+            | SolveStatus::OverConstrained { .. }
+    )
+}
 
 /// Solve sketch constraints and write coordinates back into point entities.
 pub fn solve_sketch(sketch: &mut Sketch, options: &SolverOptions) -> Result<SolveStatus> {
@@ -55,13 +65,14 @@ pub fn solve_sketch(sketch: &mut Sketch, options: &SolverOptions) -> Result<Solv
     seed_radius_values(&registry, &mut values, sketch)?;
 
     let vars = VarSet::new(values);
-    let (output, status) = solve_with_diagnostics(&equations, vars, options);
-    if matches!(
-        status,
-        SolveStatus::Solved { .. }
-            | SolveStatus::UnderConstrained { .. }
-            | SolveStatus::OverConstrained { .. }
-    ) {
+    let (mut output, mut status) = solve_with_diagnostics(&equations, vars.clone(), options);
+    if !has_solution(&status) {
+        // A large change can be out of reach from the old coordinates (ADR-135).
+        if let Some(found) = solve_in_steps(&equations, vars, options) {
+            (output, status) = solve_with_diagnostics(&equations, found, options);
+        }
+    }
+    if has_solution(&status) {
         validate_solved_direction_lines(sketch, &registry, &output.vars)?;
         apply_solution(sketch, &registry, &output.vars)?;
     }
