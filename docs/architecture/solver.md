@@ -72,6 +72,13 @@ not prove global inconsistency.
 The last three give no coordinates. Part regeneration stops on them for sketches in
 use ([ADR-134](../adr/ADR-134-unsolved-sketches-stop-regeneration.md)).
 
+## Large changes
+
+If the direct solve of a sketch fails, `solve_in_steps` moves the residuals of the
+stored coordinates to zero in steps and follows the solution
+([ADR-135](../adr/ADR-135-reach-large-size-changes-in-steps.md)). The result must
+satisfy the original equations within the usual tolerance.
+
 ## Tolerances
 
 | Parameter | Default |
@@ -86,6 +93,9 @@ use ([ADR-134](../adr/ADR-134-unsolved-sketches-stop-regeneration.md)).
 | Rank tolerance | `RANK_TOLERANCE` (`1e-6`) |
 | Contradiction multiplier | `CONTRADICTION_ERROR_MULTIPLIER` (`10`) |
 | Direction degeneracy | `1e-12 m` |
+| Largest / smallest step share | `stepped::MAX_STEP` (`1/4`) / `stepped::MIN_STEP` (`1/1024`) |
+| Intermediate solves, iterations each | `stepped::MAX_STEP_SOLVES` (`60`), `stepped::STEP_ITERATIONS` (`20`) |
+| Damping λ of intermediate solves | `stepped::STEP_DAMPING` (`1e-8`) |
 
 ## Limitations (MVP)
 

@@ -129,6 +129,10 @@ calculation used by diagnostics.  The one-argument
 `count_redundant_equations` helper is retained as a legacy duplicate-equation
 check; it does not replace the rank-based count.
 
+`solve_in_steps(equations, vars, options)` returns variables that satisfy the
+equations, or `None`. The sketch solver uses it when the direct solve fails after a
+large change ([ADR-135](../adr/ADR-135-reach-large-size-changes-in-steps.md)).
+
 Sketch and assembly consumers do not commit the numeric trial variables for
 `Contradictory`, `NonConvergent`, or legacy `Failed` results. Sketches retain
 their prior coordinates and store the diagnostic message in `SolveState`;

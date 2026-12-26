@@ -17,6 +17,7 @@ pub mod dof;
 pub mod jacobian;
 pub mod numeric;
 pub mod residual;
+pub mod stepped;
 pub mod variables;
 
 pub use diagnostics::CONTRADICTION_ERROR_MULTIPLIER;
@@ -40,4 +41,5 @@ pub use residual::{
     evaluate_residuals, evaluate_residuals_generic, ConstraintResidual, LengthTerm,
     ResidualEquation, DIRECTION_DEGENERACY_TOLERANCE_M,
 };
+pub use stepped::solve_in_steps;
 pub use variables::{point_x, point_y, radius_var, VarId, VarSet, VariableRegistry};
