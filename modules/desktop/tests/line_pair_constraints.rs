@@ -340,16 +340,15 @@ fn a_mirrored_outline_stays_centred() {
     ]))
     .unwrap();
     for side in [40_f64, 60., 24.] {
-        let mut changed = part.doc.clone();
-        std::mem::swap(&mut part.doc, &mut changed);
+        let drawn = part.doc.clone();
         part.doc
             .parameters
-            .set_expr("param:side", &format!("{side} mm"))
+            .set_expr("param:side", format!("{side} mm"))
             .unwrap();
         let height = (26_f64.powi(2) - ((side - 20.) / 2.).powi(2)).sqrt();
         let area = (side + 20.) / 2. * height;
         assert!((part.area() - area).abs() < 1e-3, "{side}: {}", part.area());
-        part.doc = changed;
+        part.doc = drawn;
     }
 }
 
