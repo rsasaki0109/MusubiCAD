@@ -142,6 +142,7 @@ geometry credit is implied.
      A `sketch_under_constrained` warning means the edit can skew that
      sketch, even when mass and volume look right: add the missing
      constraints. `validate_document` lists these for the whole document.
+     `sketch '…' cannot be solved` means its sizes contradict each other.
    - `verification.passed`; on failure `verification.error` names the
      feature that stopped regenerating (for example
      `feature 'feature:bearing_bore': ... got 0` means the cut removed the

@@ -678,6 +678,11 @@ Rules shared by every structural operation:
   a change, because a shifted profile may keep its volume.
 
   `opencad.patch_apply_document` returns the same warnings in `warnings`.
+- **Sketches without a solution.** Regeneration fails with
+  `sketch '<id>' cannot be solved: <reason>` when the constraints of a used
+  sketch contradict each other or the solver does not converge
+  ([ADR-134](../adr/ADR-134-unsolved-sketches-stop-regeneration.md)). Correct the
+  size or remove the constraint that cannot hold.
   `opencad.validate` lists every under-constrained sketch in the document
   that has at least one dimension driven by a parameter. The CLI prints them
   to stderr as `warning: ...` for `patch` and `validate`; the exit code does
