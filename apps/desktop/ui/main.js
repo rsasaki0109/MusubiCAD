@@ -1521,12 +1521,12 @@ function sketchSolveLabel(state) {
   if(state.status==="over_constrained")return `Overconstrained · ${state.redundant} redundant constraints`;
   return state.status;
 }
-const LINE_PAIRS=["parallel","perpendicular","equal_length"];
+const LINE_PAIRS=["parallel","perpendicular","equal_length","angle"];
 function renderSketchConstraintControls(row) {
-  const kind=document.getElementById("constraint-kind").value,tangent=kind==="tangent",lines=LINE_PAIRS.includes(kind),pair=kind==="distance"||kind==="coincident"||tangent||lines,remove=kind==="remove_constraint";
+  const kind=document.getElementById("constraint-kind").value,tangent=kind==="tangent",lines=LINE_PAIRS.includes(kind),radii=kind==="equal_radius",pair=kind==="distance"||kind==="coincident"||tangent||lines||radii,remove=kind==="remove_constraint";
   const targets=row?.constraint_targets;
   const curves=[...targets?.circles??[],...targets?.arcs??[]];
-  const ids=remove?[]:(tangent||lines?targets?.lines:pair?targets?.points:kind==="radius"?targets?.circles:targets?.lines)??[];
+  const ids=remove?[]:(tangent||lines?targets?.lines:radii?curves:pair?targets?.points:kind==="radius"?targets?.circles:targets?.lines)??[];
   const label=id=>{
     const entity=row.solved.entities.find(e=>e.id===id);
     return entity?.type==="point"?`${id} · (${(entity.x*1000).toFixed(3)}, ${(entity.y*1000).toFixed(3)}) mm`:id;
@@ -1538,11 +1538,12 @@ function renderSketchConstraintControls(row) {
     select.value=options.includes(old)?old:"";
   };
   fill("constraint-target-a",ids,label);fill("constraint-target-b",tangent?curves:pair?ids:[],label);
-  document.getElementById("constraint-b-name").textContent=tangent?"Circle or arc":lines?"Second line":"Second point";
+  document.getElementById("constraint-b-name").textContent=tangent?"Circle or arc":lines?"Second line":radii?"Second circle or arc":"Second point";
   fill("constraint-remove",row?.source.constraints.map(c=>c.id)??[],id=>{const c=row.source.constraints.find(c=>c.id===id);return `${c.type} · ${id}${c.expr?` · ${c.expr}`:""}`;});
   document.getElementById("constraint-a-label").hidden=remove;
   document.getElementById("constraint-b-label").hidden=!pair;
   document.getElementById("constraint-value-label").hidden=kind!=="distance"&&kind!=="radius";
+  document.getElementById("constraint-angle-label").hidden=kind!=="angle";
   document.getElementById("constraint-remove-label").hidden=!remove;
   document.getElementById("constraint-review").disabled=!row;
   sketchConstraintSelection=[document.getElementById("constraint-target-a").value,document.getElementById("constraint-target-b").value].filter(Boolean);
@@ -1559,10 +1560,11 @@ function selectSketchConstraintTarget(id,extend) {
     document.getElementById("constraint-target-b").value=pair.findLast(isCurve)??"";
     drawSketch();return;
   }
-  if(isLine(id)&&(LINE_PAIRS.includes(kind.value)||(extend&&old.some(isLine)))) {
-    if(!LINE_PAIRS.includes(kind.value))kind.value="parallel";
+  const pairs=[[isLine,LINE_PAIRS],[isCurve,["equal_radius"]]].find(([same])=>same(id));
+  if(pairs&&(pairs[1].includes(kind.value)||(extend&&old.some(pairs[0])))) {
+    if(!pairs[1].includes(kind.value))kind.value=pairs[1][0];
     renderSketchConstraintControls(row);
-    const first=old.findLast(i=>isLine(i)&&i!==id);
+    const first=old.findLast(i=>pairs[0](i)&&i!==id);
     document.getElementById("constraint-target-a").value=first??id;
     document.getElementById("constraint-target-b").value=first?id:"";
     drawSketch();return;
@@ -1840,17 +1842,17 @@ document.getElementById("sketch-constraint-form").addEventListener("submit",asyn
     form.id=document.getElementById("constraint-remove").value;
     if(!row.source.constraints.some(c=>c.id===form.id)){setStatus("Choose an existing constraint.");return;}
   }else {
-    if(!a||(["distance","coincident","tangent",...LINE_PAIRS].includes(operation)&&(!b||a===b))){setStatus("Choose the required distinct source targets.");return;}
+    if(!a||(["distance","coincident","tangent","equal_radius",...LINE_PAIRS].includes(operation)&&(!b||a===b))){setStatus("Choose the required distinct source targets.");return;}
     if(operation==="horizontal"||operation==="vertical")form.line=a;
     else if(operation==="tangent"){form.line=a;form.curve=b;}
     else if(operation==="radius"){form.target=a;form.expr=expr;}
-    else {form.a=a;form.b=b;if(operation==="distance")form.expr=expr;}
+    else {form.a=a;form.b=b;if(operation==="distance")form.expr=expr;if(operation==="angle")form.expr=document.getElementById("constraint-angle").value.trim();}
   }
   clearSketchDraft(true);document.getElementById("sketch-tool").value="select";drawSketch();
   await reviewSketchOperations([form]);
 });
 for(const id of ["constraint-kind","constraint-target-a","constraint-target-b","constraint-remove"])document.getElementById(id).addEventListener("change",()=>{clearSketchDraft(true);drawSketch();});
-document.getElementById("constraint-value").addEventListener("input",()=>{clearSketchDraft(true);drawSketch();});
+for(const id of ["constraint-value","constraint-angle"])document.getElementById(id).addEventListener("input",()=>{clearSketchDraft(true);drawSketch();});
 document.getElementById("sketch-apply").addEventListener("click",async()=> {
   if(sketchBusy||documentMutationBusy||!reviewedSketch)return;const reviewed=reviewedSketch;
   if(reviewed.path!==currentPath||reviewed.edit.revision!==featureTree?.revision){clearSketchDraft();return;}

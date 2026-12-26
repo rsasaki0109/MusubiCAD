@@ -1,4 +1,4 @@
-//! P17-038: parallel, perpendicular and equal lines (integration test: requires OCCT).
+//! P17-038 and P17-039: angled, parallel, perpendicular and equal lines (integration test: requires OCCT).
 use opencad_core::{DocumentId, DocumentMetadata};
 use opencad_desktop::{
     editor::{feature_tree, verify_editor_document_native},
@@ -8,7 +8,7 @@ use opencad_desktop::{
 use opencad_file::{apply_patch_to_document, DocumentHistory, OcadDocument};
 use opencad_graph::ParameterEntry;
 use opencad_kernel_occt::OcctGeometryKernel;
-use opencad_sketch::{GlobalPlane, SolveState};
+use opencad_sketch::{Coord, GlobalPlane, SketchEntity, SolveState};
 use serde_json::{json, Value};
 
 struct Part {
@@ -153,4 +153,148 @@ fn wrong_pairs_refuse_without_changes() {
         .unwrap_err();
     assert!(error.contains("successfully solved sketch"), "{error}");
     assert_eq!(part.doc, before);
+}
+
+/// Angle (deg) in the corner `v` between the points `p` and `q`.
+fn corner(part: &Part, [p, v, q]: [&str; 3]) -> f64 {
+    let state = sketch_editor_state_with_kernel(&part.doc, &part.kernel).unwrap();
+    let at = |id: &str| match state.sketches[0].solved.find_entity(id) {
+        Some(SketchEntity::Point(p)) => match (&p.x, &p.y) {
+            (Coord::Literal(x), Coord::Literal(y)) => [*x, *y],
+            other => panic!("{other:?}"),
+        },
+        other => panic!("{other:?}"),
+    };
+    let (p, v, q) = (at(p), at(v), at(q));
+    let (a, b) = ([p[0] - v[0], p[1] - v[1]], [q[0] - v[0], q[1] - v[1]]);
+    let cross = a[0] * b[1] - a[1] * b[0];
+    cross.abs().atan2(a[0] * b[0] + a[1] * b[1]).to_degrees()
+}
+
+#[test]
+fn an_angle_is_the_one_seen_in_the_corner() {
+    let ends = [["ent:d", "ent:a", "ent:b"], ["ent:a", "ent:b", "ent:c"]];
+    // Corner a is where one line ends and the other starts; both orders agree.
+    for (corner_at, lines) in [
+        (ends[0], ["ent:da", "ent:ab"]),
+        (ends[1], ["ent:ab", "ent:bc"]),
+    ] {
+        for [a, b] in [lines, [lines[1], lines[0]]] {
+            for wanted in [40., 75., 120., 150.] {
+                let mut part = Part::quadrilateral();
+                let form = json!({"operation": "angle", "id": "con:angle", "a": a, "b": b, "expr": format!("{wanted} deg")});
+                part.draw(json!([form])).unwrap();
+                let found = corner(&part, corner_at);
+                assert!((found - wanted).abs() < 1e-4, "{a} {b} {wanted}: {found}");
+            }
+        }
+    }
+}
+
+#[test]
+fn an_angle_follows_its_parameter() {
+    let mut part = Part::quadrilateral();
+    let entry = ParameterEntry::new("param:lean_angle", "lean_angle", "60 deg");
+    part.doc.parameters.add_parameter(entry).unwrap();
+    part.draw(json!([
+        {"operation": "horizontal", "id": "con:level", "line": "ent:ab"},
+        pair("parallel", "con:sides", "ent:bc", "ent:da"),
+        pair("parallel", "con:floors", "ent:ab", "ent:cd"),
+        {"operation": "distance", "id": "con:wide", "a": "ent:a", "b": "ent:b", "expr": "side"},
+        {"operation": "distance", "id": "con:tall", "a": "ent:a", "b": "ent:d", "expr": "30 mm"},
+    ]))
+    .unwrap();
+    part.draw(json!([{"operation": "angle", "id": "con:lean", "a": "ent:ab", "b": "ent:da", "expr": "lean_angle"}]))
+        .unwrap();
+    assert_eq!(part.state(), SolveState::FullyConstrained);
+    for lean in [60_f64, 90., 35., 110.] {
+        let expr = format!("{lean} deg");
+        part.doc
+            .parameters
+            .set_expr("param:lean_angle", &expr)
+            .unwrap();
+        assert!((corner(&part, ["ent:d", "ent:a", "ent:b"]) - lean).abs() < 1e-4);
+        let area = 1200. * lean.to_radians().sin();
+        assert!((part.area() - area).abs() < 1e-3, "{lean}: {}", part.area());
+    }
+}
+
+#[test]
+fn unusable_angles_refuse_without_changes() {
+    let mut part = Part::quadrilateral();
+    let before = part.doc.clone();
+    for (a, b, expr, reason) in [
+        ("ent:ab", "ent:bc", "0 deg", "between 0 deg and 180 deg"),
+        ("ent:ab", "ent:bc", "200 deg", "between 0 deg and 180 deg"),
+        ("ent:ab", "ent:bc", "30", "explicit units"),
+        ("ent:ab", "ent:bc", "side", "unit kind mismatch"),
+        ("ent:ab", "ent:bc", "30 deg + 5 deg", "without + or -"),
+        ("ent:ab", "ent:ab", "30 deg", "two different lines"),
+        ("ent:ab", "ent:a", "30 deg", "two drawn lines"),
+    ] {
+        let form = json!({"operation": "angle", "id": "con:bad", "a": a, "b": b, "expr": expr});
+        let error = part.draw(json!([form])).unwrap_err();
+        assert!(error.contains(reason), "{expr}: {error}");
+    }
+    assert_eq!(part.doc, before);
+}
+
+#[test]
+fn circles_of_equal_radius_change_together() {
+    let mut part = Part::quadrilateral();
+    let point = |id: &str, x: f64| json!({"operation": "point", "id": id, "x": format!("{x} mm"), "y": "15 mm", "create": true});
+    let circle = |id: &str, center: &str, radius: f64| json!({"operation": "circle", "id": id, "center": center, "radius": format!("{radius} mm"), "construction": false, "create": true});
+    part.draw(json!([
+        point("ent:m", 12.),
+        point("ent:n", 28.),
+        circle("ent:left", "ent:m", 3.),
+        circle("ent:right", "ent:n", 5.),
+    ]))
+    .unwrap();
+    let error = part
+        .draw(json!([pair(
+            "equal_radius",
+            "con:bad",
+            "ent:left",
+            "ent:ab"
+        )]))
+        .unwrap_err();
+    assert!(error.contains("line/circle/arc targets"), "{error}");
+    part.draw(json!([
+        pair("equal_radius", "con:same", "ent:left", "ent:right"),
+        {"operation": "radius", "id": "con:size", "target": "ent:left", "expr": "4 mm"},
+    ]))
+    .unwrap();
+    let state = sketch_editor_state_with_kernel(&part.doc, &part.kernel).unwrap();
+    for id in ["ent:left", "ent:right"] {
+        match state.sketches[0].solved.find_entity(id) {
+            Some(SketchEntity::Circle(c)) => {
+                assert!(matches!(c.radius, Coord::Literal(r) if (r - 0.004).abs() < 1e-9));
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_line_is_never_turned_around() {
+    let mut part = Part::quadrilateral();
+    let point = |id: &str, x: f64, y: f64| json!({"operation": "point", "id": id, "x": format!("{x} mm"), "y": format!("{y} mm"), "create": true});
+    let line = |id: &str, a: &str, b: &str| json!({"operation": "line", "id": id, "start": a, "end": b, "construction": true});
+    part.draw(json!([
+        point("ent:v", 60., 0.),
+        point("ent:p", 90., 0.),
+        point("ent:q", 90., 5.),
+        line("ent:vp", "ent:v", "ent:p"),
+        line("ent:vq", "ent:v", "ent:q"),
+    ]))
+    .unwrap();
+    let before = part.doc.clone();
+    let angle = |expr: &str| json!([{"operation": "angle", "id": "con:wide", "a": "ent:vp", "b": "ent:vq", "expr": expr}]);
+    // From 9.5 degrees the solver would reach 170 degrees by turning a line over.
+    let error = part.draw(angle("170 deg")).unwrap_err();
+    assert!(error.contains("set an angle in between first"), "{error}");
+    assert_eq!(part.doc, before);
+    part.draw(angle("80 deg")).unwrap();
+    assert!((corner(&part, ["ent:p", "ent:v", "ent:q"]) - 80.).abs() < 1e-4);
 }

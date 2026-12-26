@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 mod arc;
 mod curve_edit;
 mod ellipse_axes;
+mod line_angle;
 mod round_corner;
 pub use curve_edit::{
     inspect_document_curve_edit, sketch_curve_edit_options_with_kernel, SketchCurveEditEffect,
@@ -221,6 +222,19 @@ pub enum SketchForm {
     },
     /// Lines `a` and `b` have the same length.
     EqualLength {
+        id: String,
+        a: String,
+        b: String,
+    },
+    /// The angle seen between lines `a` and `b` (ADR-137).
+    Angle {
+        id: String,
+        a: String,
+        b: String,
+        expr: String,
+    },
+    /// Circles or arcs `a` and `b` have the same radius.
+    EqualRadius {
         id: String,
         a: String,
         b: String,
@@ -827,6 +841,18 @@ fn sketch_patch(doc: &OcadDocument, edit: &SketchEdit) -> Result<DesignPatch> {
                 a: EqualTarget::LineLength(EntityId::new(a)?),
                 b: EqualTarget::LineLength(EntityId::new(b)?),
             }),
+            SketchForm::EqualRadius { id, a, b } => Some(Constraint::Equal {
+                id: ConstraintId::new(id)?,
+                a: EqualTarget::Radius(EntityId::new(a)?),
+                b: EqualTarget::Radius(EntityId::new(b)?),
+            }),
+            SketchForm::Angle { id, a, b, expr } => Some(line_angle::constraint(
+                doc,
+                &edit.sketch_id,
+                id,
+                [a, b],
+                expr,
+            )?),
             _ => None,
         };
         if let Some(constraint) = constraint {
@@ -873,6 +899,19 @@ pub fn plan_sketch_edit_with_kernel<K: GeometryKernel>(
         let allowed = match form {
             SketchForm::Horizontal { line, .. } | SketchForm::Vertical { line, .. } => {
                 matches!(source.find_entity(line), Some(SketchEntity::Line(_)))
+            }
+            SketchForm::Angle { id, .. } => {
+                line_angle::verify(&candidate, source, id)?;
+                true
+            }
+            SketchForm::EqualRadius { a, b, .. } => {
+                let curve = |id| {
+                    matches!(
+                        source.find_entity(id),
+                        Some(SketchEntity::Circle(_) | SketchEntity::Arc(_))
+                    )
+                };
+                a != b && curve(a) && curve(b)
             }
             SketchForm::Parallel { a, b, .. }
             | SketchForm::Perpendicular { a, b, .. }

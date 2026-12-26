@@ -79,6 +79,13 @@ export async function checkPointerCircles({evaluate,until,source,logicalSource,p
   assert.deepEqual(logicalSource(),construction);
   checks.push('construction pointer circle publishes center/circle atomically and one Undo/Redo restores canonical source');
   await gesture();assert.equal(await evaluate('sketchDraft[1].id'),'ent:circle_2');await review();await apply();
+  const drawn=logicalSource();
+  for(const [id,shift] of [['ent:circle_1',false],['ent:circle_2',true]])await evaluate(`document.getElementById("sketch-tool").value="select";Array.from(document.querySelectorAll("#sketch-canvas [data-source-id]")).find(e=>e.dataset.sourceId===${JSON.stringify(id)}).dispatchEvent(new MouseEvent("click",{bubbles:true,shiftKey:${shift}}))`);
+  assert.deepEqual(await evaluate('["constraint-kind","constraint-target-a","constraint-target-b"].map(id=>document.getElementById(id).value)'),['equal_radius','ent:circle_1','ent:circle_2']);
+  await evaluate('document.getElementById("sketch-constraint-form").requestSubmit()');await until('!sketchBusy && !document.getElementById("sketch-review").hidden','Equal radius review');
+  assert.deepEqual(await evaluate('reviewedSketch.edit.operations.map(o=>[o.operation,o.a,o.b])'),[['equal_radius','ent:circle_1','ent:circle_2']]);
+  await evaluate('document.getElementById("sketch-clear").click()');assert.deepEqual(logicalSource(),drawn);
+  await evaluate('document.getElementById("constraint-kind").value="horizontal"');
   await evaluate(`document.getElementById("feature-id").value="feature:pointer_body";document.getElementById("feature-name").value="Pointer cylinder";document.getElementById("feature-length").value="6 mm";document.getElementById("feature-profile").value=Array.from(document.getElementById("feature-profile").options).find(o=>o.value && JSON.parse(o.value).sketch_feature===${JSON.stringify(ids.feature)}).value;document.getElementById("feature-create").requestSubmit()`);
   await until('!featureBusy && !document.getElementById("feature-review").hidden','Pointer prism review');
   assert.match(await evaluate('document.getElementById("feature-effect").textContent'),/471\.239 mm³/);
