@@ -1,0 +1,116 @@
+"""ADR-128 actual typed MCP/Agent extrude join and cut, refusal, history and independent eval."""
+import argparse
+import copy
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import mcp_eval
+from native_extrude_eval import graph_source, placed_problems, source_problems
+from test_cylindrical_draft_mcp import Client, canonical_digest, digest
+
+ROOT = Path(__file__).resolve().parents[1]
+RECIPE = json.loads((ROOT/'examples/agent/create_native_extrudes.json').read_text())
+STEPS = [{'feature_id': e['id'], 'outline': e['sketch_feature'].removeprefix('feature:'), 'mode': e.get('mode', 'new_body'),
+          'length_expr': e['length_expr']} for e in RECIPE['edits']]
+
+
+def exercise(binary, root):
+    mcp, agent = Client(binary, 'mcp'), Client(binary, 'agent')
+    doc, peer, stl = root/'part.ocad.d', root/'peer.ocad.d', root/'actual.stl'
+    try:
+        mcp.call('initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'native-extrude', 'version': '1'}})
+        shutil.copytree(ROOT/RECIPE['source'], doc)
+        shutil.copytree(doc, peer)
+        baseline, history, states, meshes = graph_source(doc), None, [canonical_digest(doc)], []
+
+        def parity(tool, args):
+            result = mcp.tool(tool, {'path': str(doc), **args})
+            twin = agent.call(f'opencad.{tool}', {'path': str(peer), **args})
+            assert twin.get('result') == result, twin
+            assert canonical_digest(doc) == canonical_digest(peer)
+            return result
+
+        for i, edit in enumerate(RECIPE['edits']):
+            stable, tree = digest(doc), parity('list_features', {})
+            assert tree['suggested_extrude_id'] == 'feature:extrude_1'
+            row = next(r for r in tree['rows'] if r['id'] == edit['sketch_feature'])
+            assert row['closed_profiles'] == [edit['profile_ref']], row
+            bad = [('mode', 'intersect'), ('mode', None), ('length_expr', '0 mm'), ('length_expr', '5'), ('profile_ref', 'profile:absent'),
+                   ('sketch_feature', 'feature:top_plane'), ('id', 'feature:block_low'), ('taper', '5 deg')]
+            bad += [('mode', 'join'), ('mode', 'cut')] if i == 0 else [('sketch_feature', 'feature:block_top')]
+            for key, value in bad:
+                args = {'revision': tree['revision'], 'edit': {**edit, key: value}}
+                mcp.tool('apply_feature_edit', {'path': str(doc), **args}, error=True)
+                assert 'error' in agent.call('opencad.apply_feature_edit', {'path': str(peer), **args}), args
+                assert digest(doc) == stable and canonical_digest(peer) == states[-1]
+            mcp.tool('apply_feature_edit', {'path': str(doc), 'revision': 'stale', 'edit': edit}, error=True)
+            args = {'revision': tree['revision'], 'edit': edit}
+            plan = parity('plan_feature_edit', args)
+            assert digest(doc) == stable and plan['edit'] == edit
+            volumes = [0, *RECIPE['expected_volumes_mm3']]
+            assert abs(plan['evidence']['volume_m3']*1e9-volumes[i+1]) < 1e-4
+            if i == 0:
+                assert 'combination' not in plan
+            else:
+                combination = plan['combination']
+                assert combination['target_feature'] == RECIPE['edits'][i-1]['id'] and combination['target_name'] == RECIPE['edits'][i-1]['name']
+                assert abs(combination['changed_volume_m3']*1e9-abs(volumes[i+1]-volumes[i])) < 1e-4
+            history = parity('apply_feature_edit', args if history is None else {**args, 'history': history})['history']['history']
+            states.append(canonical_digest(doc))
+            mcp.tool('export_document', {'path': str(doc), 'output': str(stl)})
+            meshes.append(stl.read_bytes())
+            assert source_problems(doc, {'extrudes': STEPS[:i+1]}, baseline) == []
+
+        for i, mesh in enumerate(meshes):
+            for j in range(3):
+                assert (placed_problems(mesh, {'extrudes': STEPS[:j+1]}) == []) == (i == j), (i, j, placed_problems(mesh, {'extrudes': STEPS[:j+1]}))
+        for operation, wanted in [('undo', states[2]), ('undo', states[1]), ('undo', states[0]), ('redo', states[1]), ('redo', states[2]), ('redo', states[3])]:
+            result, twin = [agent.call(f'opencad.history_{operation}_document', {'path': str(p), 'history': history})['result'] for p in [doc, peer]]
+            assert result == twin
+            history = result['history']
+            assert canonical_digest(doc) == wanted and canonical_digest(peer) == wanted
+
+        case, wrong = {'extrudes': STEPS}, root/'wrong.ocad.d'
+        shutil.copytree(doc, wrong)
+        for mutation in ['length', 'operation', 'target', 'suppressed', 'sketch']:
+            candidate = copy.deepcopy(graph_source(doc))
+            node = next(n for n in candidate['features']['feature_nodes'] if n['id'] == 'feature:bore')
+            if mutation == 'length':
+                node['definition']['length_expr'] = '29 mm'
+            elif mutation == 'operation':
+                node['definition']['operation'] = 'join'
+            elif mutation == 'target':
+                node['definition']['target_feature'] = 'feature:block'
+            elif mutation == 'suppressed':
+                node['suppressed'] = True
+            else:
+                candidate['sketches']['sketches'].pop()
+            for name, value in candidate.items():
+                (wrong/'graph'/f'{name}.json').write_text(json.dumps(value))
+            assert source_problems(wrong, case, baseline), mutation
+        task = next(t for t in json.loads(mcp_eval.TASKS.read_text())['tasks'] if t['id'] == 'create_native_extrudes')
+        assert task['expected_native_extrude'] == case
+        regen = subprocess.run([str(binary), 'regen', str(doc)], capture_output=True, text=True, check=True)
+        graded = mcp_eval.check(task, doc, regen.stdout, binary, root)
+        assert graded == (True, []), graded
+        assert not mcp_eval.check(task, doc, regen.stdout)[0]
+        return {'steps': len(STEPS), 'mcp_requests': mcp.count, 'agent_requests': agent.count}
+    finally:
+        mcp.close()
+        agent.close()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--musubicad', type=Path, required=True)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix='musubicad-native-extrude-') as folder:
+        report = exercise(args.musubicad.resolve(), Path(folder))
+    print(json.dumps({**report, 'model_turns': 0, 'typed_mcp_agent_parity': True,
+                      'readonly_atomic_refusal_history': True, 'independent_source_and_physics': True}))
+
+
+if __name__ == '__main__':
+    main()

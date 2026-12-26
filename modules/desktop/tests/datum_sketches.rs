@@ -186,6 +186,7 @@ fn physical<K: GeometryKernel>(kernel: &K) {
                 sketch_feature: create.feature_id.clone(),
                 profile_ref: profile,
                 length_expr: "6 mm".into(),
+                mode: Default::default(),
             },
             &mut history,
             kernel,
@@ -485,6 +486,7 @@ fn datum_drafts_do_not_disable_assertions_or_profile_consumers() {
             sketch_feature: r.feature_id,
             profile_ref: "missing".into(),
             length_expr: "6 mm".into(),
+            mode: Default::default(),
         },
         &mut history,
         &kernel

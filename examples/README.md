@@ -488,6 +488,7 @@ the [reviewed creation controls](native_revolve_profile.md) (P17-013).
 [reviewed pattern controls](native_pattern_stock.md) (P17-019).
 `native_loft_sections.ocad.d` holds block and bore outlines on three planes for the
 [reviewed loft controls](native_loft_sections.md) (P17-014) and for
-adding an [offset plane](native_offset_plane.md) (P17-026).
+adding an [offset plane](native_offset_plane.md) (P17-026). The same outlines
+show [joined and cut extrusions](native_extrude_steps.md) (P17-029).
 `native_sweep_sketches.ocad.d` holds outlines and paths for the
 [reviewed sweep controls](native_sweep_sketches.md) (P17-015).

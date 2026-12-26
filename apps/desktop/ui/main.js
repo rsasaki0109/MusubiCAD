@@ -977,6 +977,12 @@ function cancelFeatureReview() {
   document.getElementById("feature-review").hidden = true;
 }
 
+function extrudeResult({ edit, combination }) {
+  if (!combination) return "new body";
+  const cubic = value => `${(value * 1e9).toFixed(3)} mm³`;
+  return `${edit.mode === "cut" ? "cut from" : "join to"} ${combination.target_name}: ${edit.mode === "cut" ? "removes" : "adds"} ${cubic(combination.changed_volume_m3)}`;
+}
+
 async function reviewFeatureEdit(edit, selectionEdit = null) {
   if (featureBusy || documentMutationBusy || !featureTree || !currentPath) return;
   cancelFeatureReview();
@@ -996,7 +1002,7 @@ async function reviewFeatureEdit(edit, selectionEdit = null) {
     const volume = plan.evidence.volume_m3;
     const admitted = plan.edit;
     const detail = admitted.operation === "set_expression" ? `${admitted.field} = ${admitted.expr}`
-      : admitted.operation === "create_extrude" ? `${admitted.sketch_feature} / ${admitted.profile_ref}, length ${admitted.length_expr}, new body`
+      : admitted.operation === "create_extrude" ? `${admitted.sketch_feature} / ${admitted.profile_ref}, length ${admitted.length_expr}, ${extrudeResult(plan)}`
       : admitted.operation === "move" ? `position ${Object.entries(admitted.position).map(([key, value]) => `${key} ${value}`).join(" ")}`
       : admitted.suppressed ? "suppress" : "enable";
 
@@ -1009,6 +1015,8 @@ async function reviewFeatureEdit(edit, selectionEdit = null) {
   finally { featureBusy = false; }
 }
 
+let suggestedExtrudeId = document.getElementById("feature-id").value;
+
 function renderFeatureTree(tree) {
   featureTree = tree;
   cancelFeatureReview();
@@ -1017,6 +1025,10 @@ function renderFeatureTree(tree) {
   panel.replaceChildren(); profiles.replaceChildren();
   document.getElementById("feature-create-review").disabled = !tree;
   if (!tree) { panel.textContent = "Feature editing requires a part document."; return; }
+  const newId = document.getElementById("feature-id");
+  // Keep a typed ID until a feature uses it.
+  if (newId.value === suggestedExtrudeId || tree.rows.some(row => row.id === newId.value)) newId.value = tree.suggested_extrude_id;
+  suggestedExtrudeId = tree.suggested_extrude_id;
   tree.rows.forEach((row, index) => {
     const wrapper = document.createElement("div"); wrapper.className = "feature-row"; wrapper.dataset.featureId = row.id;
     const title = document.createElement("strong");
@@ -1052,7 +1064,7 @@ document.getElementById("feature-create").addEventListener("submit", event => {
   event.preventDefault();
   const profile = document.getElementById("feature-profile").value;
   if (!profile) return;
-  reviewFeatureEdit({ operation: "create_extrude", ...JSON.parse(profile), id: document.getElementById("feature-id").value.trim(), name: document.getElementById("feature-name").value.trim(), length_expr: document.getElementById("feature-length").value.trim() });
+  reviewFeatureEdit({ operation: "create_extrude", ...JSON.parse(profile), id: document.getElementById("feature-id").value.trim(), name: document.getElementById("feature-name").value.trim(), length_expr: document.getElementById("feature-length").value.trim(), mode: document.getElementById("feature-mode").value });
 });
 document.getElementById("feature-cancel").addEventListener("click", cancelFeatureReview);
 document.getElementById("feature-apply").addEventListener("click", async () => {

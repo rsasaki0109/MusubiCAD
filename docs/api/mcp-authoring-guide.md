@@ -1,5 +1,8 @@
 # MusubiCAD structural patch authoring guide
 
+MCAD-P17-029 lets `create_extrude` in `plan_feature_edit` and `apply_feature_edit`
+[join or cut the current body](feature-editor.md) with `mode`.
+
 MCAD-P17-015 adds [reviewed sweep creation](sweep-creation.md): call
 `inspect_sweep_creation`, pass one returned outline and path pair to
 `plan_sweep_create`, then `apply_sweep_create`.

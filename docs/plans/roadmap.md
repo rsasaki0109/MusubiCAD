@@ -850,7 +850,7 @@ and Tauri workflows, ADR-027 plugin distribution and ADR-005 desktop trust.
 | MCAD-P15-017 | Bring the v0.4.0 release notes up to date | Notes cover material comparison, sketch freedom warnings and the corrected examples; documentation only, still unpublished | Complete: PR #188 |
 | MCAD-P15-018 | Start an empty part in the desktop app | Name and location create an empty part that opens ready for its first sketch; one writer shared with Agent API and MCP; existing paths never overwritten; valid IDs for names in any script | Complete: PR #190 |
 | MCAD-P15-019 | Explain a missing preview | A part without a body names the next step; a failed part and an unavailable preview show their reason; no broken image icon; the UI only reads backend results | Complete: PR #191 |
-| MCAD-P15-020 | Bring the v0.4.0 release notes up to date again | Notes cover desktop creation of solids and list every case where a v0.3.1 part changes shape; documentation only, still unpublished | In review |
+| MCAD-P15-020 | Bring the v0.4.0 release notes up to date again | Notes cover desktop creation of solids and list every case where a v0.3.1 part changes shape; documentation only, still unpublished | Complete: PR #204 |
 
 **Completion definition:** each task has a single main-target PR, applicable
 examples/evals/docs, all four pre-push checks and all applicable CI. Tutorials
@@ -1095,6 +1095,7 @@ ADR rather than silently broadening a UI task.
 | MCAD-P17-026 | Create offset construction planes through native controls | ADR-124: one global or admitted datum base and a signed live offset; regenerated frame compared with the base; prerequisite for building P17-014 lofts entirely in the app | Complete: PR #200 |
 | MCAD-P17-027 | Refuse unsound sweeps on every authoring path | ADR-126: sharp corners, folding bends, self-contact and sections beside the path fail regeneration of any sweep feature instead of giving a wrong solid | Complete: PR #202 |
 | MCAD-P17-028 | Join drawn lines and arcs at existing points | ADR-127: pointer clicks share nearby points and round to a grid; arcs accept existing ends; loops close whatever direction their pieces are stored in; a bent sweep path drawn with clicks alone | Complete: PR #203 |
+| MCAD-P17-029 | Join and cut extrusions from the feature editor | ADR-128: optional `mode` on `create_extrude`; volume and first moment checked against the outline and the overlap; missed, detached and splitting results refused; Undo/Redo and old requests unchanged | In review |
 | MCAD-P17-014 | Create admitted lofts through native controls | Explicit ordered source sections and existing compatible section/operation admission; independently checked section contacts/volume, reorder and invalid-section refusal | Complete: PR #199 |
 | MCAD-P17-015 | Create admitted sweeps through native controls | Explicit admitted profile/path/frame and existing backend representation; independent path/contact/dimension/volume evidence and unsupported path refusal | Complete: PR #201 |
 | MCAD-P17-016 | Create admitted shells through native controls | Body-owned face selection and explicit thickness with backend admission; independent wall/removal measurements and protected failure/history | Complete: PR #196 |

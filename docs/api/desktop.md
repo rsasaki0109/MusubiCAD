@@ -9,6 +9,10 @@ render/viewport layer and are not written to the document.
 
 ## Shared backend API
 
+P17-029 adds `ExtrudeMode` to `FeatureEdit::CreateExtrude`: the
+[feature editor](feature-editor.md) can join an extrusion to the current body or
+cut it, and `FeatureEditPlan::combination` reports the change.
+
 P17-015 adds [reviewed sweep controls](sweep-creation.md):
 `inspect_document_sweep_creation`, `plan_document_sweep_create` and
 `apply_document_sweep_create` move an outline along a path.

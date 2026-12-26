@@ -151,13 +151,14 @@
         <h2>Preview</h2>
         <dl id="preview-info"></dl>
         <h2>Feature tree</h2>
-        <p id="feature-limit">Create a distance extrusion from an existing closed sketch. Edit supported length fields; dependency checks apply to moves and suppression.</p>
+        <p id="feature-limit">Extrude a closed sketch as a new body, or join it to or cut it from the current body. A cut runs into the part from a datum plane, and along the plane's direction from XY, XZ or YZ. Edit supported length fields; dependency checks apply to moves and suppression.</p>
         <div id="feature-tree"></div>
         <form id="feature-create">
           <label>Closed sketch profile <select id="feature-profile" required></select></label>
-          <label>Feature ID <input id="feature-id" value="feature:extrude_new" required /></label>
+          <label>Feature ID <input id="feature-id" value="feature:extrude_1" required /></label>
           <label>Name <input id="feature-name" value="New extrusion" required /></label>
           <label>Length (mm, m, or length parameter) <input id="feature-length" value="8 mm" required /></label>
+          <label>Result <select id="feature-mode"><option value="new_body">New body</option><option value="join">Join to current body</option><option value="cut">Cut from current body</option></select></label>
           <button id="feature-create-review" type="submit">Review creation</button>
         </form>
         <div id="feature-review" hidden>

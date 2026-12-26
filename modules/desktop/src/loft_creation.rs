@@ -14,10 +14,11 @@ use serde::{Deserialize, Serialize};
 
 pub const MAX_LOFT_SECTIONS: usize = 5;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LoftMode {
-    /// Offered while the part has no body.
+    /// Offered by lofts and sweeps while the part has no body.
+    #[default]
     NewBody,
     Join,
     Cut,
