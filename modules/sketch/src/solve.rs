@@ -439,6 +439,21 @@ fn build_constraint(
                     ))
                 })?;
             let (cx, cy) = point_xy(registry, center.as_str())?;
+            if let Some((px, py)) =
+                shared_arc_end(sketch, registry, lines, line.as_str(), curve.as_str())?
+            {
+                equations.push(ConstraintResidual::Perpendicular {
+                    ax1: lx1,
+                    ay1: ly1,
+                    ax2: lx2,
+                    ay2: ly2,
+                    bx1: cx,
+                    by1: cy,
+                    bx2: px,
+                    by2: py,
+                });
+                return Ok(());
+            }
             let radius = registry
                 .get(&format!("{}.radius", curve.as_str()))
                 .ok_or_else(|| OpenCadError::not_found(format!("radius for '{curve}'")))?;
@@ -454,6 +469,42 @@ fn build_constraint(
         }
     }
     Ok(())
+}
+
+/// The end of `curve`, an arc, that is also an end of `line`: the same point, or
+/// two points held together by a coincident constraint.
+///
+/// There the line already meets the circle, so its distance from the centre
+/// cannot exceed the radius and touches it only to second order. That equation
+/// has no slope at its solution. A line square to the radius there does
+/// (ADR-132).
+fn shared_arc_end(
+    sketch: &Sketch,
+    registry: &VariableRegistry,
+    lines: &IndexMap<String, &LineEntity>,
+    line: &str,
+    curve: &str,
+) -> Result<Option<(opencad_solver::VarId, opencad_solver::VarId)>> {
+    let Some(SketchEntity::Arc(arc)) = sketch.find_entity(curve) else {
+        return Ok(None);
+    };
+    let (x1, y1, x2, y2) = line_endpoints(registry, lines, line)?;
+    let mut joined = Vec::new();
+    for constraint in &sketch.constraints {
+        if let Constraint::Coincident { a, b, .. } = constraint {
+            let a = entity_ref_xy(registry, lines, sketch, a)?;
+            joined.push((a, entity_ref_xy(registry, lines, sketch, b)?));
+        }
+    }
+    for point in [&arc.start_point, &arc.end_point].into_iter().flatten() {
+        let point = point_xy(registry, point.as_str())?;
+        for end in [(x1, y1), (x2, y2)] {
+            if point == end || joined.contains(&(point, end)) || joined.contains(&(end, point)) {
+                return Ok(Some(point));
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// Reject a line whose initial direction cannot be normalized reliably.
@@ -489,6 +540,7 @@ fn validate_solved_direction_lines(
             Constraint::Parallel { line_a, line_b, .. }
             | Constraint::Perpendicular { line_a, line_b, .. }
             | Constraint::Angle { line_a, line_b, .. } => (line_a, line_b),
+            Constraint::Tangent { line, .. } => (line, line),
             _ => continue,
         };
         for line_id in [line_a, line_b] {
@@ -1709,5 +1761,92 @@ mod tests {
             panic!("expected literal y")
         };
         [x, y]
+    }
+
+    /// A line from (0, 0) to (50, 3) mm that ends on an arc, which starts
+    /// straight down from its centre and turns left. `shared` is the line's own
+    /// end point, or a second one held there by a coincident constraint.
+    fn line_into_arc(shared: bool, tangent: bool) -> Sketch {
+        let mut sketch = Sketch::new(
+            SketchId::new("sketch:join").expect("id"),
+            "Join",
+            Workplane::xy(),
+        );
+        let id = |id: &str| EntityId::new(id).expect("id");
+        let base = |name: &str| EntityBase {
+            id: id(name),
+            construction: false,
+        };
+        add_point(&mut sketch, "ent:a", 0.0, 0.0);
+        add_point(&mut sketch, "ent:b", 0.05, 0.003);
+        add_point(&mut sketch, "ent:c", 0.05, 0.023);
+        add_point(&mut sketch, "ent:end", 0.07, 0.023);
+        let start = if shared { "ent:b" } else { "ent:start" };
+        if !shared {
+            add_point(&mut sketch, start, 0.05, 0.003);
+            sketch
+                .add_constraint(Constraint::Coincident {
+                    id: ConstraintId::new("con:join").expect("id"),
+                    a: EntityRef::PointOnLine {
+                        line: id("ent:line"),
+                        end: LineEnd::End,
+                    },
+                    b: EntityRef::Entity(id(start)),
+                })
+                .expect("coincident");
+        }
+        sketch
+            .add_entity(SketchEntity::Line(LineEntity {
+                base: base("ent:line"),
+                start: id("ent:a"),
+                end: id("ent:b"),
+            }))
+            .expect("line");
+        sketch
+            .add_entity(SketchEntity::Arc(ArcEntity {
+                base: base("ent:arc"),
+                center: id("ent:c"),
+                radius: Coord::literal(0.02),
+                start_angle: Coord::literal(-std::f64::consts::FRAC_PI_2),
+                end_angle: Coord::literal(0.0),
+                start_point: Some(id(start)),
+                end_point: Some(id("ent:end")),
+                resolved_angles_rad: None,
+            }))
+            .expect("arc");
+        if tangent {
+            sketch
+                .add_constraint(Constraint::Tangent {
+                    id: ConstraintId::new("con:tangent").expect("id"),
+                    line: id("ent:line"),
+                    curve: id("ent:arc"),
+                })
+                .expect("tangent");
+        }
+        sketch
+    }
+
+    #[test]
+    fn a_line_that_ends_on_an_arc_meets_it_smoothly() {
+        for shared in [true, false] {
+            let dof = |tangent| {
+                let mut sketch = line_into_arc(shared, tangent);
+                let status = solve_sketch(&mut sketch, &SolverOptions::default()).expect("solve");
+                let SolveStatus::UnderConstrained { dof, .. } = status else {
+                    panic!("shared {shared}, tangent {tangent}: {status:?}");
+                };
+                (dof, sketch)
+            };
+            let (free, _) = dof(false);
+            let (held, sketch) = dof(true);
+            let ([ax, ay], [bx, by]) = (
+                point_coords(&sketch, "ent:a"),
+                point_coords(&sketch, "ent:b"),
+            );
+            // The arc starts straight below its centre, so the line is level.
+            let angle = (by - ay).atan2(bx - ax);
+            assert!(angle.abs() < 1e-7, "shared {shared}: {angle} rad");
+            assert_eq!(held + 1, free, "shared {shared}");
+        }
     }
 }

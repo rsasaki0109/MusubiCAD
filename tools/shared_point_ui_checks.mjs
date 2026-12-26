@@ -75,5 +75,29 @@ export async function checkSharedPoints({evaluate,until,source,logicalSource,par
   await change('sketch-grid','1');assert.equal(await evaluate('sketchDraft'),null);assert.equal(source(),before);
   await change('sketch-tool','select');await change('sketch-span','120');await change('sketch-arc-direction','ccw');
   checks.push('an existing point off the arc refuses without changes and the grid can be turned off');
+
+  // A line that leaves the arc at a corner turns level, the arc's direction there.
+  const path=logicalSource();
+  await change('sketch-span','180');await change('sketch-tool','line');await pointer(20.5,50.4);await pointer(44.8,56.2);await apply();
+  const kinked=logicalSource(),level=()=>evaluate('(()=>{const at=id=>sketchRow().solved.entities.find(e=>e.id===id).y;return at("ent:line_3_b")-at("ent:arc_1_end");})()');
+  assert(await level()>.004);
+  const select=(id,shift)=>evaluate(`${$('sketch-tool')}.value="select";Array.from(document.querySelectorAll("#sketch-canvas [data-source-id]")).find(e=>e.dataset.sourceId===${JSON.stringify(id)}).dispatchEvent(new MouseEvent("click",{bubbles:true,shiftKey:${shift}}))`);
+  await select('ent:line_3',false);await select('ent:arc_1',true);
+  assert.deepEqual(await evaluate(`["constraint-kind","constraint-target-a","constraint-target-b"].map(id=>document.getElementById(id).value)`),['tangent','ent:line_3','ent:arc_1']);
+  assert.equal(await evaluate(`${$('constraint-b-name')}.textContent`),'Circle or arc');
+  assert.equal(await evaluate('document.querySelectorAll("#sketch-canvas .sketch-selected").length'),2);
+  await evaluate(`${$('sketch-constraint-form')}.requestSubmit()`);
+  await until('!sketchBusy && !document.getElementById("sketch-review").hidden','Tangent review');
+  await evaluate(`${$('sketch-apply')}.click()`);
+  await until('!sketchBusy && !documentMutationBusy && document.getElementById("status").textContent==="Applied verified sketch edit."','Tangent apply');
+  assert(Math.abs(await level())<1e-8);
+  assert.deepEqual(logicalSource()['sketches.json'].sketches.find(s=>s.id===ids.sketch).constraints.map(c=>[c.type,c.line,c.curve]),[['tangent','ent:line_3','ent:arc_1']]);
+  for(const wanted of [kinked,path]) {
+    await evaluate(`${$('undo-btn')}.click()`);
+    await until('!documentMutationBusy && document.getElementById("status").textContent==="Undid document edit"','Tangent history');
+    assert.deepEqual(logicalSource(),wanted);await evaluate(`${$('status')}.textContent=""`);
+  }
+  await change('constraint-kind','horizontal');await change('sketch-span','120');
+  checks.push('a line and an arc picked on the canvas become tangent; Undo restores the corner');
   return checks;
 }

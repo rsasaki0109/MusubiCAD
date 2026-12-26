@@ -41,6 +41,7 @@ frames are never accepted as mutation intent or written over source references.
 | `coincident` | New constraint `id`, point `a`, `b` |
 | `distance` | New constraint `id`, point `a`, `b`, length `expr` |
 | `radius` | New constraint `id`, circle `target`, length `expr` |
+| `tangent` | New constraint `id`, `line`, circle or arc `curve` ([ADR-132](../adr/ADR-132-tangent-lines-and-arcs.md)) |
 | `remove_constraint` | Existing constraint `id` |
 
 Coordinates and dimensions carry explicit units, for example `0 mm`, `25 mm`

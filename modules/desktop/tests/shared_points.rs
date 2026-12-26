@@ -280,3 +280,93 @@ fn unusable_ends_refuse_without_changes() {
     assert_eq!(part.doc, before.0);
     assert_eq!(part.history.undo_len(), before.1);
 }
+
+#[test]
+fn tangent_constraints_smooth_a_drawn_path() {
+    let mut part = Part::new();
+    let (section, section_owner) = part.sketch(GlobalPlane::XY);
+    let circle = json!({"operation": "circle", "id": "ent:c", "center": "ent:m", "radius": "5 mm", "construction": false, "create": true});
+    part.draw(&section, json!([point("ent:m", 0., 0.), circle]))
+        .unwrap();
+    let (path, path_owner) = upward(&mut part);
+    let bend = arc(
+        "ent:bend",
+        [20., 30.],
+        true,
+        json!({"start_point": "ent:b", "end_direction_x": "20 mm", "end_direction_y": "55 mm"}),
+    );
+    // The last line leaves the arc 6 mm off its direction.
+    part.draw(&path, json!([bend])).unwrap();
+    let across = [
+        point("ent:d", 45., 56.),
+        line("ent:across", "ent:bend_end", "ent:d"),
+    ];
+    part.draw(&path, json!(across)).unwrap();
+    let pipe = |part: &Part| {
+        let state = sweep_creation_state_with_kernel(&part.doc, &part.kernel).unwrap();
+        let create = SweepCreate {
+            document_id: state.document_id,
+            revision: state.revision,
+            sketch_feature: section_owner.clone(),
+            profile_ref: format!("{section}/profile:outer"),
+            path_sketch_feature: path_owner.clone(),
+            mode: state.modes[0],
+            name: "Pipe".into(),
+        };
+        plan_sweep_create_with_kernel(&part.doc, &create, &part.kernel).map(|plan| plan.volume_m3)
+    };
+    let error = pipe(&part).unwrap_err().to_string();
+    assert!(error.contains("sharp corner"), "{error}");
+
+    let before = part.doc.clone();
+    let tangent = |id: &str, line: &str, curve: &str| json!([{"operation": "tangent", "id": id, "line": line, "curve": curve}]);
+    for (line, curve) in [
+        ("ent:across", "ent:up"),
+        ("ent:bend", "ent:bend"),
+        ("ent:a", "ent:bend"),
+    ] {
+        let error = part
+            .draw(&path, tangent("con:bad", line, curve))
+            .unwrap_err();
+        assert!(error.contains("line/circle/arc"), "{error}");
+    }
+    assert_eq!(part.doc.sketches, before.sketches);
+    part.draw(&path, tangent("con:out", "ent:across", "ent:bend"))
+        .unwrap();
+    part.draw(&path, tangent("con:in", "ent:up", "ent:bend"))
+        .unwrap();
+
+    let state = sketch_editor_state_with_kernel(&part.doc, &part.kernel).unwrap();
+    let row = state.sketches.iter().find(|r| r.source.id.as_str() == path);
+    let row = row.unwrap();
+    assert_eq!(row.constraint_targets.arcs, ["ent:bend"]);
+    let at = |id: &str| match row.solved.entities.iter().find(|e| e.id().as_str() == id) {
+        Some(SketchEntity::Point(p)) => match (&p.x, &p.y) {
+            (Coord::Literal(x), Coord::Literal(y)) => [*x, *y],
+            _ => panic!("unsolved point"),
+        },
+        _ => panic!("missing point"),
+    };
+    let ([ax, ay], [bx, by], [ex, ey], [dx, dy]) =
+        (at("ent:a"), at("ent:b"), at("ent:bend_end"), at("ent:d"));
+    assert!((bx - ax).abs() < 1e-8 && (dy - ey).abs() < 1e-8);
+    let radius = ex - bx;
+    let length = (by - ay) + PI / 2. * radius + (dx - ex);
+    let volume = pipe(&part).unwrap();
+    let expected = PI * 25e-6 * length;
+    assert!((volume / expected - 1.).abs() < 1e-6, "{volume} {expected}");
+
+    // The drawn coordinates stay as they were authored, and Undo restores all.
+    assert_eq!(
+        part.entities(&path),
+        &before
+            .sketches
+            .iter()
+            .find(|s| s.id.as_str() == path)
+            .unwrap()
+            .entities[..]
+    );
+    part.history.undo(&mut part.doc).unwrap();
+    part.history.undo(&mut part.doc).unwrap();
+    assert_eq!(part.doc.sketches, before.sketches);
+}

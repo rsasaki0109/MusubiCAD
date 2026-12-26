@@ -705,6 +705,7 @@ fn sketch_edit_schema() -> Value {
         ("coincident", vec!["id", "a", "b"], vec![]),
         ("distance", vec!["id", "a", "b", "expr"], vec![]),
         ("radius", vec!["id", "target", "expr"], vec![]),
+        ("tangent", vec!["id", "line", "curve"], vec![]),
         ("remove_constraint", vec!["id"], vec![]),
     ];
     let mut operations: Vec<Value> = forms.into_iter().map(|(operation, strings, booleans)| {

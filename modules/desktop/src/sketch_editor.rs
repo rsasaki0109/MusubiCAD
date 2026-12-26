@@ -76,6 +76,7 @@ pub struct SketchConstraintTargets {
     pub points: Vec<String>,
     pub lines: Vec<String>,
     pub circles: Vec<String>,
+    pub arcs: Vec<String>,
 }
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -197,6 +198,12 @@ pub enum SketchForm {
         target: String,
         expr: String,
     },
+    /// The line touches the circle or arc without a corner (ADR-132).
+    Tangent {
+        id: String,
+        line: String,
+        curve: String,
+    },
     RemoveConstraint {
         id: String,
     },
@@ -270,6 +277,7 @@ fn constraint_targets(sketch: &Sketch) -> SketchConstraintTargets {
         points: Vec::new(),
         lines: Vec::new(),
         circles: Vec::new(),
+        arcs: Vec::new(),
     };
     for entity in &sketch.entities {
         let id = entity.id().as_str();
@@ -279,6 +287,7 @@ fn constraint_targets(sketch: &Sketch) -> SketchConstraintTargets {
             }
             SketchEntity::Line(_) => targets.lines.push(id.into()),
             SketchEntity::Circle(_) => targets.circles.push(id.into()),
+            SketchEntity::Arc(_) => targets.arcs.push(id.into()),
             _ => {}
         }
     }
@@ -761,6 +770,11 @@ fn sketch_patch(doc: &OcadDocument, edit: &SketchEdit) -> Result<DesignPatch> {
                     expr: Expression::new(expr)?,
                 })
             }
+            SketchForm::Tangent { id, line, curve } => Some(Constraint::Tangent {
+                id: ConstraintId::new(id)?,
+                line: EntityId::new(line)?,
+                curve: EntityId::new(curve)?,
+            }),
             _ => None,
         };
         if let Some(constraint) = constraint {
@@ -814,11 +828,18 @@ pub fn plan_sketch_edit_with_kernel<K: GeometryKernel>(
             SketchForm::Radius { target, .. } => {
                 matches!(source.find_entity(target), Some(SketchEntity::Circle(_)))
             }
+            SketchForm::Tangent { line, curve, .. } => {
+                matches!(source.find_entity(line), Some(SketchEntity::Line(_)))
+                    && matches!(
+                        source.find_entity(curve),
+                        Some(SketchEntity::Circle(_) | SketchEntity::Arc(_))
+                    )
+            }
             _ => true,
         };
         if !allowed {
             return Err(OpenCadError::validation(
-                "constraint requires admitted authored point/line/circle targets",
+                "constraint requires admitted authored point/line/circle/arc targets",
             ));
         }
     }
