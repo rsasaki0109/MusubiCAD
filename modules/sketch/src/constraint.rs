@@ -59,6 +59,14 @@ pub enum Constraint {
         line_b: EntityId,
         expr: Expression,
     },
+    /// Like `Angle`, but never satisfied by the opposite direction, however far
+    /// `expr` changes (ADR-138).
+    DirectedAngle {
+        id: ConstraintId,
+        line_a: EntityId,
+        line_b: EntityId,
+        expr: Expression,
+    },
     /// `point` lies at the midpoint of `line`.
     Midpoint {
         id: ConstraintId,
@@ -206,6 +214,7 @@ impl Constraint {
             | Self::Diameter { id, .. }
             | Self::Equal { id, .. }
             | Self::Angle { id, .. }
+            | Self::DirectedAngle { id, .. }
             | Self::Midpoint { id, .. }
             | Self::Symmetric { id, .. }
             | Self::Tangent { id, .. } => id,
@@ -229,7 +238,8 @@ impl Constraint {
             Self::Horizontal { line, .. } | Self::Vertical { line, .. } => vec![line],
             Self::Parallel { line_a, line_b, .. }
             | Self::Perpendicular { line_a, line_b, .. }
-            | Self::Angle { line_a, line_b, .. } => vec![line_a, line_b],
+            | Self::Angle { line_a, line_b, .. }
+            | Self::DirectedAngle { line_a, line_b, .. } => vec![line_a, line_b],
             Self::Midpoint { point, line, .. } => vec![point, line],
             Self::Symmetric { a, b, line, .. } => vec![a, b, line],
             Self::Tangent { line, curve, .. } => vec![line, curve],
@@ -249,7 +259,8 @@ impl Constraint {
             Self::Distance { expr, .. }
             | Self::Radius { expr, .. }
             | Self::Diameter { expr, .. }
-            | Self::Angle { expr, .. } => Some(expr),
+            | Self::Angle { expr, .. }
+            | Self::DirectedAngle { expr, .. } => Some(expr),
             _ => None,
         }
     }

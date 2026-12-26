@@ -140,7 +140,7 @@ def exercise(binary,root,case):
                 if not error:
                     assert result==agent.call('opencad.plan_sketch_edit',request)['result']
                     row=next(r for r in result['state']['sketches'] if r['source']['id']==create['sketch_id']);found=next(c for c in row['source']['constraints'] if c['id']=='con:pair')
-                    assert found['type']==kind.removesuffix('_length'),found
+                    assert found['type']=={'angle':'directed_angle'}.get(kind,kind.removesuffix('_length')),found
                 assert digest(part)==stable
             form={'operation':'round_corner','id':'ent:round_1','corner':'ent:box_p1','radius':'4 mm'}
             before=digest(part)

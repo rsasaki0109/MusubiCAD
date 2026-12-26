@@ -207,7 +207,8 @@ fn an_angle_follows_its_parameter() {
     part.draw(json!([{"operation": "angle", "id": "con:lean", "a": "ent:ab", "b": "ent:da", "expr": "lean_angle"}]))
         .unwrap();
     assert_eq!(part.state(), SolveState::FullyConstrained);
-    for lean in [60_f64, 90., 35., 110.] {
+    // The outline is drawn with about 82 degrees.
+    for lean in [60_f64, 90., 35., 110., 5., 175.] {
         let expr = format!("{lean} deg");
         part.doc
             .parameters
@@ -216,6 +217,26 @@ fn an_angle_follows_its_parameter() {
         assert!((corner(&part, ["ent:d", "ent:a", "ent:b"]) - lean).abs() < 1e-4);
         let area = 1200. * lean.to_radians().sin();
         assert!((part.area() - area).abs() < 1e-3, "{lean}: {}", part.area());
+    }
+}
+
+#[test]
+fn angles_from_the_form_keep_their_direction_in_the_file() {
+    let mut part = Part::quadrilateral();
+    part.draw(json!([{"operation": "angle", "id": "con:corner", "a": "ent:ab", "b": "ent:bc", "expr": "100 deg"}]))
+        .unwrap();
+    let stored = &part.doc.sketches[0].constraints[0];
+    assert_eq!(
+        serde_json::to_value(stored).unwrap(),
+        json!({"type": "directed_angle", "id": "con:corner", "line_a": "ent:ab", "line_b": "ent:bc", "expr": "180 deg - 100 deg"})
+    );
+    let folder = tempfile::tempdir().unwrap();
+    for name in ["angle.ocad", "angle.ocad.d"] {
+        let path = folder.path().join(name);
+        let path = path.to_str().unwrap();
+        opencad_file::write_ocad(path, &part.doc).unwrap();
+        let read = opencad_file::read_ocad(path).unwrap();
+        assert_eq!(read.sketches, part.doc.sketches);
     }
 }
 
@@ -289,12 +310,12 @@ fn a_line_is_never_turned_around() {
         line("ent:vq", "ent:v", "ent:q"),
     ]))
     .unwrap();
-    let before = part.doc.clone();
     let angle = |expr: &str| json!([{"operation": "angle", "id": "con:wide", "a": "ent:vp", "b": "ent:vq", "expr": expr}]);
-    // From 9.5 degrees the solver would reach 170 degrees by turning a line over.
-    let error = part.draw(angle("170 deg")).unwrap_err();
-    assert!(error.contains("set an angle in between first"), "{error}");
-    assert_eq!(part.doc, before);
-    part.draw(angle("80 deg")).unwrap();
-    assert!((corner(&part, ["ent:p", "ent:v", "ent:q"]) - 80.).abs() < 1e-4);
+    // The drawn corner has 9.5 degrees, so 170 degrees is more than a quarter turn away.
+    for wanted in [170., 80., 3.] {
+        part.draw(angle(&format!("{wanted} deg"))).unwrap();
+        let found = corner(&part, ["ent:p", "ent:v", "ent:q"]);
+        assert!((found - wanted).abs() < 1e-4, "{wanted}: {found}");
+        part.history.undo(&mut part.doc).unwrap();
+    }
 }

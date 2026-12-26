@@ -11,7 +11,8 @@ are defined in the [canonical roadmap](roadmap.md).
 | Area | Status | Current evidence | Remaining work |
 |---|---|---|---|
 | README hero gallery (MCAD-P15-010) | Implemented; complete upon qualifying main merge | Ten new 600 × 400 looping native CLI GIFs (5,892,465 bytes combined), opening two-column gallery with source links and early Install navigation; reproducible generator and source/output hash, command, frame and timing manifest | Existing rendering/features only; no new CAD or host evidence and no maturity increment |
-| Sketch angles and equal radii (MCAD-P17-039) | Implemented; complete upon qualifying main merge | ADR-137 angle seen between two lines, independent of picking order; equal radii of circles and arcs | A later parameter change of 90 degrees or more can turn a line around |
+| Angles keep their direction (MCAD-P17-040) | Implemented; complete upon qualifying main merge | ADR-138 `directed_angle` constraint for angles set in the sketch editor | Existing `angle` constraints still accept the opposite direction |
+| Sketch angles and equal radii (MCAD-P17-039) | Complete: PR #215 | ADR-137 angle seen between two lines, independent of picking order; equal radii of circles and arcs | Angles only between two lines |
 | Line pairs in sketches (MCAD-P17-038) | Complete: PR #214 | Parallel, perpendicular and equal-length lines on the canvas, Agent API and MCP | Midpoints and symmetry only through DesignPatch |
 | Shapes keep their side (MCAD-P17-037) | Complete: PR #213 | ADR-136 followed solution replaces a mirrored one; same coordinates otherwise | Rare mirrored results beyond 20-fold changes; under-constrained sketches as before |
 | Large size changes in sketches (MCAD-P17-036) | Complete: PR #212 | ADR-135 stepped solve after a failed direct solve; same tolerance | A few extreme changes are still refused |

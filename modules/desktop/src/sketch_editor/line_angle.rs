@@ -1,4 +1,4 @@
-//! ADR-137: the angle seen between two lines, as a directed angle constraint.
+//! ADR-137 and ADR-138: the angle seen between two lines, as a directed angle constraint.
 use super::*;
 use opencad_feature::param_apply::solved_sketch_copy;
 use std::f64::consts::{PI, TAU};
@@ -80,7 +80,7 @@ pub(super) fn constraint(
     } else {
         (line(b)?, line(a)?)
     };
-    Ok(Constraint::Angle {
+    Ok(Constraint::DirectedAngle {
         id: ConstraintId::new(id)?,
         line_a,
         line_b,
@@ -92,11 +92,11 @@ pub(super) fn constraint(
     })
 }
 
-/// The solver accepts a line turned by half a turn; such a result is refused.
+/// Check the solved directed angle; the solver works on coordinates only.
 pub(super) fn verify(doc: &OcadDocument, sketch: &Sketch, id: &str) -> Result<()> {
     let values = opencad_graph::evaluate_param_graph_strict(&doc.parameters)?;
     let found = sketch.constraints.iter().find(|c| c.id().as_str() == id);
-    let Some(Constraint::Angle {
+    let Some(Constraint::DirectedAngle {
         line_a,
         line_b,
         expr,
@@ -114,7 +114,7 @@ pub(super) fn verify(doc: &OcadDocument, sketch: &Sketch, id: &str) -> Result<()
     let off = (turn - wanted).rem_euclid(TAU);
     if off.min(TAU - off) > ANGLE_TOLERANCE_RAD {
         return Err(OpenCadError::validation(
-            "this angle is too far from the drawn one and would turn a line around; draw the lines closer to it, or set an angle in between first",
+            "the lines did not reach this angle; draw them closer to it",
         ));
     }
     Ok(())

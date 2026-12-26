@@ -108,6 +108,7 @@ fn can_shorten(sketch: &Sketch, corner: &str, ends: [&LineEntity; 2]) -> bool {
                             | Constraint::Parallel { .. }
                             | Constraint::Perpendicular { .. }
                             | Constraint::Angle { .. }
+                            | Constraint::DirectedAngle { .. }
                             | Constraint::Tangent { .. }
                     ))
         })

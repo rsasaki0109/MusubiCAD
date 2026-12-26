@@ -397,12 +397,19 @@ fn build_constraint(
             line_b,
             expr,
             ..
+        }
+        | Constraint::DirectedAngle {
+            line_a,
+            line_b,
+            expr,
+            ..
         } => {
             let a = line_endpoints(registry, lines, line_a.as_str())?;
             let b = line_endpoints(registry, lines, line_b.as_str())?;
             validate_direction_line(line_a.as_str(), lines, point_coords)?;
             validate_direction_line(line_b.as_str(), lines, point_coords)?;
             equations.push(ConstraintResidual::Angle {
+                directed: matches!(constraint, Constraint::DirectedAngle { .. }),
                 ax1: a.0,
                 ay1: a.1,
                 ax2: a.2,
@@ -564,7 +571,8 @@ fn validate_solved_direction_lines(
         let (line_a, line_b) = match constraint {
             Constraint::Parallel { line_a, line_b, .. }
             | Constraint::Perpendicular { line_a, line_b, .. }
-            | Constraint::Angle { line_a, line_b, .. } => (line_a, line_b),
+            | Constraint::Angle { line_a, line_b, .. }
+            | Constraint::DirectedAngle { line_a, line_b, .. } => (line_a, line_b),
             Constraint::Tangent { line, .. } => (line, line),
             _ => continue,
         };
@@ -1444,6 +1452,43 @@ mod tests {
         let expected = 30_f64.to_radians();
         assert!((x - expected.cos()).abs() < SOLVED_TOLERANCE_M, "x {x}");
         assert!((y - expected.sin()).abs() < SOLVED_TOLERANCE_M, "y {y}");
+    }
+
+    /// ADR-138: `angle` keeps its old answer for existing files.
+    #[test]
+    fn only_a_directed_angle_goes_past_a_quarter_turn() {
+        // Line b is drawn at 45 degrees and asked for 170 degrees.
+        for (directed, expected_deg) in [(false, -10_f64), (true, 170.)] {
+            let mut sketch = two_line_sketch((0.5, 0.5));
+            add_direction_support_constraints(&mut sketch);
+            let id = ConstraintId::new("con:angle").expect("id");
+            let line_a = EntityId::new("ent:line_a").expect("id");
+            let line_b = EntityId::new("ent:line_b").expect("id");
+            let expr = Expression::new("170 deg").expect("expression");
+            sketch
+                .add_constraint(if directed {
+                    Constraint::DirectedAngle {
+                        id,
+                        line_a,
+                        line_b,
+                        expr,
+                    }
+                } else {
+                    Constraint::Angle {
+                        id,
+                        line_a,
+                        line_b,
+                        expr,
+                    }
+                })
+                .expect("angle");
+            let status = solve_sketch(&mut sketch, &SolverOptions::default()).expect("solve");
+            assert!(status.is_solved(), "{status:?}");
+            let [x, y] = point_coords(&sketch, "ent:p3");
+            let expected = expected_deg.to_radians();
+            assert!((x - expected.cos()).abs() < SOLVED_TOLERANCE_M, "x {x}");
+            assert!((y - expected.sin()).abs() < SOLVED_TOLERANCE_M, "y {y}");
+        }
     }
 
     #[test]

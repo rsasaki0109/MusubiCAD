@@ -2450,6 +2450,7 @@
                       "diameter",
                       "equal",
                       "angle",
+                      "directed_angle",
                       "midpoint",
                       "symmetric",
                       "tangent"

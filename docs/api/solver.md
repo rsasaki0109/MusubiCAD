@@ -27,13 +27,15 @@ residual adds direction equations.
 | Constraint | Fields | Meaning |
 |---|---|---|
 | `angle` | `line_a`, `line_b`, `expr` | Directed angle from `line_a` to `line_b`; `expr` is an angle such as `30 deg` or a parameter |
+| `directed_angle` | `line_a`, `line_b`, `expr` | The same, but never the opposite direction ([ADR-138](../adr/ADR-138-directed-angle-constraint.md)) |
 | `midpoint` | `point`, `line` | `point` is the midpoint of `line` |
 | `symmetric` | `a`, `b`, `line` | Points `a` and `b` mirror each other across `line` |
 | `tangent` | `line`, `curve` | `line` is tangent to the circle or arc `curve` |
 
 The angle residual is `sin(angle - target)`, which is dimensionless and
 continuous. It also vanishes at `target + π`, the reversed direction, so the
-solver keeps the branch nearest the current sketch. Angle, symmetric, and
+solver keeps the branch nearest the current sketch. The `directed_angle` residual is
+the difference in radians between −π and π, and vanishes only at the target. Angle, symmetric, and
 tangent constraints validate their lines against the same `1e-12 m`
 degeneracy tolerance as direction constraints. A tangent `curve` that is not
 a circle or arc is a validation error. When the line ends at an end of the arc, the

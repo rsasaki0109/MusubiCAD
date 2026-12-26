@@ -68,7 +68,8 @@ The path must start on the outline's plane at a right angle, and its lines and
 arcs must share end points and join smoothly (add `tangent` constraints; the line
 turns to meet the arc). The `round_corner` sketch form replaces a corner of two
 lines with an arc; `parallel`, `perpendicular`, `equal_length` and
-`angle` (the angle seen between them) relate two lines, `equal_radius` two curves. See `docs/api/sweep-creation.md`
+`angle` (the angle seen between them) relate two lines, `equal_radius` two curves.
+In patches, prefer the constraint `directed_angle` over `angle`. See `docs/api/sweep-creation.md`
 and `examples/agent/create_native_sweep.json`.
 
 For a new construction plane (P17-026), use `inspect_plane_creation`,
