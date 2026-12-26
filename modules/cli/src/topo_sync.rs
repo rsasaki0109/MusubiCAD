@@ -147,7 +147,8 @@ mod tests {
             DocumentId::new("doc:fillet_bracket").expect("id"),
             "Fillet Bracket",
         );
-        let doc = OcadDocument::from_part_model(metadata, &part);
+        let mut doc = OcadDocument::from_part_model(metadata, &part);
+        doc.parameters = opencad_graph::bracket_parameters();
         let mut model = doc.clone().into_part_model();
         let tessellated =
             crate::export::tessellate_active_body_detailed(&mut model, Some(&doc.parameters), None)

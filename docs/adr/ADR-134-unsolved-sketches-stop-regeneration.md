@@ -31,6 +31,9 @@ These are unchanged:
 - A stored part whose dimensions contradict each other no longer regenerates.
   It still loads and accepts patches. Correct the size or remove the constraint
   that cannot hold.
+- A part whose dimensions name a parameter that is not defined now fails even if
+  it defines no parameters at all. With at least one parameter it failed before.
+  Two test fixtures that left out the parameters of their part were corrected.
 - A valid sketch can fail after a large change of a size, if the solver does not
   reach the new solution from the old coordinates. This was silently wrong before.
   A change in smaller steps may succeed.

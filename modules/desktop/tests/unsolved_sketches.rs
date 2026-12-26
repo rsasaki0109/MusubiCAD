@@ -173,4 +173,11 @@ fn literal_sizes_are_checked_and_unused_sketches_are_not() {
     doc.parameters = Default::default();
     let error = volume_mm3(&doc).unwrap_err();
     assert!(error.contains("cannot be solved"), "{error}");
+
+    // A name that nothing defines is an error, also when it is the only one.
+    let (mut doc, sketch, owner) = triangle(&kernel);
+    extrude(&mut doc, &sketch, &owner);
+    doc.parameters = Default::default();
+    let error = volume_mm3(&doc).unwrap_err();
+    assert!(error.contains("side"), "{error}");
 }

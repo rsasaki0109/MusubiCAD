@@ -970,7 +970,7 @@ mod tests {
     fn child_part() -> ChildPart {
         ChildPart {
             doc_id: DocumentId::new("doc:bracket_001").expect("id"),
-            parameters: opencad_graph::ParamGraph::new(),
+            parameters: opencad_graph::bracket_parameters(),
             part: bracket_base_plate().expect("model"),
             semantic_refs: Vec::new(),
         }
