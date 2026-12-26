@@ -29,7 +29,9 @@ The app loads `examples/bracket.ocad.d` automatically when launched from the wor
 
 ## Features (MVP)
 
-- Open `.ocad.d` directory
+- Open `.ocad.d` directory, or start an empty part
+- Draw sketches and create extrudes, revolves, lofts, sweeps, holes, fillets, chamfers,
+  shells and patterns, each reviewed before it is written
 - PNG preview (sketch overlay included)
 - Edit parameters inline (persist + live preview refresh)
 - Undo/redo parameter edits (toolbar buttons or Ctrl+Z / Ctrl+Shift+Z) through
