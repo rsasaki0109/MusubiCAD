@@ -15,6 +15,9 @@ reviewed edit**. Undo goes back one step.
 
 The bore runs down from its plane, so only its last 15 mm meet the part.
 
+For a bore that always passes the whole part, choose **Bore bottom** and **Cut
+through current body**. It needs no length and follows `mid_height`.
+
 `agent/create_native_extrudes.json` holds the same steps as typed requests. Read
 the current revision with `list_features` before each one.
 

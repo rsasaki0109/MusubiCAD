@@ -37,12 +37,13 @@ fn extrude(outline: &str, length: &str, mode: ExtrudeMode) -> FeatureEdit {
         name: format!("Extruded {outline}"),
         sketch_feature: format!("feature:{outline}"),
         profile_ref: format!("sketch:{outline}/profile:outer"),
+        through_all: length.is_empty(),
         length_expr: length.into(),
         mode,
     }
 }
 
-/// The form lists profiles by ID, not by reference; use what it lists.
+/// An empty length cuts through all. The form lists profiles by ID, not by reference; use what it lists.
 fn listed(doc: &OcadDocument, mut edit: FeatureEdit) -> FeatureEdit {
     if let FeatureEdit::CreateExtrude {
         sketch_feature,
@@ -183,6 +184,13 @@ fn an_ellipse_can_be_cut_and_joined() {
         joined.combination.unwrap().changed_volume_m3 * 1e9,
         24. * PI * 5.,
     );
+    let through = plan(&doc, extrude("bore_mid", "", Cut)).unwrap();
+    // OCCT approximates where an ellipse meets a face; the plan allows 1e-6.
+    let (removed, wanted) = (
+        through.combination.unwrap().changed_volume_m3 * 1e9,
+        24. * PI * 15.,
+    );
+    assert!((removed - wanted).abs() <= wanted * 1e-6, "{removed}");
     apply(&mut doc, &mut history, extrude("bore_mid", "5 mm", Cut));
     near(mass(&doc).volume_m3 * 1e9, 18000. - 24. * PI * 5.);
 }
@@ -232,6 +240,7 @@ fn useless_or_broken_combinations_are_refused_without_a_change() {
                 sketch_feature,
                 length_expr,
                 mode,
+                through_all,
                 profile_ref,
             } => FeatureEdit::CreateExtrude {
                 profile_ref: if revision == "stale" {
@@ -244,6 +253,7 @@ fn useless_or_broken_combinations_are_refused_without_a_change() {
                 sketch_feature,
                 length_expr,
                 mode,
+                through_all,
             },
             other => other,
         };
@@ -295,4 +305,71 @@ fn the_mode_is_optional_and_checked() {
         value["mode"] = mode.into();
         assert_eq!(serde_json::from_value::<FeatureEdit>(value).is_ok(), valid);
     }
+}
+
+#[test]
+fn a_cut_through_all_follows_the_thickness() {
+    let set = |doc: &OcadDocument, expr: &str| {
+        let mut doc = doc.clone();
+        let patch = DesignPatch::new(vec![PatchOperation::SetParameter {
+            id: "param:mid_height".into(),
+            expr: expr.into(),
+        }]);
+        apply_patch_to_document(&mut doc, &patch).unwrap();
+        doc
+    };
+    for (outline, area) in [("bore_low", 64. * PI), ("bore_top", 49. * PI)] {
+        let mut doc = fixture();
+        let mut history = DocumentHistory::default();
+        apply(
+            &mut doc,
+            &mut history,
+            extrude("block_low", "mid_height", NewBody),
+        );
+        let reviewed = plan(&doc, extrude(outline, "", Cut)).unwrap();
+        near(
+            reviewed.combination.unwrap().changed_volume_m3 * 1e9,
+            area * 15.,
+        );
+        apply(&mut doc, &mut history, extrude(outline, "", Cut));
+        // Up from XY past the old limit of 1 m; down from the plane at 40 mm.
+        let heights: &[f64] = if outline == "bore_low" {
+            &[1., 15., 2500.]
+        } else {
+            &[1., 15., 39.]
+        };
+        for height in heights {
+            let part = set(&doc, &format!("{height} mm"));
+            near(mass(&part).volume_m3 * 1e9, (1200. - area) * height);
+        }
+    }
+}
+
+#[test]
+fn a_cut_through_all_takes_no_length() {
+    let mut doc = fixture();
+    let mut history = DocumentHistory::default();
+    apply(
+        &mut doc,
+        &mut history,
+        extrude("block_low", "15 mm", NewBody),
+    );
+    for mode in [NewBody, Join] {
+        let error = plan(&doc, extrude("bore_low", "", mode)).unwrap_err();
+        assert!(error.to_string().contains("through_all is for a cut"));
+    }
+    let mut both = extrude("bore_low", "5 mm", Cut);
+    if let FeatureEdit::CreateExtrude { through_all, .. } = &mut both {
+        *through_all = true;
+    }
+    assert!(plan(&doc, both)
+        .unwrap_err()
+        .to_string()
+        .contains("replaces"));
+    // From the top face down.
+    let reviewed = plan(&doc, extrude("bore_mid", "", Cut)).unwrap();
+    near(
+        reviewed.combination.unwrap().changed_volume_m3 * 1e9,
+        25. * PI * 15.,
+    );
 }

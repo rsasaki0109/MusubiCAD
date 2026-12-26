@@ -34,7 +34,9 @@ command; clients consume only `can_undo`/`can_redo`. Do not modify snapshots.
 ```
 
 `mode` is `new_body` (default), `join` or `cut`. Join and cut use the part's
-current body, which is the last one built. Their plan also returns `combination`:
+current body, which is the last one built. A cut can give `"through_all":true`
+in place of `length_expr`; it then passes the whole body and follows its size
+([ADR-129](../adr/ADR-129-through-all-cuts-follow-the-body.md)). Their plan also returns `combination`:
 `target_feature`, `target_name`, `extrude_volume_m3` for the extrusion alone and
 `changed_volume_m3` for the volume added or removed. An extrusion leaves its plane
 along the normal. A cut does the same from XY, XZ and YZ, but runs against the
@@ -69,7 +71,7 @@ or network collaboration is introduced.
   extrusion. Stable profile IDs come from backend discovery.
 - Join and cut refuse when nothing would change, when the result is not one
   solid, for closed cubic outlines and for sketches on body faces. There is no
-  through-all length, reversed direction or choice of another body. They need
+  reversed direction or choice of another body. They need
   native OCCT.
 - Editing: distance extrusion length; distance hole/standard-hole depth; fillet
   radius; chamfer distance; linear pattern spacing; shell thickness. Fields with

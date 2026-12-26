@@ -41,6 +41,7 @@ fn analytic_edits<K: GeometryKernel>(kernel: &K) {
             profile_ref: "profile:bezier:ent:cubic".into(),
             length_expr: "8 mm".into(),
             mode: Default::default(),
+            through_all: false,
         },
     );
     assert!((evidence.volume_m3.unwrap() - 0.15 * 0.04 * 0.04 * 0.008).abs() < 1e-12);
