@@ -20,9 +20,10 @@ through current body**. It needs no length and follows `mid_height`.
 
 **Direction: Reversed** runs from the sketch plane the other way. After the Block
 step, **Block top** with `25 mm`, Join and Reversed adds 19500 mm³
-between the block and the plane at 40 mm. **Both sides** instead runs 25 mm to each
+between the block and the plane at 40 mm. **Both sides, the same** instead runs 25 mm to each
 side of that plane and adds 39000 mm³. **Both sides, different lengths** has a second
-field: `5 mm`, and `25 mm` the other way, adds 23400 mm³.
+field: `5 mm`, and `25 mm` the other way, adds 23400 mm³. With **Cut through current
+body**, **Both sides, the same** passes everything above and below the sketch plane.
 
 `agent/create_native_extrudes.json` holds the same steps as typed requests. Read
 the current revision with `list_features` before each one.

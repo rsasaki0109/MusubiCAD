@@ -32,7 +32,7 @@ pub struct ExtrudeFeature {
 /// a plane through `origin_m`: past the farthest corner of the body's bounding
 /// box, by 1 mm and 0.1 %. When the body lies behind the plane there is nothing
 /// to cut, and any length will do.
-pub fn through_all_length(
+fn through_all_length(
     kernel: &dyn GeometryKernel,
     target: &KernelBody,
     origin_m: [f64; 3],
@@ -51,6 +51,29 @@ pub fn through_all_length(
         ));
     }
     Ok(Length::from_meters(farthest.max(0.) * 1.001 + 1e-3))
+}
+
+/// `extent` of a cut with its through-all sides as lengths that pass `target`
+/// from a plane through `origin_m`. Other extents stay as they are.
+pub fn bounded_extent(
+    kernel: &dyn GeometryKernel,
+    extent: &ExtrudeExtent,
+    target: &KernelBody,
+    origin_m: [f64; 3],
+    direction: [f64; 3],
+) -> Result<ExtrudeExtent> {
+    let ahead = || through_all_length(kernel, target, origin_m, direction);
+    let behind = || through_all_length(kernel, target, origin_m, direction.map(|d| -d));
+    Ok(match extent {
+        ExtrudeExtent::ThroughAll => ExtrudeExtent::Distance { length: ahead()? },
+        ExtrudeExtent::ReversedThroughAll => ExtrudeExtent::Reversed { length: behind()? },
+        ExtrudeExtent::ThroughAllBothSides => ExtrudeExtent::TwoSided {
+            length: ahead()?,
+            back_length: behind()?,
+            back_length_expr: None,
+        },
+        other => other.clone(),
+    })
 }
 
 /// Extrude feature executor wired to `GeometryKernel`.
@@ -79,27 +102,27 @@ impl Feature for ExtrudeFeatureExecutor {
                 "closed cubic supports NewBody extrusion only",
             ));
         }
-        let ForwardExtrude {
-            extent,
-            direction,
-            shift_m,
-        } = def
-            .extent
-            .forward(extrude_direction_for_operation(sketch, ctx, def.operation)?);
-        solved.placement = Some(
-            solved
-                .placement
-                .unwrap_or_else(SketchPlacement::global_xy)
-                .moved(shift_m),
-        );
         let kernel = ctx.kernel();
-        let wire = kernel.make_wire_from_sketch(&solved)?;
-
         let target_body = def
             .target_feature
             .as_ref()
             .map(|id| ctx.body_for_feature(id.as_str()))
             .transpose()?;
+        let plane = solved.placement.unwrap_or_else(SketchPlacement::global_xy);
+        let direction = extrude_direction_for_operation(sketch, ctx, def.operation)?;
+        let extent = match (def.operation, &target_body) {
+            (ExtrudeOperation::Cut, Some(target)) => {
+                bounded_extent(kernel, &def.extent, target, plane.origin_m, direction)?
+            }
+            _ => def.extent.clone(),
+        };
+        let ForwardExtrude {
+            extent,
+            direction,
+            shift_m,
+        } = extent.forward(direction);
+        solved.placement = Some(plane.moved(shift_m));
+        let wire = kernel.make_wire_from_sketch(&solved)?;
 
         let body = match def.operation {
             ExtrudeOperation::NewBody => {
@@ -110,15 +133,6 @@ impl Feature for ExtrudeFeatureExecutor {
                     return Err(OpenCadError::validation(
                         "cut extrude requires target_feature",
                     ));
-                };
-                let extent = match extent {
-                    ExtrudeExtent::ThroughAll => {
-                        let origin = solved.placement.map_or([0.; 3], |plane| plane.origin_m);
-                        ExtrudeExtent::Distance {
-                            length: through_all_length(kernel, &target, origin, direction)?,
-                        }
-                    }
-                    other => other,
                 };
                 kernel.extrude(wire, extent, ExtrudeOperation::Cut, Some(target), direction)?
             }

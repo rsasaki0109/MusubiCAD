@@ -6,7 +6,7 @@ MCAD-P17-029 lets `create_extrude` in `plan_feature_edit` and `apply_feature_edi
 MCAD-P17-032 `symmetric` (the length to each side). MCAD-P17-061 adds
 `back_length_expr`, a second length the other way.
 In a patch these are the extrude extents `through_all`, `reversed` and
-`symmetric` (with `length`), `reversed_through_all`, and `two_sided` with `length`,
+`symmetric` (with `length`), `reversed_through_all`, `through_all_both_sides`, and `two_sided` with `length`,
 `back_length` and optional `back_length_expr`.
 
 MCAD-P17-015 adds [reviewed sweep creation](sweep-creation.md): call

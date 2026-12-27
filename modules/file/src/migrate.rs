@@ -106,6 +106,9 @@ use crate::document::OcadDocument;
 // ADR-130 additive migration: the `reversed` and `reversed_through_all` extrude
 // extents are new; existing extents serialize unchanged, and readers predating
 // MCAD-P17-031 refuse the new discriminators instead of building the wrong side.
+// ADR-145 and ADR-146 additive migration: the `two_sided` and `through_all_both_sides`
+// extrude extents are new; existing extents serialize unchanged, and readers predating
+// MCAD-P17-061 and MCAD-P17-062 refuse the new discriminators.
 // ADR-138 additive migration: the `directed_angle` constraint is new. An existing
 // `angle` keeps its meaning, which also allows the opposite direction, and is never
 // rewritten. Readers predating MCAD-P17-040 refuse the new tag.

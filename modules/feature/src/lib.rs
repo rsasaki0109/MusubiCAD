@@ -32,7 +32,7 @@ pub mod values;
 
 pub use cache::{CachedFeature, RegenerationCache};
 pub use chamfer::{ChamferFeature, ChamferFeatureExecutor};
-pub use extrude::{through_all_length, ExtrudeFeature, ExtrudeFeatureExecutor};
+pub use extrude::{bounded_extent, ExtrudeFeature, ExtrudeFeatureExecutor};
 pub use feature::{Feature, FeatureDefinition, FeatureNode, FeatureOutput, RegenContext};
 pub use fillet::{FilletFeature, FilletFeatureExecutor, FilletRadiusLaw};
 pub use graph_derive::derive_feature_graph;

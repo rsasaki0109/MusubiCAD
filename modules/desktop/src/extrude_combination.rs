@@ -5,8 +5,7 @@ use crate::loft_shape::placement;
 use crate::predicted_solid::{verified_combination, Predicted, Request, VerifiedSolid};
 use opencad_core::{Length, OpenCadError, Result};
 use opencad_feature::{
-    profile_to_solved, through_all_length, uses_face_local_workplane, ExtrudeFeature,
-    FeatureDefinition,
+    bounded_extent, profile_to_solved, uses_face_local_workplane, ExtrudeFeature, FeatureDefinition,
 };
 use opencad_file::OcadDocument;
 use opencad_geometry::{
@@ -104,7 +103,14 @@ pub(crate) fn combine<K: GeometryKernel>(
         extent,
         direction,
         shift_m,
-    } = boss.extent.forward(direction);
+    } = bounded_extent(
+        kernel,
+        &boss.extent,
+        &target_body,
+        plane.origin_m,
+        direction,
+    )?
+    .forward(direction);
     plane = plane.moved(shift_m);
     let length = match extent {
         ExtrudeExtent::Distance { length } => length,
@@ -112,9 +118,6 @@ pub(crate) fn combine<K: GeometryKernel>(
         ExtrudeExtent::Symmetric { length } => {
             plane = plane.moved(direction.map(|d| -d * length.meters()));
             Length::from_meters(length.meters() * 2.)
-        }
-        ExtrudeExtent::ThroughAll => {
-            through_all_length(kernel, &target_body, plane.origin_m, direction)?
         }
         _ => return Err(ExtrudeExtent::not_forward()),
     };

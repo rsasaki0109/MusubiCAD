@@ -94,6 +94,15 @@ export async function checkNativeExtrude({evaluate,until,source,logicalSource,pa
   await turn('');assert(!await evaluate(back));await history('undo');assert.deepEqual(logicalSource(),block);
   checks.push('native extrude joins a boss with a different length to each side of its plane');
 
+  // From the plane at 15 mm, through the block below it and the boss above it.
+  await fill('block_top','25 mm','join','Upper');await turn('reversed');await review();const tall=await apply();
+  await turn('symmetric');await fill('bore_mid','1 mm','cut_through','Through both');
+  assert.match(await review(),/through all to each side, cut from Upper: removes 3141\.593 mm³\. Result: 34358\.407 mm³/);
+  const open=await apply();
+  assert.deepEqual(open['features.json'].feature_nodes.find(n=>n.id==='feature:extrude_3').definition.extent,{type:'through_all_both_sides'});
+  await turn('');await change('feature-mode','new_body');await history('undo');assert.deepEqual(logicalSource(),tall);await history('undo');assert.deepEqual(logicalSource(),block);
+  checks.push('native extrude cuts through all to both sides of its plane');
+
   await fill('block_mid','10 mm','join','Boss');await review();await change('feature-mode','cut');assert(await hidden());
   await fill('block_mid','10 mm','join','Boss');await change('feature-id','feature:boss');await review();
   await evaluate(`${$('feature-cancel')}.click()`);assert(await hidden());assert.deepEqual(logicalSource(),block);

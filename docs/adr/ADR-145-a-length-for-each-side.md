@@ -43,4 +43,4 @@ and cannot be combined with `reversed`, `symmetric` or `through_all`.
   standard holes and threads, do not accept a two-sided one.
 - Equal lengths can be written as `symmetric` or `two_sided`. The form writes
   what was chosen.
-- Through all to both sides is not available.
+- Through all to both sides is [ADR-146](ADR-146-cut-through-all-to-both-sides.md).

@@ -557,10 +557,10 @@ fn symmetric_extrusions_keep_both_sides_when_a_length_drives_them() {
 
     for edit in [
         both_sides(reversed(extrude("bore_mid", "4 mm", Cut))),
-        both_sides(extrude("bore_mid", "", Cut)),
+        both_sides(reversed(extrude("bore_mid", "", Cut))),
     ] {
         let error = plan(&doc, edit).unwrap_err().to_string();
-        assert!(error.contains("symmetric needs a length_expr"), "{error}");
+        assert!(error.contains("symmetric cannot be reversed"), "{error}");
     }
 }
 
@@ -710,4 +710,84 @@ fn two_sided_extents_are_checked_and_drive_only_extrusions() {
     }]);
     let error = apply_patch_to_document(&mut doc, &patch).unwrap_err();
     assert!(error.to_string().contains("two_sided"), "{error}");
+}
+
+#[test]
+fn a_cut_through_all_runs_to_both_sides_and_follows_the_body() {
+    let mut doc = fixture();
+    let mut history = DocumentHistory::default();
+    apply(
+        &mut doc,
+        &mut history,
+        extrude("block_low", "mid_height", NewBody),
+    );
+    // The boss reaches from the block to 5 mm above the plane at 40 mm.
+    apply(
+        &mut doc,
+        &mut history,
+        and_back(extrude("block_top", "5 mm", Join), "25 mm"),
+    );
+    let solid = 1200. * 15. + 780. * 30.;
+    near(mass(&doc).volume_m3 * 1e9, solid);
+    // One way from the plane at 15 mm leaves the other part whole.
+    let removed = |edit| {
+        let plan = plan(&doc, edit).unwrap();
+        plan.combination.unwrap().changed_volume_m3 * 1e9
+    };
+    near(removed(extrude("bore_mid", "", Cut)), 25. * PI * 15.);
+    near(
+        removed(reversed(extrude("bore_mid", "", Cut))),
+        25. * PI * 30.,
+    );
+    let through = both_sides(extrude("bore_mid", "", Cut));
+    near(removed(through.clone()), 25. * PI * 45.);
+    apply(&mut doc, &mut history, through);
+    near(mass(&doc).volume_m3 * 1e9, solid - 25. * PI * 45.);
+
+    // Longer than the old limit of 1 m, upwards.
+    let grown = |doc: &OcadDocument, length: &str| {
+        let mut doc = doc.clone();
+        let patch = DesignPatch::new(vec![PatchOperation::SetFeatureExpr {
+            feature_id: "feature:block_top_add".into(),
+            field: "length_expr".into(),
+            expr: length.into(),
+        }]);
+        apply_patch_to_document(&mut doc, &patch).unwrap();
+        doc
+    };
+    near(
+        mass(&grown(&doc, "2500 mm")).volume_m3 * 1e9,
+        1200. * 15. + 780. * 2525. - 25. * PI * 2540.,
+    );
+
+    let folder = std::env::temp_dir().join(format!("musubicad-through-{}", std::process::id()));
+    let path = folder.join("part.ocad.d");
+    opencad_file::write_ocad(&path, &doc).unwrap();
+    let read = opencad_file::read_ocad(&path);
+    let text = std::fs::read_to_string(path.join("graph/features.json"));
+    std::fs::remove_dir_all(&folder).unwrap();
+    assert_eq!(
+        document_design_state(&read.unwrap()),
+        document_design_state(&doc)
+    );
+    assert!(text.unwrap().contains("\"through_all_both_sides\""));
+
+    for mode in [NewBody, Join] {
+        assert!(plan(&doc, both_sides(extrude("bore_low", "", mode))).is_err());
+    }
+}
+
+#[test]
+fn through_all_to_both_sides_is_only_for_cuts() {
+    use opencad_feature::{ExtrudeFeature, FeatureDefinition, HoleFeature};
+    use opencad_geometry::{ExtrudeExtent::ThroughAllBothSides, ExtrudeOperation};
+    let mut cut = ExtrudeFeature::boss("feature:s", "p", ThroughAllBothSides);
+    let valid = |d: FeatureDefinition| d.validate_values(&Default::default()).is_ok();
+    assert!(!valid(FeatureDefinition::Extrude(cut.clone())));
+    cut.operation = ExtrudeOperation::Cut;
+    assert!(valid(FeatureDefinition::Extrude(cut.clone())));
+    cut.length_expr = Some("4 mm".into());
+    assert!(!valid(FeatureDefinition::Extrude(cut)));
+    let hole = HoleFeature::through("feature:s", "p", ThroughAllBothSides, "feature:b");
+    assert!(!valid(FeatureDefinition::Hole(hole)));
 }

@@ -45,9 +45,11 @@ mode ([ADR-130](../adr/ADR-130-reversed-extrusions.md)). It is stored as the ext
 `reversed` or `reversed_through_all`, which older versions refuse to read.
 `"symmetric":true` runs the length to each side of the plane, so the total is twice
 `length_expr` ([ADR-131](../adr/ADR-131-symmetric-lengths-stay-symmetric.md)). It
-cannot be combined with `reversed` or `through_all`. `"back_length_expr":"4 mm"` also
+cannot be combined with `reversed`. With `through_all` it cuts through everything on
+both sides ([ADR-146](../adr/ADR-146-cut-through-all-to-both-sides.md)), stored as the
+extent `through_all_both_sides`, which older versions refuse to read. `"back_length_expr":"4 mm"` also
 runs a second length the other way ([ADR-145](../adr/ADR-145-a-length-for-each-side.md)),
-under the same limits as `symmetric` and not together with it. It is stored as the extent
+and cannot be combined with `reversed`, `symmetric` or `through_all`. It is stored as the extent
 `two_sided`, which older versions refuse to read. `set_expression` with the field
 `back_length_expr` changes it later.
 
