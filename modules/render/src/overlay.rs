@@ -14,6 +14,7 @@ use opencad_sketch::{
 
 use std::f64::consts::TAU;
 
+use crate::label_layout::{place, Screen};
 use crate::stroke_font::{append_text_lines, GLYPH_HEIGHT};
 
 const CIRCLE_SEGMENTS: usize = 32;
@@ -97,6 +98,10 @@ impl SketchOverlay {
     }
 
     /// Build label strokes aligned to a camera-facing billboard basis.
+    ///
+    /// Labels that would overlap on the screen are moved apart; a line ties one
+    /// that moved further than its neighbour row to its place. `depth_bias`
+    /// holds the eye of a perspective view.
     pub fn label_line_vertices_billboard(
         &self,
         scale: f32,
@@ -106,10 +111,16 @@ impl SketchOverlay {
     ) -> Vec<[f32; 3]> {
         let mut vertices = self.dimension_line_vertices();
         vertices.extend(self.symbol_line_vertices());
-        for label in &self.labels {
+        let screen = Screen {
+            right: text_right,
+            up: text_up,
+            eye: depth_bias.map(|(eye, _)| eye),
+        };
+        for (label, placed) in self.labels.iter().zip(place(&self.labels, scale, &screen)) {
+            vertices.extend(placed.leader.into_iter().flatten());
             append_text_lines(
                 &label.text,
-                label.position,
+                placed.position,
                 text_right,
                 text_up,
                 scale,

@@ -7,6 +7,7 @@ pub mod caption;
 mod edges;
 pub mod face_catalog;
 mod gpu_instance;
+mod label_layout;
 pub mod mesh;
 pub mod overlay;
 pub mod png;

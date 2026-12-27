@@ -128,6 +128,11 @@ fn strokes_for_char(ch: char) -> &'static [Segment] {
     }
 }
 
+/// Width of `text` in units of the font.
+pub fn text_width(text: &str) -> f32 {
+    text.chars().count() as f32 * (CELL_WIDTH + 1.0)
+}
+
 /// Append world-space line segments that spell `text` at `origin`.
 pub fn append_text_lines(
     text: &str,
