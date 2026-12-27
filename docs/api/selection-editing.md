@@ -76,8 +76,7 @@ The initial selection form edits the six length fields already admitted by
 an inferred named parameter. The review states the actual feature/field/effect.
 No face deletion, arbitrary direct modeling, edge/vertex editing, assembly
 selection editing or interactive sketch manipulation is introduced.
-Authored line/circle/arc overlay bindings are available where the existing
-renderer supports them. Ellipse/cubic overlay strokes remain unimplemented;
+Authored line, circle, arc, ellipse and cubic overlay bindings are available;
 declared native faces support the ellipse example. This adds no sampler,
 NURBS edit, kernel feature, dependency or source schema.
 

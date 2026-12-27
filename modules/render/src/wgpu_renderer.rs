@@ -16,9 +16,9 @@ use crate::selection::{
 use crate::solid::{
     apply_ambient_occlusion, bake_ambient_occlusion, create_depth_texture,
     create_label_line_pipeline, create_line_bind_group, create_line_buffers, create_line_pipeline,
-    create_mesh_buffers, create_solid_pipeline, create_uniform_bind_group, encode_line_pass,
-    encode_sketch_overlay_passes, encode_solid_pass, pack_scene, GpuVertex, SketchOverlayPass,
-    Uniforms, CLEAR_COLOR, EDGE_LINE_COLOR,
+    create_mesh_buffers, create_solid_pipeline, create_surface_line_pipeline,
+    create_uniform_bind_group, encode_line_pass, encode_sketch_overlay_passes, encode_solid_pass,
+    pack_scene, GpuVertex, SketchOverlayPass, Uniforms, CLEAR_COLOR, EDGE_LINE_COLOR,
 };
 
 /// Crease angle (degrees) above which a shared edge is drawn as a feature
@@ -68,6 +68,7 @@ pub struct OffscreenRenderer {
     uniform_layout: wgpu::BindGroupLayout,
     line_pipeline: wgpu::RenderPipeline,
     line_uniform_layout: wgpu::BindGroupLayout,
+    surface_line_pipeline: wgpu::RenderPipeline,
     label_line_pipeline: wgpu::RenderPipeline,
     pick_mesh_pipeline: wgpu::RenderPipeline,
     pick_line_pipeline: wgpu::RenderPipeline,
@@ -108,6 +109,7 @@ impl OffscreenRenderer {
         let color_format = wgpu::TextureFormat::Rgba8Unorm;
         let (pipeline, uniform_layout) = create_solid_pipeline(&device, color_format);
         let (line_pipeline, line_uniform_layout) = create_line_pipeline(&device, color_format);
+        let (surface_line_pipeline, _) = create_surface_line_pipeline(&device, color_format);
         let (label_line_pipeline, _) = create_label_line_pipeline(&device, color_format);
         let (pick_mesh_pipeline, pick_uniform_layout) =
             create_pick_mesh_pipeline(&device, color_format);
@@ -120,6 +122,7 @@ impl OffscreenRenderer {
             uniform_layout,
             line_pipeline,
             line_uniform_layout,
+            surface_line_pipeline,
             label_line_pipeline,
             pick_mesh_pipeline,
             pick_line_pipeline,
@@ -271,7 +274,7 @@ impl OffscreenRenderer {
         );
         encode_line_pass(
             &mut encoder,
-            &self.label_line_pipeline,
+            &self.surface_line_pipeline,
             &edge_bind_group,
             &edge_lines,
             &color_view,
@@ -479,6 +482,49 @@ mod tests {
         assert!(output.non_background_pixels > 0);
         let bytes = std::fs::read(&path).expect("read png");
         assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"));
+    }
+
+    #[test]
+    fn labels_stay_visible_behind_a_solid() {
+        use crate::overlay::OverlayLabel;
+        let scene = RenderScene::from_mesh_set(&MeshSet::box_prism(0.08, 0.02)).expect("scene");
+        let camera = scene.default_camera(1.0);
+        // As far behind the middle of the box as the eye is before it.
+        let eye = camera.eye_position();
+        let position = [0, 1, 2].map(|i| 1.5 * camera.target[i] - 0.5 * eye[i]);
+        let label = OverlayLabel {
+            position,
+            text: "80.0 mm".into(),
+            right: [1.0, 0.0, 0.0],
+            up: [0.0, 1.0, 0.0],
+        };
+        let hidden = crate::overlay::OverlayLine {
+            start: position,
+            end: [position[0] + 0.005, position[1], position[2]],
+            construction: false,
+            sketch_id: None,
+            entity_id: None,
+            entity_kind: None,
+            segment_index: None,
+        };
+        let renderer = OffscreenRenderer::new().expect("renderer");
+        let pixels = |overlay: &SketchOverlay| {
+            let image = renderer
+                .render_scene_image_with_camera(&scene, Some(overlay), 256, 256, &camera)
+                .expect("render");
+            image.rgba
+        };
+        let plain = pixels(&SketchOverlay::default());
+        let line = SketchOverlay {
+            lines: vec![hidden],
+            ..Default::default()
+        };
+        assert!(pixels(&line) == plain, "sketch lines stay behind the solid");
+        let label = SketchOverlay {
+            labels: vec![label],
+            ..Default::default()
+        };
+        assert!(pixels(&label) != plain, "the label is visible");
     }
 
     #[test]
