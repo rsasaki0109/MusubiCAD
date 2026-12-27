@@ -317,6 +317,7 @@ pub fn regenerate_assembly_with_libraries<K: GeometryKernel>(
     let mut walk = RegenWalk {
         stack: Vec::new(),
         libraries,
+        parts: BTreeMap::new(),
     };
     let mut revisions = BTreeMap::new();
     let mut consistent_loader = |path: &Path| {
@@ -359,6 +360,19 @@ pub fn regenerate_assembly_with_libraries<K: GeometryKernel>(
 struct RegenWalk<'a> {
     stack: Vec<AssemblyStackEntry>,
     libraries: Option<&'a LibraryResolver>,
+    /// Parts regenerated so far, before placement (MCAD-P17-058).
+    parts: BTreeMap<PartKey, SharedPart>,
+}
+
+/// What the shape of a placed part depends on: its document, the revision of
+/// that document and the overrides of the instance.
+type PartKey = (PathBuf, String, BTreeMap<String, String>);
+
+/// A regenerated part that instances with the same [`PartKey`] share.
+#[derive(Debug, Clone)]
+struct SharedPart {
+    body: KernelBody,
+    warnings: Vec<opencad_core::ValidationMessage>,
 }
 
 #[derive(Debug, Clone)]
@@ -691,45 +705,67 @@ fn regenerate_instance<K: GeometryKernel>(
                     child_path.display()
                 )));
             }
-            if let Some(entry) = &library {
-                entry.apply_parameter_overrides(
-                    &instance.parameter_overrides,
-                    &mut child.parameters,
-                )?;
-            }
-            child
-                .part
-                .regenerate(
-                    kernel,
-                    registry,
-                    Some(&child.parameters),
-                    Some(&child.semantic_refs),
-                )
-                .map_err(|err| {
-                    let overrides = if instance.parameter_overrides.is_empty() {
-                        String::new()
-                    } else {
-                        format!(
-                            " with overrides {}",
-                            instance
-                                .parameter_overrides
-                                .iter()
-                                .map(|(name, value)| format!("{name}={value}"))
-                                .collect::<Vec<_>>()
-                                .join(", ")
+            let key = (
+                child_path.clone(),
+                revision.clone(),
+                instance.parameter_overrides.clone(),
+            );
+            // Without a revision, two loads need not have given the same part.
+            let shared = walk.parts.get(&key).filter(|_| !revision.is_empty());
+            let SharedPart { body, warnings } = match shared {
+                Some(part) => part.clone(),
+                None => {
+                    if let Some(entry) = &library {
+                        entry.apply_parameter_overrides(
+                            &instance.parameter_overrides,
+                            &mut child.parameters,
+                        )?;
+                    }
+                    child
+                        .part
+                        .regenerate(
+                            kernel,
+                            registry,
+                            Some(&child.parameters),
+                            Some(&child.semantic_refs),
                         )
-                    };
-                    OpenCadError::Other(format!(
-                        "child part '{}' regen failed{overrides}: {err}",
-                        component.id
-                    ))
-                })?;
+                        .map_err(|err| {
+                            let overrides = if instance.parameter_overrides.is_empty() {
+                                String::new()
+                            } else {
+                                format!(
+                                    " with overrides {}",
+                                    instance
+                                        .parameter_overrides
+                                        .iter()
+                                        .map(|(name, value)| format!("{name}={value}"))
+                                        .collect::<Vec<_>>()
+                                        .join(", ")
+                                )
+                            };
+                            OpenCadError::Other(format!(
+                                "child part '{}' regen failed{overrides}: {err}",
+                                component.id
+                            ))
+                        })?;
 
-            let body = child
-                .part
-                .active_body()
-                .ok_or_else(|| OpenCadError::validation("child part has no active solid body"))?
-                .clone();
+                    let body = child
+                        .part
+                        .active_body()
+                        .ok_or_else(|| {
+                            OpenCadError::validation("child part has no active solid body")
+                        })?
+                        .clone();
+                    // The part itself is fine, so a check that fails says nothing.
+                    let warnings = child
+                        .part
+                        .idle_cut_warnings(kernel, &child.semantic_refs)
+                        .unwrap_or_default();
+                    let part = SharedPart { body, warnings };
+                    walk.parts.insert(key, part.clone());
+                    part
+                }
+            };
             leaves.push(ScopedLeaf {
                 instance_path: vec![instance.id.clone()],
                 source_doc: child.doc_id,
@@ -743,11 +779,7 @@ fn regenerate_instance<K: GeometryKernel>(
                     revision: entry.revision.clone(),
                     parameter_overrides: instance.parameter_overrides.clone(),
                 }),
-                // The part itself is fine, so a check that fails says nothing.
-                warnings: child
-                    .part
-                    .idle_cut_warnings(kernel, &child.semantic_refs)
-                    .unwrap_or_default(),
+                warnings,
             });
             body
         }
@@ -1076,6 +1108,65 @@ mod tests {
         assert_eq!(report.successful_instances, 2);
         assert!(report.scene.compound_body.is_some());
         assert!(report.scene.mass.is_some());
+        Ok(())
+    }
+
+    /// MCAD-P17-058: instances share a part only if document, revision and
+    /// overrides are the same.
+    #[test]
+    fn repeated_parts_regenerate_once() -> Result<()> {
+        let component = assembly_component(
+            "component:bracket",
+            "bracket.ocad.d",
+            "doc:bracket_001",
+            ComponentSourceKind::Part,
+        )?;
+        let mut model = empty_assembly(component, one_instance("component:bracket", "instance:0")?);
+        for index in 1..4 {
+            let id = format!("instance:{index}");
+            let mut instance = one_instance("component:bracket", &id)?;
+            instance.placement =
+                Placement::new(RigidTransform::from_translation([index as f64, 0., 0.]));
+            model.instances.push(instance);
+        }
+        let dir = tempdir().expect("tempdir");
+        std::fs::create_dir_all(dir.path().join("bracket.ocad.d")).expect("mkdir");
+
+        // Kernel calls and volume of the whole assembly.
+        let run = |revision: &dyn Fn(usize) -> String| -> Result<(u64, f64)> {
+            let mock = MockGeometryKernel::new();
+            let kernel = opencad_geometry::CountingGeometryKernel::new(&mock);
+            let mut loads = 0;
+            let mut loader = |_path: &Path| {
+                loads += 1;
+                Ok(ResolvedChild::Part(Box::new(child_part())).with_revision(revision(loads)))
+            };
+            let report = regenerate_assembly(
+                &model,
+                &DocumentId::new("doc:assembly_001")?,
+                dir.path(),
+                &kernel,
+                &FeatureRegistry::with_defaults(),
+                &mut loader,
+            )?;
+            assert_eq!(report.successful_instances, 4);
+            let bodies: std::collections::BTreeSet<_> =
+                report.scene.leaves.iter().map(|leaf| leaf.body.0).collect();
+            assert_eq!(bodies.len(), 4, "each instance places its own body");
+            let volume = report.scene.mass.expect("mass").volume_m3;
+            Ok((kernel.call_count(), volume))
+        };
+        let shared = run(&|_| "a".into())?;
+        let changed = run(&|load| format!("r{load}"))?;
+        let one_changed = run(&|load| if load == 4 { "b".into() } else { "a".into() })?;
+        let unknown = run(&|_| String::new())?;
+        // Three regenerations are saved, or two with one other revision.
+        assert_eq!(changed.0, unknown.0);
+        assert!(shared.0 < changed.0);
+        assert_eq!((changed.0 - shared.0) * 2, (changed.0 - one_changed.0) * 3);
+        for other in [changed, one_changed, unknown] {
+            assert!((shared.1 - other.1).abs() <= 1e-15);
+        }
         Ok(())
     }
 
