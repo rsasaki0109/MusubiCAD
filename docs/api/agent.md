@@ -424,13 +424,15 @@ see [Drawing API](drawing.md#semantic-edge-dimensions-mcad-p10-003).
 
 | field | Feature type | Resolved field |
 |---|---|---|
-| `length_expr` | `extrude` | `extent.length` |
+| `length_expr` | `extrude`, `rib` | `extent.length` |
 | `back_length_expr` | `extrude` with a `two_sided` extent | `extent.back_length` |
 | `depth_expr` | `hole` | `depth` |
 | `radius_expr` | `fillet` | `radius` |
 | `distance_expr` | `chamfer` | `distance` |
 | `spacing_expr` | `linear_pattern` | `spacing` |
-| `thickness_expr` | `shell` | `thickness` |
+| `thickness_expr` | `shell`, `rib` | `thickness` |
+| `pitch_expr`, `height_expr` | `helix_sweep` | `pitch_m`, `height_m` |
+| `base_thickness`, `rib_height` | `tapered_rib` | `base_thickness`, `height` |
 | `revolve_angle` | `revolve` | `angle_rad` |
 | `draft_angle` | `draft`, `cylindrical_draft`, `tapered_rib` | `angle` |
 
