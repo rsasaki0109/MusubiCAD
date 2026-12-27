@@ -1,4 +1,5 @@
 //! ADR-117: backend-owned edge choices and verified constant-radius fillets.
+use crate::edge_creation::SharedPart;
 use crate::edge_creation::{self as shared, EdgeChoice, EdgeCreate, EdgeCut, EdgeState};
 pub use crate::edge_creation::{BodyCorner, BodySide, EdgeSelection as FilletSelection};
 use crate::editor::{EditorEvidence, FeatureEditResult};
@@ -112,7 +113,11 @@ pub fn fillet_creation_state_with_kernel<K: GeometryKernel>(
     doc: &OcadDocument,
     kernel: &K,
 ) -> Result<FilletCreationState> {
-    shared::state(CUT, doc, kernel).map(Into::into)
+    form_state(&SharedPart::new(doc, kernel))
+}
+
+pub(crate) fn form_state<K: GeometryKernel>(part: &SharedPart<K>) -> Result<FilletCreationState> {
+    shared::state(CUT, part).map(Into::into)
 }
 
 pub fn inspect_document_fillet_creation(path: &str) -> Result<FilletCreationState> {

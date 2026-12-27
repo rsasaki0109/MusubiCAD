@@ -1,5 +1,7 @@
 //! ADR-125: verified sweeps of a sketched section along a sketched path.
-use crate::edge_creation::{commit, current_body, free_feature_id, publish, regenerated};
+use crate::edge_creation::{
+    commit, current_body, free_feature_id, publish, regenerated, SharedPart,
+};
 use crate::editor::{
     feature_tree, verify_editor_document_native, EditorEvidence, FeatureEditResult,
 };
@@ -178,8 +180,12 @@ pub fn sweep_creation_state_with_kernel<K: GeometryKernel>(
     doc: &OcadDocument,
     kernel: &K,
 ) -> Result<SweepCreationState> {
-    let model = regenerated(doc, kernel)?;
-    state(doc, &model, &choices(doc, &model))
+    form_state(&SharedPart::new(doc, kernel))
+}
+
+pub(crate) fn form_state<K: GeometryKernel>(part: &SharedPart<K>) -> Result<SweepCreationState> {
+    let model = part.model()?;
+    state(part.doc, model, &choices(part.doc, model))
 }
 
 pub fn inspect_document_sweep_creation(path: &str) -> Result<SweepCreationState> {

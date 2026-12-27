@@ -54,9 +54,9 @@ fn every_ui_model_command_has_a_tauri_handler_and_cli_or_agent_route() {
             "opencad.apply_library_override",
         ),
         (
-            "inspect_hole_creation_cmd",
-            "inspect_hole_creation_cmd",
-            "opencad.inspect_hole_creation",
+            "inspect_creation_forms_cmd",
+            "inspect_creation_forms_cmd",
+            "opencad.inspect_creation_forms",
         ),
         (
             "plan_hole_create_cmd",
@@ -69,11 +69,6 @@ fn every_ui_model_command_has_a_tauri_handler_and_cli_or_agent_route() {
             "opencad.apply_hole_create",
         ),
         (
-            "inspect_revolve_creation_cmd",
-            "inspect_revolve_creation_cmd",
-            "opencad.inspect_revolve_creation",
-        ),
-        (
             "plan_revolve_create_cmd",
             "plan_revolve_create_cmd",
             "opencad.plan_revolve_create",
@@ -84,11 +79,6 @@ fn every_ui_model_command_has_a_tauri_handler_and_cli_or_agent_route() {
             "opencad.apply_revolve_create",
         ),
         (
-            "inspect_fillet_creation_cmd",
-            "inspect_fillet_creation_cmd",
-            "opencad.inspect_fillet_creation",
-        ),
-        (
             "plan_fillet_create_cmd",
             "plan_fillet_create_cmd",
             "opencad.plan_fillet_create",
@@ -97,11 +87,6 @@ fn every_ui_model_command_has_a_tauri_handler_and_cli_or_agent_route() {
             "apply_fillet_create_cmd",
             "apply_fillet_create_cmd",
             "opencad.apply_fillet_create",
-        ),
-        (
-            "inspect_chamfer_creation_cmd",
-            "inspect_chamfer_creation_cmd",
-            "opencad.inspect_chamfer_creation",
         ),
         (
             "plan_chamfer_create_cmd",

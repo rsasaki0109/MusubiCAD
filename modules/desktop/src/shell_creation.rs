@@ -1,7 +1,7 @@
 //! ADR-120: backend-owned open faces and verified shells of plain boxes.
 use crate::edge_creation::{
     commit, corner_bounds, current_body, free_feature_id, positive_length, publish, reference,
-    regenerated, POSITION_TOLERANCE_M,
+    regenerated, SharedPart, POSITION_TOLERANCE_M,
 };
 pub use crate::edge_creation::{BodyCorner, BodySide};
 use crate::editor::{
@@ -251,9 +251,12 @@ pub fn shell_creation_state_with_kernel<K: GeometryKernel>(
     doc: &OcadDocument,
     kernel: &K,
 ) -> Result<ShellCreationState> {
-    let mut state = empty_state(doc)?;
-    let model = regenerated(doc, kernel)?;
-    if let Some(found) = admitted(doc, &model, kernel)? {
+    form_state(&SharedPart::new(doc, kernel))
+}
+
+pub(crate) fn form_state<K: GeometryKernel>(part: &SharedPart<K>) -> Result<ShellCreationState> {
+    let mut state = empty_state(part.doc)?;
+    if let Some(found) = admitted(part.doc, part.model()?, part.kernel)? {
         state.body = Some(found.body);
         state.faces = found.faces;
     }

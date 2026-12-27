@@ -194,6 +194,7 @@ pub fn handle_agent_request_with_plugins(
             handle_selection_editor(request)
         }
         "opencad.inspect_selection_frame" => handle_inspect_selection_frame(request),
+        "opencad.inspect_creation_forms" => handle_creation_forms(request),
         "opencad.inspect_hole_creation"
         | "opencad.plan_hole_create"
         | "opencad.apply_hole_create" => handle_hole_creation(request),
@@ -1777,6 +1778,26 @@ fn handle_shell_creation(request: &JsonRpcRequest) -> JsonRpcResponse {
                 &p.path, &create, p.history,
             )?)?)
         }
+    })();
+    match result {
+        Ok(value) => JsonRpcResponse::success(request.id.clone(), value),
+        Err(error) => JsonRpcResponse::error(
+            request.id.clone(),
+            JsonRpcError::application_error(error.to_string()),
+        ),
+    }
+}
+
+fn handle_creation_forms(request: &JsonRpcRequest) -> JsonRpcResponse {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Params {
+        path: String,
+    }
+    let result = (|| -> opencad_core::Result<Value> {
+        let p: Params = serde_json::from_value(request.params.clone())?;
+        let forms = opencad_desktop::creation_forms::inspect_document_creation_forms(&p.path)?;
+        Ok(serde_json::to_value(forms)?)
     })();
     match result {
         Ok(value) => JsonRpcResponse::success(request.id.clone(), value),

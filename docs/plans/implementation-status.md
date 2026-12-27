@@ -11,7 +11,8 @@ are defined in the [canonical roadmap](roadmap.md).
 | Area | Status | Current evidence | Remaining work |
 |---|---|---|---|
 | README hero gallery (MCAD-P15-010) | Implemented; complete upon qualifying main merge | Ten new 600 × 400 looping native CLI GIFs (5,892,465 bytes combined), opening two-column gallery with source links and early Install navigation; reproducible generator and source/output hash, command, frame and timing manifest | Existing rendering/features only; no new CAD or host evidence and no maturity increment |
-| Build an edited part once (MCAD-P17-069) | Implemented; complete upon qualifying main merge | Kernel calls counted; plans of 411 edits identical to the previous build; ADR-149 | Creation forms still rebuild the part after each edit |
+| Fill the creation forms from one build (MCAD-P17-070) | Implemented; complete upon qualifying main merge | Forms of 84 example documents identical to the separate requests; ADR-150 | Preview, warnings and offset plane form still build the part; the trial chamfer never finishes on some parts |
+| Build an edited part once (MCAD-P17-069) | Complete: PR #245 | Kernel calls counted; plans of 411 edits identical to the previous build; ADR-149 | Creation forms still rebuild the part after each edit |
 | Edit rib and helix sizes (MCAD-P17-068) | Complete: PR #244 | Volumes of ribs, tapered ribs and coils after each change; wrong units and sizes refused | These features still have no creation form in the app |
 | Edit revolve and draft angles (MCAD-P17-067) | Complete: PR #243 | Exact volumes of partial and full turns and of drafts leaning in and out; wrong units and ranges refused | Tapered ribs follow in MCAD-P17-068 |
 | Change the count of a pattern (MCAD-P17-066) | Complete: PR #242 | Rows and rings with exact volumes and centres; copies that miss, meet or cross an edge refused | The count is a number, not an expression |

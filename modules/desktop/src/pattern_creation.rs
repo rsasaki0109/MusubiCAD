@@ -1,6 +1,6 @@
 //! ADR-122: verified linear and circular patterns of a separate solid.
 use crate::edge_creation::{
-    commit, corner_bounds, free_feature_id, positive_length, publish, regenerated,
+    commit, corner_bounds, free_feature_id, positive_length, publish, regenerated, SharedPart,
 };
 use crate::editor::{
     feature_tree, verified, verify_editor_document_native, EditorEvidence, FeatureEditResult,
@@ -217,8 +217,12 @@ pub fn pattern_creation_state_with_kernel<K: GeometryKernel>(
     doc: &OcadDocument,
     kernel: &K,
 ) -> Result<PatternCreationState> {
-    let mut state = empty_state(doc)?;
-    state.choices = choices(doc, &regenerated(doc, kernel)?, kernel)?;
+    form_state(&SharedPart::new(doc, kernel))
+}
+
+pub(crate) fn form_state<K: GeometryKernel>(part: &SharedPart<K>) -> Result<PatternCreationState> {
+    let mut state = empty_state(part.doc)?;
+    state.choices = choices(part.doc, part.model()?, part.kernel)?;
     Ok(state)
 }
 

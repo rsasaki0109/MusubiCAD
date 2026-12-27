@@ -724,7 +724,7 @@ async function loadDocument(path, options = {}) {
 
   // A document that no longer regenerates has no preview, but its info,
   // parameters, and regeneration inspection still load so it can be repaired.
-  const [inspectResult, previewResult, regenerationResult, parametersResult, featuresResult, sketchesResult, sketchCreationResult, holesResult, revolvesResult, filletsResult, chamfersResult, shellsResult, patternsResult, loftsResult, planesResult, sweepsResult, librariesResult, warningsResult] =
+  const [inspectResult, previewResult, regenerationResult, parametersResult, featuresResult, sketchesResult, sketchCreationResult, formsResult, planesResult, librariesResult, warningsResult] =
     await Promise.allSettled([
       invoke("inspect_document_cmd", { path }),
       invoke("preview_document_cmd", { path }),
@@ -735,15 +735,8 @@ async function loadDocument(path, options = {}) {
       invoke("list_document_features_cmd", { path }),
       invoke("inspect_sketches_cmd", { path }),
       invoke("inspect_sketch_creation_cmd", { path }),
-      invoke("inspect_hole_creation_cmd", { path }),
-      invoke("inspect_revolve_creation_cmd", { path }),
-      invoke("inspect_fillet_creation_cmd", { path }),
-      invoke("inspect_chamfer_creation_cmd", { path }),
-      invoke("inspect_shell_creation_cmd", { path }),
-      invoke("inspect_pattern_creation_cmd", { path }),
-      invoke("inspect_loft_creation_cmd", { path }),
+      invoke("inspect_creation_forms_cmd", { path }),
       invoke("inspect_plane_creation_cmd", { path }),
-      invoke("inspect_sweep_creation_cmd", { path }),
       invoke("inspect_libraries_cmd", { path }),
       invoke("list_document_warnings_cmd", { path }),
     ]);
@@ -754,15 +747,17 @@ async function loadDocument(path, options = {}) {
     throw inspectResult.reason;
   }
   const inspect = inspectResult.value;
-  holeControls.render(holesResult.status === "fulfilled" && holesResult.value.document_id === inspect.id ? holesResult.value : null);
-  revolveControls.render(revolvesResult.status === "fulfilled" && revolvesResult.value.document_id === inspect.id ? revolvesResult.value : null);
-  filletControls.render(filletsResult.status === "fulfilled" && filletsResult.value.document_id === inspect.id ? filletsResult.value : null);
-  chamferControls.render(chamfersResult.status === "fulfilled" && chamfersResult.value.document_id === inspect.id ? chamfersResult.value : null);
-  shellControls.render(shellsResult.status === "fulfilled" && shellsResult.value.document_id === inspect.id ? shellsResult.value : null);
-  patternControls.render(patternsResult.status === "fulfilled" && patternsResult.value.document_id === inspect.id ? patternsResult.value : null);
-  loftControls.render(loftsResult.status === "fulfilled" && loftsResult.value.document_id === inspect.id ? loftsResult.value : null);
+  const forms = formsResult.status === "fulfilled" ? formsResult.value : {};
+  const form = state => state?.document_id === inspect.id ? state : null;
+  holeControls.render(form(forms.hole));
+  revolveControls.render(form(forms.revolve));
+  filletControls.render(form(forms.fillet));
+  chamferControls.render(form(forms.chamfer));
+  shellControls.render(form(forms.shell));
+  patternControls.render(form(forms.pattern));
+  loftControls.render(form(forms.loft));
   planeControls.render(planesResult.status === "fulfilled" && planesResult.value.document_id === inspect.id ? planesResult.value : null);
-  sweepControls.render(sweepsResult.status === "fulfilled" && sweepsResult.value.document_id === inspect.id ? sweepsResult.value : null);
+  sweepControls.render(form(forms.sweep));
   renderSketchCreation(sketchCreationResult.status === "fulfilled" && sketchCreationResult.value.document_id === inspect.id ? sketchCreationResult.value : null);
   // Part and drawing documents are refused by the backend, which hides the panel.
   libraryControls.render(librariesResult.status === "fulfilled" ? librariesResult.value : null, path, loadSequence);

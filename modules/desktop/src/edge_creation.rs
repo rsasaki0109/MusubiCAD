@@ -19,6 +19,7 @@ use opencad_geometry::{
     TopoRefKind,
 };
 use serde::{Deserialize, Serialize};
+use std::cell::OnceCell;
 use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 
 /// An edge or face must reach the outer side of the body within this distance.
@@ -264,6 +265,38 @@ pub(crate) fn regenerated<K: GeometryKernel>(doc: &OcadDocument, kernel: &K) -> 
         Some(&doc.semantic_refs),
     )?;
     Ok(model)
+}
+
+/// A document whose part is built when something first asks for it, and then
+/// shared by everything that reads the same document in one request.
+pub(crate) struct SharedPart<'a, K: GeometryKernel> {
+    pub doc: &'a OcadDocument,
+    pub kernel: &'a K,
+    built: OnceCell<std::result::Result<PartModel, String>>,
+}
+
+impl<'a, K: GeometryKernel> SharedPart<'a, K> {
+    pub fn new(doc: &'a OcadDocument, kernel: &'a K) -> Self {
+        Self {
+            doc,
+            kernel,
+            built: OnceCell::new(),
+        }
+    }
+
+    pub fn model(&self) -> Result<&PartModel> {
+        let mut failure = None;
+        let built = self.built.get_or_init(|| {
+            regenerated(self.doc, self.kernel).map_err(|error| {
+                let text = error.to_string();
+                failure = Some(error);
+                text
+            })
+        });
+        built
+            .as_ref()
+            .map_err(|text| failure.unwrap_or_else(|| OpenCadError::Other(text.clone())))
+    }
 }
 
 /// Exact material removed along right-angled convex edges, with its first
@@ -569,15 +602,12 @@ fn empty_state(cut: EdgeCut, doc: &OcadDocument) -> Result<EdgeState> {
     })
 }
 
-pub(crate) fn state<K: GeometryKernel>(
-    cut: EdgeCut,
-    doc: &OcadDocument,
-    kernel: &K,
-) -> Result<EdgeState> {
+pub(crate) fn state<K: GeometryKernel>(cut: EdgeCut, part: &SharedPart<K>) -> Result<EdgeState> {
+    let (doc, kernel) = (part.doc, part.kernel);
     let mut state = empty_state(cut, doc)?;
-    let model = regenerated(doc, kernel)?;
-    if let Some((target, body)) = current_body(doc, &model) {
-        state.choices = admitted(cut, &model, &target, &body, kernel, &every_selection())?
+    let model = part.model()?;
+    if let Some((target, body)) = current_body(doc, model) {
+        state.choices = admitted(cut, model, &target, &body, kernel, &every_selection())?
             .into_iter()
             .map(|item| item.choice)
             .collect();
