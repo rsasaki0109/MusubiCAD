@@ -1,10 +1,10 @@
-//! MCAD-P17-052: cuts whose tool does not reach the body they cut.
+//! MCAD-P17-052/054: cuts, and copies in cut patterns, that do not reach their body.
 
 use opencad_core::{Result, ValidationMessage};
 use opencad_geometry::{BooleanOp, ExtrudeOperation, GeometryKernel, RevolveOperation};
 
 use crate::feature::FeatureDefinition;
-use crate::pattern::PatternOperation;
+use crate::pattern::{normalize_direction, PatternOperation};
 use crate::regenerate::PartModel;
 
 /// Largest share of the volume that counts as nothing: rounding of the kernel's
@@ -64,7 +64,8 @@ fn cut_target(definition: &FeatureDefinition) -> Option<&str> {
 }
 
 impl PartModel {
-    /// One warning for each active cut that leaves its body as it was.
+    /// One warning for each active cut that leaves its body as it was, and for
+    /// each cut pattern of which some copies do.
     ///
     /// Reads the outputs of a finished regeneration; features without one are
     /// left out.
@@ -88,7 +89,35 @@ impl PartModel {
             let (Some(before), Some(after)) = (volume(target)?, volume(id)?) else {
                 continue;
             };
-            if (before - after).abs() <= NOTHING * before.abs() {
+            let nothing = NOTHING * before.abs();
+            let missed = if (before - after).abs() <= nothing {
+                Vec::new()
+            } else {
+                self.missed_copies(kernel, &node.definition, target, nothing)?
+            };
+            if !missed.is_empty() {
+                let (copies, verb, they) = match missed.as_slice() {
+                    [one] => (format!("copy {one}"), "removes", "it does"),
+                    many => {
+                        let numbers: Vec<_> = many.iter().map(u32::to_string).collect();
+                        (
+                            format!("copies {}", numbers.join(", ")),
+                            "remove",
+                            "they do",
+                        )
+                    }
+                };
+                warnings.push(
+                    ValidationMessage::warning(
+                        "copy_removes_nothing",
+                        format!(
+                            "{copies} of pattern '{id}' {verb} nothing from '{target}': {they} not reach that body; check the count, spacing and position (copy 1 is the original)"
+                        ),
+                    )
+                    .with_target(id.clone()),
+                );
+            }
+            if (before - after).abs() <= nothing {
                 warnings.push(
                     ValidationMessage::warning(
                         "cut_removes_nothing",
@@ -101,6 +130,52 @@ impl PartModel {
             }
         }
         Ok(warnings)
+    }
+
+    /// Numbers of the copies, from 1 for the original, that do not touch `target`.
+    fn missed_copies<K: GeometryKernel>(
+        &self,
+        kernel: &K,
+        definition: &FeatureDefinition,
+        target: &str,
+        nothing: f64,
+    ) -> Result<Vec<u32>> {
+        let body = |id: &str| self.outputs.get(id).and_then(|o| o.body.as_ref());
+        let (source, count) = match definition {
+            FeatureDefinition::LinearPattern(def) => (&def.source_feature, def.count),
+            FeatureDefinition::CircularPattern(def) => (&def.source_feature, def.count),
+            // A plane taken from a face is known only while regeneration runs, so
+            // the mirrored copy is left out then.
+            FeatureDefinition::MirrorPattern(def) => (
+                &def.source_feature,
+                if def.plane_face_ref.is_none() { 2 } else { 1 },
+            ),
+            _ => return Ok(Vec::new()),
+        };
+        let (Some(target), Some(source)) = (body(target), body(source)) else {
+            return Ok(Vec::new());
+        };
+        let mut missed = Vec::new();
+        for index in 0..count {
+            let copy = match definition {
+                _ if index == 0 => source.clone(),
+                FeatureDefinition::LinearPattern(def) => {
+                    def.copy_at(kernel, source.clone(), index)?
+                }
+                FeatureDefinition::CircularPattern(def) => {
+                    def.copy_at(kernel, source.clone(), index)?
+                }
+                FeatureDefinition::MirrorPattern(def) => {
+                    let normal = normalize_direction(def.plane_normal_m)?;
+                    kernel.mirror_body(source.clone(), def.plane_origin_m, normal)?
+                }
+                _ => break,
+            };
+            if kernel.intersection_volume(target, &copy)? <= nothing {
+                missed.push(index + 1);
+            }
+        }
+        Ok(missed)
     }
 
     /// Whether any active feature takes material away.
