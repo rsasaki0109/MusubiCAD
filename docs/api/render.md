@@ -8,7 +8,10 @@ its share of a turn; its first and last points are the sketch points at its
 ends. Each `OverlayLine` names its `sketch_id`, `entity_id` and `entity_kind` (`line`,
 `circle`, `arc`, `ellipse` or `cubic_bezier`). A `radius` or `diameter` label stands inside its circle or arc.
 Labels face the camera and are 3% of the part's bounding box diagonal high, and
-they and their dimension lines stay visible in front of the solid. The segments are for display only.
+they and their dimension lines stay visible in front of the solid. Labels that would
+overlap in the current view are moved to the nearest free spot, dimensions before
+symbols; a line ties a label to its place if it moved more than one and a half rows.
+Only drawing changes: `OverlayLabel.position` stays the place in the sketch. The segments are for display only.
 
 ## Presentation overlays
 
