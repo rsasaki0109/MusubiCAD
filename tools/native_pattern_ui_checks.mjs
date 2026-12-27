@@ -54,6 +54,20 @@ export async function checkNativePattern({evaluate,until,source,logicalSource,pa
   await checkCreated('circular_pattern',{axis_direction_m:[0,0,1],count:4,operation:'union'});
   checks.push('native Create appends one live row or ring and supports canonical Undo/Redo');
 
+  // A made row of 7 mm steps: 3 holes, then 5, then too many for the plate.
+  await choose({spacing:'7 mm',count:'3'});await review();const three=await create();
+  const row=`document.querySelector('[data-feature-id="feature:pattern_1"]')`;
+  const setCount=value=>evaluate(`(()=>{const e=${row}.querySelector('[data-count]');e.value=${JSON.stringify(value)};e.dispatchEvent(new Event("input",{bubbles:true}));e.closest('label').nextElementSibling.click();})()`);
+  assert.equal(await evaluate(`${row}.querySelector('[data-count]').value`),'3');
+  await setCount('5');await until('!featureBusy && !document.getElementById("feature-review").hidden','Count review');assert.deepEqual(logicalSource(),three);
+  assert.match(await text('feature-effect'),new RegExp(`5 copies, the original included\\. Result: ${(19200-5*72*Math.PI).toFixed(3).replace('.','\\.')} mm³`));
+  await evaluate('setStatus("applying");document.getElementById("feature-apply").click()');
+  await until('!featureBusy && !documentMutationBusy && document.getElementById("status").textContent==="Applied verified feature edit."','Count apply');
+  const five=logicalSource();assert.equal(five['features.json'].feature_nodes.find(n=>n.id==='feature:pattern_1').definition.count,5);
+  for(const wrong of ['8','2.5','1']){await evaluate('setStatus("ready")');await setCount(wrong);await until('!featureBusy && document.getElementById("status").textContent.startsWith("Edit refused:")','Count refusal');assert(await hidden('feature-review'));assert.deepEqual(logicalSource(),five);}
+  await history('undo');assert.deepEqual(logicalSource(),three);await history('undo');assert.deepEqual(logicalSource(),initial);
+  checks.push('a made row changes its number of copies in the feature tree, refuses copies off the plate, and Undo restores it');
+
   for(const bad of [{spacing:'20'},{spacing:'20 deg'},{spacing:'0 mm'},{spacing:'5 mm'},{spacing:'100 mm'},{count:'3'},{layout:'circular',count:'16'}]) {
     await choose(bad);const before=await stable();
     await evaluate(`${$('pattern-form')}.requestSubmit()`);await until('!patternControls.busy() && document.getElementById("status").textContent.startsWith("Pattern refused:")','Native pattern refusal');

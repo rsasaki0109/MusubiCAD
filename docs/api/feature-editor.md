@@ -71,6 +71,16 @@ or cut) stay. It also works on holes and standard holes without a seat, which ta
 ([ADR-148](../adr/ADR-148-change-the-depth-of-a-hole.md)). A join or cut that would no longer change its body is refused.
 
 ```json
+{"operation":"set_count","id":"feature:pattern_1","count":5}
+```
+
+`set_count` changes how many copies a linear or circular pattern has, from 2 to 64
+with the original. `list_features` returns the current `count`. A ring spreads its
+copies evenly over the full turn again. Every copy must change the body. If the copies
+changed equal volumes before, they must still do so, as in
+[pattern creation](pattern-creation.md); otherwise a copy meets another one or an edge.
+
+```json
 {"operation":"move","id":"feature:second","position":{"before":"feature:cubic_body"}}
 ```
 
@@ -100,7 +110,8 @@ or network collaboration is introduced.
 - Editing: extrusion length, direction and extent; hole/standard-hole depth;
   counterbore and countersink `bore_depth`, `seat_diameter`, and `seat_depth` or
   `seat_included_angle` (an angle); fillet
-  radius; chamfer distance; linear pattern spacing; shell thickness. Fields with
+  radius; chamfer distance; linear pattern spacing and the count of
+  linear and circular patterns; shell thickness. Fields with
   stored numbers show an explicit mm or deg expression. Other definitions remain visible
   but do not expose inferred editing forms. No delete/rename/general feature
   definition editor or sketch drawing is included.

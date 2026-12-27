@@ -269,7 +269,7 @@ use opencad_geometry::{GeometryKernel, KernelBody};
 
 impl CircularPatternFeature {
     /// Copy `index` of `source`; 0 is the original place.
-    pub(crate) fn copy_at(
+    pub fn copy_at(
         &self,
         kernel: &dyn GeometryKernel,
         source: KernelBody,
@@ -283,7 +283,7 @@ impl CircularPatternFeature {
 
 impl LinearPatternFeature {
     /// Copy `index` of `source`; 0 is the original place.
-    pub(crate) fn copy_at(
+    pub fn copy_at(
         &self,
         kernel: &dyn GeometryKernel,
         source: KernelBody,

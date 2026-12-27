@@ -102,6 +102,21 @@ def exercise(binary, root, case):
             graded = mcp_eval.check(task, doc, regen.stdout, binary, root)
             assert graded == (True, []), graded
             assert not mcp_eval.check(task, doc, regen.stdout)[0]
+        # MCAD-P17-066: change the count of the made pattern.
+        tree = parity('list_features', {})
+        assert next(r for r in tree['rows'] if r['id'] == 'feature:pattern_1')['count'] == case['count']
+
+        def recount(count):
+            return {'revision': tree['revision'], 'edit': {'operation': 'set_count', 'id': 'feature:pattern_1', 'count': count}}
+        # A third copy of the row of two would cross the plate edge.
+        for count in [1, 65, 2.5, -2] + ([3] if case['count'] == 2 else []):
+            mcp.tool('apply_feature_edit', {'path': str(doc), **recount(count)}, error=True)
+            assert digest(doc) == saved, count
+        if case['count'] > 2:
+            fewer = {**case, 'count': case['count'] - 1}
+            parity('apply_feature_edit', recount(fewer['count']))
+            mcp.tool('export_document', {'path': str(doc), 'output': str(stl)})
+            assert placed_problems(stl.read_bytes(), fewer) == [], fewer
         return {**case, 'mcp_requests': mcp.count, 'agent_requests': agent.count}
     finally:
         mcp.close()
