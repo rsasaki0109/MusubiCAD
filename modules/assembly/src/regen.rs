@@ -744,7 +744,10 @@ fn regenerate_instance<K: GeometryKernel>(
                     parameter_overrides: instance.parameter_overrides.clone(),
                 }),
                 // The part itself is fine, so a check that fails says nothing.
-                warnings: child.part.idle_cut_warnings(kernel).unwrap_or_default(),
+                warnings: child
+                    .part
+                    .idle_cut_warnings(kernel, &child.semantic_refs)
+                    .unwrap_or_default(),
             });
             body
         }

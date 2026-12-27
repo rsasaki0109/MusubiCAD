@@ -1,11 +1,12 @@
-//! MCAD-P17-052/054: cuts, and copies in cut patterns, that do not reach their body.
+//! MCAD-P17-052/054/056: cuts, and copies in cut patterns, that do not reach their body.
 
 use opencad_core::{Result, ValidationMessage};
-use opencad_geometry::{BooleanOp, ExtrudeOperation, GeometryKernel, RevolveOperation};
+use opencad_geometry::{BooleanOp, ExtrudeOperation, GeometryKernel, RevolveOperation, TopoRef};
 
 use crate::feature::FeatureDefinition;
 use crate::pattern::{normalize_direction, PatternOperation};
-use crate::regenerate::PartModel;
+use crate::regenerate::{PartModel, RegenSession};
+use crate::topo_resolve::plane_for_face_ref;
 
 /// Largest share of the volume that counts as nothing: rounding of the kernel's
 /// volume integrals, 0.1 mm³ for a body of 1 m³.
@@ -68,10 +69,12 @@ impl PartModel {
     /// each cut pattern of which some copies do.
     ///
     /// Reads the outputs of a finished regeneration; features without one are
-    /// left out.
+    /// left out. `semantic_refs` are those of the regeneration: they give the
+    /// plane of a copy mirrored at a face.
     pub fn idle_cut_warnings<K: GeometryKernel>(
         &self,
         kernel: &K,
+        semantic_refs: &[TopoRef],
     ) -> Result<Vec<ValidationMessage>> {
         let volume = |id: &str| -> Result<Option<f64>> {
             let body = self.outputs.get(id).and_then(|o| o.body.as_ref());
@@ -93,7 +96,7 @@ impl PartModel {
             let missed = if (before - after).abs() <= nothing {
                 Vec::new()
             } else {
-                self.missed_copies(kernel, &node.definition, target, nothing)?
+                self.missed_copies(kernel, semantic_refs, &node.definition, target, nothing)?
             };
             if !missed.is_empty() {
                 let (copies, verb, they) = match missed.as_slice() {
@@ -136,6 +139,7 @@ impl PartModel {
     fn missed_copies<K: GeometryKernel>(
         &self,
         kernel: &K,
+        semantic_refs: &[TopoRef],
         definition: &FeatureDefinition,
         target: &str,
         nothing: f64,
@@ -144,12 +148,7 @@ impl PartModel {
         let (source, count) = match definition {
             FeatureDefinition::LinearPattern(def) => (&def.source_feature, def.count),
             FeatureDefinition::CircularPattern(def) => (&def.source_feature, def.count),
-            // A plane taken from a face is known only while regeneration runs, so
-            // the mirrored copy is left out then.
-            FeatureDefinition::MirrorPattern(def) => (
-                &def.source_feature,
-                if def.plane_face_ref.is_none() { 2 } else { 1 },
-            ),
+            FeatureDefinition::MirrorPattern(def) => (&def.source_feature, 2),
             _ => return Ok(Vec::new()),
         };
         let (Some(target), Some(source)) = (body(target), body(source)) else {
@@ -166,8 +165,16 @@ impl PartModel {
                     def.copy_at(kernel, source.clone(), index)?
                 }
                 FeatureDefinition::MirrorPattern(def) => {
-                    let normal = normalize_direction(def.plane_normal_m)?;
-                    kernel.mirror_body(source.clone(), def.plane_origin_m, normal)?
+                    let (origin, normal) = match &def.plane_face_ref {
+                        // The face belongs to the body of its creator, which is
+                        // still there, so this is the plane the pattern used.
+                        Some(face) => match self.face_plane(kernel, semantic_refs, face) {
+                            Ok(plane) => plane,
+                            Err(_) => break,
+                        },
+                        None => (def.plane_origin_m, normalize_direction(def.plane_normal_m)?),
+                    };
+                    kernel.mirror_body(source.clone(), origin, normal)?
                 }
                 _ => break,
             };
@@ -176,6 +183,27 @@ impl PartModel {
             }
         }
         Ok(missed)
+    }
+
+    /// Plane of a face reference on the outputs of a finished regeneration.
+    fn face_plane<K: GeometryKernel>(
+        &self,
+        kernel: &K,
+        semantic_refs: &[TopoRef],
+        face_ref: &str,
+    ) -> Result<([f64; 3], [f64; 3])> {
+        let session = RegenSession {
+            kernel,
+            nodes: &self.nodes,
+            sketches: &self.sketches,
+            outputs: &self.outputs,
+            semantic_refs,
+            face_history: &[],
+            face_discoveries: &[],
+            edge_discoveries: &[],
+            attachments: &self.attachments,
+        };
+        plane_for_face_ref(&session, face_ref)
     }
 
     /// Whether any active feature takes material away.

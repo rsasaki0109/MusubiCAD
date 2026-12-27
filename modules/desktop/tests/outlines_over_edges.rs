@@ -163,6 +163,11 @@ fn a_cut_that_misses_the_body_warns() {
 /// The plate with a cut pattern of a disc of 4 mm radius at `x`, 20 mm.
 fn punched(x: f64, mut pattern: Value) -> OcadDocument {
     let mut doc = plate(circle(x, 20., 4.), "cut");
+    doc.semantic_refs.push(opencad_geometry::TopoRef::face(
+        opencad_core::TopoRefId::new("ref:face:right").unwrap(),
+        "feature:plate",
+        "+x",
+    ));
     let tool = doc
         .feature_nodes
         .iter_mut()
@@ -219,6 +224,23 @@ fn copies_that_miss_the_body_are_named() {
         if let Some(wanted) = wanted {
             assert_eq!(found[0].code, "copy_removes_nothing");
             assert_eq!(found[0].target_id.as_deref(), Some("feature:row"));
+            assert!(found[0].message.starts_with(wanted), "{found:?}");
+        }
+    }
+    // MCAD-P17-056: a face of a part gives the same plane. The plate is at x = 0 to
+    // 60 mm, so its right side is the plane above.
+    let at_face = json!({"type": "mirror_pattern", "plane_origin_m": [0., 0., 0.],
+        "plane_normal_m": [0., 0., 1.], "plane_face_ref": "ref:face:right"});
+    for (x, wanted) in [
+        (57., None),
+        (50., Some("copy 2 of pattern")),
+        (70., Some("copy 1 of pattern")),
+    ] {
+        let doc = punched(x, at_face.clone());
+        let found = inspect_ocad_regeneration(&doc).unwrap().warnings;
+        assert_eq!(found.len(), usize::from(wanted.is_some()), "{found:?}");
+        if let Some(wanted) = wanted {
+            assert_eq!(found[0].code, "copy_removes_nothing");
             assert!(found[0].message.starts_with(wanted), "{found:?}");
         }
     }

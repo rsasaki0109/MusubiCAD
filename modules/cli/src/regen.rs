@@ -490,7 +490,7 @@ pub fn regenerate_part(
         let kernel_name = OcctGeometryKernel::occt_version().to_string();
         let report = model.regenerate(&kernel, &registry, parameters, semantic_refs)?;
         let (volume_m3, mass_kg) = mass_for_active_body(model, &kernel);
-        let warnings = model.idle_cut_warnings(&kernel)?;
+        let warnings = model.idle_cut_warnings(&kernel, semantic_refs.unwrap_or(&[]))?;
         Ok(RegenSummary {
             assembly_leaves: Vec::new(),
             kernel: kernel_name,
