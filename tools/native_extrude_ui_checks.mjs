@@ -103,6 +103,26 @@ export async function checkNativeExtrude({evaluate,until,source,logicalSource,pa
   await turn('');await change('feature-mode','new_body');await history('undo');assert.deepEqual(logicalSource(),tall);await history('undo');assert.deepEqual(logicalSource(),block);
   checks.push('native extrude cuts through all to both sides of its plane');
 
+  // Change a made extrusion from its row in the tree.
+  const row=`document.querySelector('[data-feature-id="feature:extrude_1"] .extent-row')`;
+  const field=(name,value)=>evaluate(`(()=>{const e=${row}.${name};e.type==="checkbox"?e.checked=${JSON.stringify(value)}:e.value=${JSON.stringify(value)};e.dispatchEvent(new Event("input",{bubbles:true}))})()`);
+  const press=async()=>{await evaluate(`${row}.querySelector('button').click()`);await until('!featureBusy && !document.getElementById("feature-review").hidden','Extent review');return evaluate(`${$('feature-effect')}.textContent`);};
+  const other=`querySelector('[data-extent="back_length_expr"]')`;
+  assert.match(await evaluate(`${row}.textContent`),/Direction and extent: length mid_height/);
+  assert(await evaluate(`${row}.${other}.parentElement.hidden`));
+  assert.match(await press(),/length mid_height\. Result: no source change/);
+  await field("querySelector('select')",'two_sided');assert(await hidden());await field(other,'4 mm');
+  assert.match(await press(),/length mid_height and 4 mm the other way\. Result: 22800\.000 mm³/);
+  const both=await apply();
+  assert.deepEqual(both['features.json'].feature_nodes.find(n=>n.id==='feature:extrude_1').definition.extent.back_length,{value_si:0.004});
+  assert.match(await evaluate(`${row}.textContent`),/length mid_height and 4 mm the other way/);
+  await field(`querySelector('[data-extent="through_all"]')`,true);assert(await evaluate(`${row}.querySelector('[data-extent="length_expr"]').disabled`));
+  await evaluate(`${row}.querySelector('button').click()`);
+  await until('!featureBusy && document.getElementById("status").textContent.startsWith("Edit refused:")','Extent refusal');
+  assert.match(await evaluate(`${$('status')}.textContent`),/through_all is for a cut/);assert.deepEqual(logicalSource(),both);
+  await evaluate('setStatus("ready")');await history('undo');assert.deepEqual(logicalSource(),block);
+  checks.push('a made extrusion can change its direction and extent, and refuses what its result does not allow');
+
   await fill('block_mid','10 mm','join','Boss');await review();await change('feature-mode','cut');assert(await hidden());
   await fill('block_mid','10 mm','join','Boss');await change('feature-id','feature:boss');await review();
   await evaluate(`${$('feature-cancel')}.click()`);assert(await hidden());assert.deepEqual(logicalSource(),block);

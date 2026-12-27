@@ -107,6 +107,22 @@ def exercise(binary, root):
         for way, depth in [({}, 15), ({'reversed': True}, 25), (sides, 8), ({'through_all': False, 'length_expr': '4 mm', 'back_length_expr': '3 mm'}, 7), ({'symmetric': True}, 40)]:
             plan = plan_turned({**pocket, **way})
             assert abs(plan['combination']['changed_volume_m3']*1e9/(25*math.pi*depth)-1) < 1e-6, plan
+        revision = mcp.tool('list_features', {'path': str(turned)})['revision']
+        mcp.tool('apply_feature_edit', {'path': str(turned), 'revision': revision, 'edit': pocket})
+        def row():
+            return next(r for r in mcp.tool('list_features', {'path': str(turned)})['rows'] if r['id'] == pocket['id'])
+        assert row()['extent'] == {'through_all': True}, row()
+        def extent(value):
+            return {'operation': 'set_extent', 'id': pocket['id'], 'extent': value}
+        for value, depth in [({'through_all': True, 'symmetric': True}, 40), ({'length_expr': '6 mm', 'reversed': True}, 6)]:
+            revision = mcp.tool('list_features', {'path': str(turned)})['revision']
+            made = mcp.tool('apply_feature_edit', {'path': str(turned), 'revision': revision, 'edit': extent(value)})
+            assert abs(made['evidence']['volume_m3']*1e9/((1200*40)-25*math.pi*depth)-1) < 1e-6, made
+            assert row()['extent'] == value, row()
+        plan_turned(extent({'length_expr': '6 mm', 'sideways': True}), error=True)
+        mcp.tool('apply_feature_edit', {'path': str(turned), 'revision': mcp.tool('list_features', {'path': str(turned)})['revision'],
+                                        'edit': {'operation': 'suppress', 'id': pocket['id'], 'suppressed': True}})
+        pocket = {**pocket, 'id': 'feature:second_pocket'}
         for refused in [{'reversed': 'yes'}, {'symmetric': True, 'reversed': True}, {**sides, 'reversed': True}, {**sides, 'back_length_expr': '3 mm'}, {'back_length_expr': '3 mm'}]:
             plan_turned({**pocket, **refused}, error=True)
 

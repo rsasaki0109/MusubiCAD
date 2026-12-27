@@ -1,5 +1,6 @@
 //! Backend-owned feature forms and verified part publication (ADR-058).
 
+use crate::pattern_creation::{body, moments};
 use opencad_ai::{
     design_state_revision, evaluate_assertions, required_assertions_pass, AssertionContext,
     DesignPatch, FeaturePosition, PatchOperation,
@@ -10,11 +11,14 @@ use opencad_file::{
     apply_patch_with_history, document_design_state, read_ocad, write_ocad, DocumentHistory,
     DocumentHistoryState, OcadDocument,
 };
-use opencad_geometry::{ExtrudeExtent, GeometryKernel};
+use opencad_geometry::{ExtrudeExtent, ExtrudeOperation, GeometryKernel};
 use opencad_graph::{
     eval_length_expr_strict, evaluate_param_graph_strict, parameter_names_in_expr,
 };
 use serde::{Deserialize, Serialize};
+
+/// Change in volume that counts as none, relative to the body's volume.
+const UNCHANGED_TOLERANCE: f64 = 1e-9;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct FeatureField {
@@ -32,6 +36,26 @@ pub struct FeatureRow {
     pub inputs: Vec<String>,
     pub fields: Vec<FeatureField>,
     pub closed_profiles: Vec<String>,
+    /// Present for extrusions; `set_extent` takes the same fields.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extent: Option<ExtrudeSides>,
+}
+
+/// Where an extrusion runs, as a form gives it (ADR-147).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExtrudeSides {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub length_expr: String,
+    /// For a cut, in place of `length_expr`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub through_all: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub reversed: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub symmetric: bool,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub back_length_expr: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -77,6 +101,12 @@ pub enum FeatureEdit {
         /// Also run this length the other way (ADR-145).
         #[serde(default, skip_serializing_if = "String::is_empty")]
         back_length_expr: String,
+    },
+    /// Change where an existing extrusion runs. It keeps its outline and result
+    /// (ADR-147).
+    SetExtent {
+        id: String,
+        extent: ExtrudeSides,
     },
     SetExpression {
         id: String,
@@ -189,6 +219,34 @@ fn length_fields(definition: &FeatureDefinition) -> Vec<(&str, String)> {
     vec![(field, millimetres(expr, value))]
 }
 
+/// The form fields of a stored extrusion.
+fn extrude_sides(node: &FeatureNode) -> Option<ExtrudeSides> {
+    let FeatureDefinition::Extrude(def) = &node.definition else {
+        return None;
+    };
+    let mut sides = ExtrudeSides {
+        reversed: def.extent.is_reversed(),
+        through_all: matches!(
+            def.extent,
+            ExtrudeExtent::ThroughAll
+                | ExtrudeExtent::ReversedThroughAll
+                | ExtrudeExtent::ThroughAllBothSides
+        ),
+        symmetric: matches!(
+            def.extent,
+            ExtrudeExtent::Symmetric { .. } | ExtrudeExtent::ThroughAllBothSides
+        ),
+        ..ExtrudeSides::default()
+    };
+    for (field, expr) in length_fields(&node.definition) {
+        match field {
+            "back_length_expr" => sides.back_length_expr = expr,
+            _ => sides.length_expr = expr,
+        }
+    }
+    Some(sides)
+}
+
 pub fn feature_tree(doc: &OcadDocument) -> Result<FeatureTree> {
     part(doc)?;
     let mut rows = Vec::new();
@@ -237,6 +295,7 @@ pub fn feature_tree(doc: &OcadDocument) -> Result<FeatureTree> {
                 .collect(),
             fields,
             closed_profiles,
+            extent: extrude_sides(node),
         });
     }
     Ok(FeatureTree {
@@ -276,28 +335,60 @@ fn admitted_length(doc: &OcadDocument, expr: &str) -> Result<f64> {
     Ok(value)
 }
 
-/// The sides an extrusion runs to, as given in the form.
-struct Sides<'a> {
-    reversed: bool,
-    symmetric: bool,
-    back_length_expr: &'a str,
+/// The extent a form describes. Only a cut can run through all.
+fn admitted_extent(doc: &OcadDocument, sides: &ExtrudeSides, cut: bool) -> Result<ExtrudeExtent> {
+    let ExtrudeSides {
+        length_expr,
+        through_all,
+        reversed,
+        symmetric,
+        back_length_expr,
+    } = sides;
+    if *through_all && (!cut || !length_expr.is_empty()) {
+        return Err(OpenCadError::validation(
+            "through_all is for a cut, and replaces length_expr",
+        ));
+    }
+    if *symmetric && *reversed {
+        return Err(OpenCadError::validation("symmetric cannot be reversed"));
+    }
+    if !back_length_expr.is_empty() && (*reversed || *symmetric || *through_all) {
+        return Err(OpenCadError::validation(
+            "back_length_expr needs a length_expr, and cannot be reversed or symmetric",
+        ));
+    }
+    if *through_all {
+        return Ok(match (reversed, symmetric) {
+            (true, _) => ExtrudeExtent::ReversedThroughAll,
+            (_, true) => ExtrudeExtent::ThroughAllBothSides,
+            _ => ExtrudeExtent::ThroughAll,
+        });
+    }
+    let length = Length::from_meters(admitted_length(doc, length_expr)?);
+    Ok(if !back_length_expr.is_empty() {
+        ExtrudeExtent::TwoSided {
+            length,
+            back_length: Length::from_meters(admitted_length(doc, back_length_expr)?),
+            back_length_expr: Some(back_length_expr.clone()),
+        }
+    } else if *symmetric {
+        ExtrudeExtent::Symmetric { length }
+    } else if *reversed {
+        ExtrudeExtent::Reversed { length }
+    } else {
+        ExtrudeExtent::Distance { length }
+    })
 }
 
-/// The new-body extrusion of an admitted profile. Without a length it runs
-/// through all.
+/// The new-body extrusion of an admitted profile.
 fn admitted_extrude(
     doc: &OcadDocument,
     tree: &FeatureTree,
     sketch_feature: &str,
     profile_ref: &str,
-    length_expr: Option<&String>,
-    sides: &Sides,
+    sides: &ExtrudeSides,
+    cut: bool,
 ) -> Result<ExtrudeFeature> {
-    let &Sides {
-        reversed,
-        symmetric,
-        back_length_expr,
-    } = sides;
     if !tree
         .rows
         .iter()
@@ -307,35 +398,9 @@ fn admitted_extrude(
             "creation requires an admitted authored closed sketch profile",
         ));
     }
-    let length = length_expr
-        .map(|expr| admitted_length(doc, expr))
-        .transpose()?;
-    if symmetric && reversed {
-        return Err(OpenCadError::validation("symmetric cannot be reversed"));
-    }
-    let back_length = (!back_length_expr.is_empty())
-        .then(|| admitted_length(doc, back_length_expr))
-        .transpose()?;
-    if back_length.is_some() && (reversed || symmetric || length.is_none()) {
-        return Err(OpenCadError::validation(
-            "back_length_expr needs a length_expr, and cannot be reversed or symmetric",
-        ));
-    }
-    let extent = match (length.map(Length::from_meters), reversed) {
-        (Some(length), _) if back_length.is_some() => ExtrudeExtent::TwoSided {
-            length,
-            back_length: Length::from_meters(back_length.unwrap_or_default()),
-            back_length_expr: Some(back_length_expr.into()),
-        },
-        (Some(length), _) if symmetric => ExtrudeExtent::Symmetric { length },
-        (Some(length), false) => ExtrudeExtent::Distance { length },
-        (Some(length), true) => ExtrudeExtent::Reversed { length },
-        (None, _) if symmetric => ExtrudeExtent::ThroughAllBothSides,
-        (None, false) => ExtrudeExtent::ThroughAll,
-        (None, true) => ExtrudeExtent::ReversedThroughAll,
-    };
+    let extent = admitted_extent(doc, sides, cut)?;
     let mut def = ExtrudeFeature::boss(sketch_feature, profile_ref, extent);
-    def.length_expr = length_expr.cloned();
+    def.length_expr = (!sides.through_all).then(|| sides.length_expr.clone());
     Ok(def)
 }
 
@@ -377,12 +442,14 @@ fn combined_plan<K: GeometryKernel>(
         &tree,
         sketch_feature,
         profile_ref,
-        (!through_all).then_some(length_expr),
-        &Sides {
+        &ExtrudeSides {
+            length_expr: length_expr.clone(),
+            through_all: *through_all,
             reversed: *reversed,
             symmetric: *symmetric,
-            back_length_expr,
+            back_length_expr: back_length_expr.clone(),
         },
+        *mode == ExtrudeMode::Cut,
     )?;
     let ((target_feature, target_name), solid) =
         crate::extrude_combination::combine(doc, kernel, (id, name), *mode, &def)?;
@@ -400,6 +467,31 @@ fn combined_plan<K: GeometryKernel>(
     }))
 }
 
+/// Refuse a join or cut that no longer changes the body it works on.
+fn changes_its_target<K: GeometryKernel>(doc: &OcadDocument, id: &str, kernel: &K) -> Result<()> {
+    let model = crate::edge_creation::regenerated(doc, kernel)?;
+    let Some(FeatureDefinition::Extrude(def)) = model.nodes.get(id).map(|node| &node.definition)
+    else {
+        return Ok(());
+    };
+    let volume = |id: &str| {
+        body(&model, id)
+            .map(|body| moments(kernel, &body))
+            .transpose()
+            .map(|found| found.map(|(volume, _)| volume))
+    };
+    let target = def.target_feature.as_deref().map(volume).transpose()?;
+    let (Some(Some(before)), Some(after)) = (target, volume(id)?) else {
+        return Ok(()); // a new body, or suppressed
+    };
+    if (after - before).abs() <= before * UNCHANGED_TOLERANCE {
+        return Err(OpenCadError::validation(
+            "the extrusion would not change the body; try the other direction or a different length",
+        ));
+    }
+    Ok(())
+}
+
 fn edit_patch(doc: &OcadDocument, revision: &str, edit: &FeatureEdit) -> Result<DesignPatch> {
     let tree = current_tree(doc, revision)?;
     let operation = match edit {
@@ -411,7 +503,7 @@ fn edit_patch(doc: &OcadDocument, revision: &str, edit: &FeatureEdit) -> Result<
             length_expr,
             // Combining bodies needs the kernel: see `combined_plan`.
             mode: _,
-            through_all: _,
+            through_all,
             reversed,
             symmetric,
             back_length_expr,
@@ -421,16 +513,39 @@ fn edit_patch(doc: &OcadDocument, revision: &str, edit: &FeatureEdit) -> Result<
                 &tree,
                 sketch_feature,
                 profile_ref,
-                Some(length_expr),
-                &Sides {
+                &ExtrudeSides {
+                    length_expr: length_expr.clone(),
+                    through_all: *through_all,
                     reversed: *reversed,
                     symmetric: *symmetric,
-                    back_length_expr,
+                    back_length_expr: back_length_expr.clone(),
                 },
+                false,
             )?;
             PatchOperation::AddFeature {
                 node: FeatureNode::new(id, name, FeatureDefinition::Extrude(def)),
                 position: FeaturePosition::end(),
+            }
+        }
+        FeatureEdit::SetExtent { id, extent } => {
+            let node = doc
+                .feature_nodes
+                .iter()
+                .find(|node| &node.id == id)
+                .ok_or_else(|| OpenCadError::not_found(format!("feature '{id}'")))?;
+            let FeatureDefinition::Extrude(stored) = &node.definition else {
+                return Err(OpenCadError::validation("set_extent is for extrusions"));
+            };
+            let mut def = stored.clone();
+            // The same form keeps a stored number without an expression.
+            if extrude_sides(node).as_ref() != Some(extent) {
+                let cut = def.operation == ExtrudeOperation::Cut;
+                def.extent = admitted_extent(doc, extent, cut)?;
+                def.length_expr = (!extent.through_all).then(|| extent.length_expr.clone());
+            }
+            PatchOperation::ReplaceFeatureDefinition {
+                id: id.clone(),
+                definition: FeatureDefinition::Extrude(def),
             }
         }
         FeatureEdit::SetExpression { id, field, expr } => {
@@ -543,19 +658,6 @@ pub fn plan_feature_edit_with_kernel<K: GeometryKernel>(
     edit: FeatureEdit,
     kernel: &K,
 ) -> Result<FeatureEditPlan> {
-    if let FeatureEdit::CreateExtrude {
-        length_expr,
-        mode,
-        through_all: true,
-        ..
-    } = &edit
-    {
-        if *mode != ExtrudeMode::Cut || !length_expr.is_empty() {
-            return Err(OpenCadError::validation(
-                "through_all is for a cut, and replaces length_expr",
-            ));
-        }
-    }
     if let Some(plan) = combined_plan(doc, revision, &edit, kernel)? {
         return Ok(plan);
     }
@@ -580,6 +682,9 @@ pub fn plan_feature_edit_with_kernel<K: GeometryKernel>(
     let mut candidate = doc.clone();
     opencad_file::apply_patch_to_document(&mut candidate, &patch)?;
     let evidence = verify_editor_document(&candidate, kernel)?;
+    if let FeatureEdit::SetExtent { id, .. } = &edit {
+        changes_its_target(&candidate, id, kernel)?;
+    }
     Ok(FeatureEditPlan {
         revision: revision.into(),
         edit,
