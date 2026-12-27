@@ -707,6 +707,10 @@ Rules shared by every structural operation:
   The warning is in `verification.warnings`, and for `opencad.patch_apply_document` in
   `warnings` too. Cuts that already missed before the patch are not repeated;
   `opencad.inspect_regeneration_document` lists all of them.
+  In an assembly, the same codes cover its placed parts, for example after a library
+  override: the message names up to three instances, nested ones as
+  `instance:outer/instance:inner`, and `target_id` is the first. `opencad.regen_document`
+  lists all of them for a part or an assembly in `warnings`, which is absent when empty.
 - **Limits.** A patch holds at most 10,000 operations.
 - **Complete state required.** Structural operations run only through
   `build_patch_candidate` / `DesignPatch::apply_to_state` and the document,

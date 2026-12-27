@@ -10,6 +10,7 @@ const createLibraryControls = ({invoke, context, clearOtherDrafts, acceptHistory
   const mm = value => (value * 1000).toFixed(6);
   const mm3 = value => (value * 1e9).toFixed(6);
   const point = values => values.map(mm).join(", ");
+  const warned = plan => (plan.warnings ?? []).map(w => ` Warning: ${w.message}`).join("");
   const describeOverrides = overrides => {
     const entries = Object.entries(overrides ?? {});
     return entries.length ? entries.map(([name, value]) => `${name} = ${value}`).join(", ") : "library defaults";
@@ -154,7 +155,7 @@ const createLibraryControls = ({invoke, context, clearOtherDrafts, acceptHistory
       if (stale(seq, current, insert.revision)) return;
       reviewedInsert = {path: current.path, insert: plan.insert};
       const line = plan.bom_line;
-      control("insert-effect").textContent = `${plan.insert.name}: ${plan.bom_line.reference} as ${plan.instance_id} of ${plan.component_id}${plan.reuses_component ? " (existing component)" : " (new component)"}, ${describeOverrides(line.parameter_overrides)}. Volume ${mm3(plan.volume_m3)} mm³; bounds (${point(plan.bounds_min_m)}) to (${point(plan.bounds_max_m)}) mm. BOM line ${line.quantity_before === 0 ? "is new" : `grows from ${line.quantity_before}`} to ${line.quantity_after}. Pinned library revision verified; the assembly regenerates. Source changes only when Insert is pressed.`;
+      control("insert-effect").textContent = `${plan.insert.name}: ${plan.bom_line.reference} as ${plan.instance_id} of ${plan.component_id}${plan.reuses_component ? " (existing component)" : " (new component)"}, ${describeOverrides(line.parameter_overrides)}. Volume ${mm3(plan.volume_m3)} mm³; bounds (${point(plan.bounds_min_m)}) to (${point(plan.bounds_max_m)}) mm. BOM line ${line.quantity_before === 0 ? "is new" : `grows from ${line.quantity_before}`} to ${line.quantity_after}. Pinned library revision verified; the assembly regenerates. Source changes only when Insert is pressed.${warned(plan)}`;
       control("insert-preview").hidden = false; setStatus("Library insert verified. Review before inserting.");
     } catch (error) { if (seq === sequence) { cancel(); setStatus(`Library insert refused: ${error}`); } }
     finally { working = false; }
@@ -186,7 +187,7 @@ const createLibraryControls = ({invoke, context, clearOtherDrafts, acceptHistory
       const side = (label, s) => `${label}: ${describeOverrides(s.parameter_overrides)}${s.volume_m3 === undefined || s.volume_m3 === null ? s.error ? ` (does not regenerate: ${s.error})` : "" : `, volume ${mm3(s.volume_m3)} mm³, bounds (${point(s.bounds_min_m)}) to (${point(s.bounds_max_m)}) mm`}`;
       const from = plan.bom_line_before, to = plan.bom_line_after;
       control("override-effect").textContent = plan.no_op ? `${i.name}: ${edit.name} is already ${value === "" ? "the library default" : value}. Nothing changes.`
-        : `${i.name}. ${side("Before", plan.before)}. ${side("After", plan.after)}. BOM: leaves the ${describeOverrides(from.parameter_overrides)} line (${from.quantity_before} to ${from.quantity_after}) and joins the ${describeOverrides(to.parameter_overrides)} line (${to.quantity_before} to ${to.quantity_after}). Source changes only when Apply is pressed.`;
+        : `${i.name}. ${side("Before", plan.before)}. ${side("After", plan.after)}. BOM: leaves the ${describeOverrides(from.parameter_overrides)} line (${from.quantity_before} to ${from.quantity_after}) and joins the ${describeOverrides(to.parameter_overrides)} line (${to.quantity_before} to ${to.quantity_after}). Source changes only when Apply is pressed.${warned(plan)}`;
       control("override-apply").disabled = plan.no_op;
       control("override-preview").hidden = false; setStatus(plan.no_op ? "Library override unchanged." : "Library override verified. Review before applying.");
     } catch (error) { if (seq === sequence) { cancel(); setStatus(`Library override refused: ${error}`); } }

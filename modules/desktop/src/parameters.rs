@@ -69,9 +69,38 @@ pub fn list_document_parameters(path: &str) -> Result<Vec<ParameterRow>> {
 }
 
 /// Warnings about the document on disk, such as sketches that a parameter
-/// edit can move or skew.  The same list as `opencad.validate` returns.
+/// edit can move or skew: the list that `opencad.validate` returns, and for an
+/// assembly the findings of its parts, such as cuts that miss their body.
 pub fn list_document_warnings(path: &str) -> Result<Vec<opencad_core::ValidationMessage>> {
-    Ok(opencad_file::document_warnings(&read_ocad(path)?))
+    let doc = read_ocad(path)?;
+    let mut warnings = opencad_file::document_warnings(&doc);
+    warnings.extend(assembly_warnings(path, &doc));
+    Ok(warnings)
+}
+
+/// Findings of the placed parts of an assembly. One that does not regenerate
+/// has none here; its preview says why.
+#[cfg(feature = "occt")]
+fn assembly_warnings(
+    path: &str,
+    doc: &opencad_file::OcadDocument,
+) -> Vec<opencad_core::ValidationMessage> {
+    use crate::library_insert::{assembly_part_warnings, regenerate_file_assembly};
+    if doc.assembly.is_none() {
+        return Vec::new();
+    }
+    let kernel = opencad_kernel_occt::OcctGeometryKernel::new();
+    regenerate_file_assembly(std::path::Path::new(path), doc, &kernel)
+        .map(|report| assembly_part_warnings(&report).messages())
+        .unwrap_or_default()
+}
+
+#[cfg(not(feature = "occt"))]
+fn assembly_warnings(
+    _path: &str,
+    _doc: &opencad_file::OcadDocument,
+) -> Vec<opencad_core::ValidationMessage> {
+    Vec::new()
 }
 
 /// Set a parameter through the shared DesignPatch/file transaction boundary.

@@ -11,7 +11,7 @@ use std::path::Path;
 
 use opencad_ai::{DesignPatch, PatchOperation};
 use opencad_assembly::{AssemblyRegenReport, ComponentSourceKind, LibraryResolver};
-use opencad_core::{DocumentKind, Result};
+use opencad_core::{DocumentKind, Result, ValidationMessage};
 use opencad_file::{
     apply_patch_to_document, apply_patch_with_history, read_ocad, write_ocad, DocumentHistory,
     DocumentHistoryState, OcadDocument,
@@ -21,8 +21,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::libraries::assembly_project_root;
 use crate::library_insert::{
-    document_revision, failed_instances, invalid, line_quantity, regenerate, LibraryBomLine,
-    MIN_INSTANCE_VOLUME_M3,
+    assembly_part_warnings, document_revision, failed_instances, invalid, line_quantity,
+    regenerate, LibraryBomLine, MIN_INSTANCE_VOLUME_M3,
 };
 
 /// The transport intent of one override edit.
@@ -73,6 +73,9 @@ pub struct LibraryOverridePlan {
     pub bom_line_before: LibraryBomLine,
     /// The BOM line the instance joins, with its quantity before and after.
     pub bom_line_after: LibraryBomLine,
+    /// Findings the edit brings, such as a cut that misses its body.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<ValidationMessage>,
     pub patch: DesignPatch,
 }
 
@@ -239,6 +242,7 @@ pub fn plan_library_override_with_kernel<K: GeometryKernel>(
         &instance.parameter_overrides,
         kernel,
     )?;
+    let mut warnings = Vec::new();
     let after = if no_op {
         before.clone()
     } else {
@@ -258,6 +262,9 @@ pub fn plan_library_override_with_kernel<K: GeometryKernel>(
                 "the edited assembly does not regenerate: instance '{id}' failed: {message}"
             )));
         }
+        warnings = assembly_part_warnings(&after_report)
+            .since(&assembly_part_warnings(&before_report))
+            .messages();
         instance_state(&after_report, &edit.instance, &overrides_after, kernel)?
     };
     match after.volume_m3 {
@@ -294,6 +301,7 @@ pub fn plan_library_override_with_kernel<K: GeometryKernel>(
         bom_line_after: line(&overrides_after)?,
         before,
         after,
+        warnings,
         patch,
     })
 }

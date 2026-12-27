@@ -67,6 +67,8 @@ pub struct ScopedLeaf {
     pub body: KernelBody,
     /// Library entry and pinned revision, for leaves of library components.
     pub library: Option<LibraryLeafSource>,
+    /// Findings that do not fail the part, such as a cut that misses its body.
+    pub warnings: Vec<opencad_core::ValidationMessage>,
 }
 
 /// Per-instance regeneration outcome.
@@ -741,6 +743,8 @@ fn regenerate_instance<K: GeometryKernel>(
                     revision: entry.revision.clone(),
                     parameter_overrides: instance.parameter_overrides.clone(),
                 }),
+                // The part itself is fine, so a check that fails says nothing.
+                warnings: child.part.idle_cut_warnings(kernel).unwrap_or_default(),
             });
             body
         }

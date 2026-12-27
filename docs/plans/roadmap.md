@@ -1120,7 +1120,8 @@ ADR rather than silently broadening a UI task.
 | MCAD-P17-051 | Outlines over the edge | Cuts and joins whose outlines cross are exact and stay allowed; a result of no or several pieces is explained in the error | Complete: PR #227 |
 | MCAD-P17-052 | Warn about cuts that miss | A hole or other cut that leaves the volume of its body unchanged is a `cut_removes_nothing` warning in the editor, CLI, Agent API and MCP; no example warns | Complete: PR #228 |
 | MCAD-P17-053 | Sizes in 3D do not overlap | Labels that would overlap in the current view move to the nearest free spot; a line ties those that moved far to their place | Complete: PR #229 |
-| MCAD-P17-054 | Name copies that miss | A cut pattern of which some copies do not reach the body is a `copy_removes_nothing` warning that numbers them | In review |
+| MCAD-P17-054 | Name copies that miss | A cut pattern of which some copies do not reach the body is a `copy_removes_nothing` warning that numbers them | Complete: PR #230 |
+| MCAD-P17-055 | Warn about cuts that miss in assemblies | The P17-052 and P17-054 warnings for placed parts, naming the instances, in regeneration, verified patches, library reviews and the editor | In review |
 | MCAD-P17-014 | Create admitted lofts through native controls | Explicit ordered source sections and existing compatible section/operation admission; independently checked section contacts/volume, reorder and invalid-section refusal | Complete: PR #199 |
 | MCAD-P17-015 | Create admitted sweeps through native controls | Explicit admitted profile/path/frame and existing backend representation; independent path/contact/dimension/volume evidence and unsupported path refusal | Complete: PR #201 |
 | MCAD-P17-016 | Create admitted shells through native controls | Body-owned face selection and explicit thickness with backend admission; independent wall/removal measurements and protected failure/history | Complete: PR #196 |

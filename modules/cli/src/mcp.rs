@@ -359,7 +359,7 @@ fn tools() -> Vec<Tool> {
         },
         Tool {
             name: "regen_document",
-            description: "Regenerate geometry and report mass, bounds, references, and assertions.",
+            description: "Regenerate geometry and report mass, bounds, references, and assertions. `warnings` names cuts that miss their body, also in the parts of an assembly.",
             handler: Handler::Agent("opencad.regen_document"),
             schema: path_schema,
         },

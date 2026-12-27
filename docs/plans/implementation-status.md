@@ -11,9 +11,10 @@ are defined in the [canonical roadmap](roadmap.md).
 | Area | Status | Current evidence | Remaining work |
 |---|---|---|---|
 | README hero gallery (MCAD-P15-010) | Implemented; complete upon qualifying main merge | Ten new 600 × 400 looping native CLI GIFs (5,892,465 bytes combined), opening two-column gallery with source links and early Install navigation; reproducible generator and source/output hash, command, frame and timing manifest | Existing rendering/features only; no new CAD or host evidence and no maturity increment |
-| Name copies that miss (MCAD-P17-054) | Implemented; complete upon qualifying main merge | `copy_removes_nothing` for linear, circular and mirror cuts | A copy mirrored at a face is not checked |
+| Cuts that miss in assemblies (MCAD-P17-055) | Implemented; complete upon qualifying main merge | Warnings by instance in `regen`, verified patches, library reviews and the editor | A copy mirrored at a face is not checked |
+| Name copies that miss (MCAD-P17-054) | Complete: PR #230 | `copy_removes_nothing` for linear, circular and mirror cuts | A copy mirrored at a face is not checked |
 | Sizes in 3D do not overlap (MCAD-P17-053) | Complete: PR #229 | Screen-space placement in `modules/render/src/label_layout.rs` | Labels can cover lines; they may change place while the view turns |
-| Warn about cuts that miss (MCAD-P17-052) | Complete: PR #228 | `cut_removes_nothing` in verified patches, regeneration inspection and the editor | Parts only; patterns with some misses are P17-054 |
+| Warn about cuts that miss (MCAD-P17-052) | Complete: PR #228 | `cut_removes_nothing` in verified patches, regeneration inspection and the editor | Patterns with some misses are P17-054, assemblies P17-055 |
 | Outlines over the edge (MCAD-P17-051) | Complete: PR #227 | Exact areas of cuts and joins over the edge; clearer error for no or several pieces | Cuts that miss are P17-052 |
 | Let existing arcs turn (MCAD-P17-050) | Complete: PR #226 | ADR-144 `release_arc` in the editor, Agent API and MCP | One arc per edit; refused if the shape would move |
 | All sketch curves and sizes in 3D (MCAD-P17-049) | Complete: PR #225 | Ellipses and cubic curves in the sketch overlay; labels in front of the solid | Overlapping labels are P17-053 |
