@@ -792,6 +792,8 @@ async function loadDocument(path, options = {}) {
   renderWarnings([
     ...(warningsResult.status === "fulfilled" ? warningsResult.value : []),
     ...(regenerationResult.status === "fulfilled" ? regenerationResult.value.warnings ?? [] : []),
+    // Those of the parts of an assembly.
+    ...(previewResult.status === "fulfilled" ? previewResult.value.warnings ?? [] : []),
   ]);
 
   clearSelection();

@@ -112,7 +112,7 @@ fn regeneration_names_the_instances_whose_cut_misses() {
         message.starts_with("instances 'instance:left', 'instance:right': "),
         "{message}"
     );
-    let panel = opencad_desktop::list_document_warnings(text).unwrap();
+    let panel = opencad_desktop::load_view_data(text).unwrap().warnings;
     assert!(panel.iter().any(|w| w.message == message), "{panel:?}");
 }
 

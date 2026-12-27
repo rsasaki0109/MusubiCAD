@@ -113,6 +113,7 @@ mod tests {
             semantic_refs: Vec::new(),
             face_history: Vec::new(),
             parameter_ids: vec!["param:width".into(), "param:height".into()],
+            warnings: Vec::new(),
         };
         let summary = build_pick_summary(
             &data,

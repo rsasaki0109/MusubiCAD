@@ -63,6 +63,7 @@ pub fn mesh_document(input: &str, options: &MeshOptions) -> Result<MeshSummary> 
             semantic_refs: Vec::new(),
             face_history: Vec::new(),
             parameter_ids: Vec::new(),
+            warnings: Vec::new(),
         }
     };
 
