@@ -109,7 +109,8 @@ or network collaboration is introduced.
   native OCCT.
 - Editing: extrusion length, direction and extent; hole/standard-hole depth;
   counterbore and countersink `bore_depth`, `seat_diameter`, and `seat_depth` or
-  `seat_included_angle` (an angle); fillet
+  `seat_included_angle` (an angle); `revolve_angle` of a revolve; `draft_angle` of a
+  planar or cylindrical draft; fillet
   radius; chamfer distance; linear pattern spacing and the count of
   linear and circular patterns; shell thickness. Fields with
   stored numbers show an explicit mm or deg expression. Other definitions remain visible

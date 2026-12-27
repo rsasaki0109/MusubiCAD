@@ -32,7 +32,8 @@ in `opencad_desktop::revolve_creation`, with `_with_kernel` variants.
 A global axis is `{"type": "global", "axis": "Y", "reversed": false}`. The turn
 is right-handed about the axis direction, so `reversed` picks the other side
 for a partial turn. `angle` needs units (`"360 deg"`, `"1.5 rad"`) or an angle
-parameter, above 0 and at most 360 deg. Unknown fields are rejected.
+parameter, above 0 and at most 360 deg. The field `revolve_angle` changes it later in
+the [feature tree](feature-editor.md). Unknown fields are rejected.
 
 `choices` is empty when:
 

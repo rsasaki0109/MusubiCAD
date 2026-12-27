@@ -100,6 +100,17 @@ def exercise(binary, root, axis, angle, degrees, write_example=None):
                 graded = mcp_eval.check(task, doc, regen.stdout, binary, root)
                 assert graded == (True, []), graded
                 assert not mcp_eval.check(task, doc, regen.stdout)[0]
+        # MCAD-P17-067: change the angle of the made revolve.
+        tree = parity('list_features', {})
+
+        def turn(expr):
+            return {'revision': tree['revision'], 'edit': {'operation': 'set_expression', 'id': 'feature:revolve_1', 'field': 'revolve_angle', 'expr': expr}}
+        for wrong in ['120', '120 mm', '-120 deg', '361 deg']:
+            mcp.tool('apply_feature_edit', {'path': str(doc), **turn(wrong)}, error=True)
+            assert digest(doc) == saved, wrong
+        parity('apply_feature_edit', turn('120 deg'))
+        mcp.tool('export_document', {'path': str(doc), 'output': str(stl)})
+        assert placed_problems(stl.read_bytes(), {**desired, 'degrees': 120}) == []
         return {'axis': axis, 'degrees': degrees, 'mcp_requests': mcp.count, 'agent_requests': agent.count}
     finally:
         mcp.close()

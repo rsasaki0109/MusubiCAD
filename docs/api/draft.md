@@ -15,6 +15,7 @@ convex solid about their intersections with a neutral plane.
 ```
 
 Angle storage is radians; expressions accept `5 deg` or angle parameters.
+`set_feature_expr` field `draft_angle` writes `angle_expr`; the feature tree offers it.
 Positive angles narrow in the neutral normal direction, negative widen.
 The neutral intersection remains fixed. Replace the feature via DesignPatch
 to change its plane or faces; parameter edits invalidate downstream outputs.
