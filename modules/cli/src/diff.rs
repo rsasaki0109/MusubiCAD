@@ -1,6 +1,7 @@
 //! `musubicad diff` command (Task-127+).
 
 use opencad_core::Result;
+pub(crate) use opencad_desktop::effect_checks::round_significant;
 use opencad_file::{diff_documents, read_ocad, OcadDocument};
 use opencad_graph::{format_mass_kg, DesignDiff, GeometricDiff, SemanticChange};
 
@@ -71,24 +72,6 @@ pub fn diff_documents_at_paths(args: &DiffArgs) -> Result<DesignDiff> {
 pub fn regen_document_summary(doc: &OcadDocument) -> Result<regen::RegenSummary> {
     let mut model = doc.clone().into_part_model();
     regen::regenerate_part(&mut model, Some(&doc.parameters), Some(&doc.semantic_refs))
-}
-
-/// Significant digits kept for reported volumes and masses.
-///
-/// OCCT's mass integration over curved faces differs between platforms in
-/// the last bits (about 1e-16 relative), which made byte-compared review
-/// artifacts platform dependent.  Twelve significant digits keep sub-nm^3
-/// resolution for parts up to cubic metres while staying reproducible.
-pub(crate) const REPORTED_SIGNIFICANT_DIGITS: i32 = 12;
-
-/// Round `value` to [`REPORTED_SIGNIFICANT_DIGITS`] significant digits.
-pub(crate) fn round_significant(value: f64) -> f64 {
-    if value == 0.0 || !value.is_finite() {
-        return value;
-    }
-    let exponent = value.abs().log10().floor() as i32;
-    let scale = 10f64.powi(REPORTED_SIGNIFICANT_DIGITS - 1 - exponent);
-    (value * scale).round() / scale
 }
 
 fn enrich_geometry(

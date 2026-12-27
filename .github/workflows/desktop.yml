@@ -49,6 +49,7 @@ on:
       - tools/library_panel_ui_checks.mjs
       - tools/version_compare_ui_checks.mjs
       - tools/condition_ui_checks.mjs
+      - tools/proposal_ui_checks.mjs
   push:
     branches: [main]
     tags:

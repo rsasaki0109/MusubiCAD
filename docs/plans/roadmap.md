@@ -1139,7 +1139,8 @@ ADR rather than silently broadening a UI task.
 | MCAD-P17-070 | Fill the creation forms from one build | After a load or edit, eight creation forms are filled from one build of the part, with unchanged contents | Complete: PR #246 |
 | MCAD-P17-071 | Do not try chamfers beside split flat faces | Parts with split flat faces finish loading; other parts offer the same chamfers | Complete: PR #247 |
 | MCAD-P17-072 | Compare with a version in Git in the app | The app lists the commits of the open part and shows added and removed material, volumes and changed parameters | Complete: PR #248 |
-| MCAD-P17-073 | Conditions a part must meet, set in the app | The app adds, shows and removes conditions with the measured value; an edit that breaks a required one is refused with the reason | In review |
+| MCAD-P17-073 | Conditions a part must meet, set in the app | The app adds, shows and removes conditions with the measured value; an edit that breaks a required one is refused with the reason | Complete: PR #249 |
+| MCAD-P17-074 | Review a proposal in the app | The app shows the shape, conditions and promised effects of a proposed DesignPatch before it is applied, and refuses one that breaks them | In review |
 | MCAD-P17-014 | Create admitted lofts through native controls | Explicit ordered source sections and existing compatible section/operation admission; independently checked section contacts/volume, reorder and invalid-section refusal | Complete: PR #199 |
 | MCAD-P17-015 | Create admitted sweeps through native controls | Explicit admitted profile/path/frame and existing backend representation; independent path/contact/dimension/volume evidence and unsupported path refusal | Complete: PR #201 |
 | MCAD-P17-016 | Create admitted shells through native controls | Body-owned face selection and explicit thickness with backend admission; independent wall/removal measurements and protected failure/history | Complete: PR #196 |

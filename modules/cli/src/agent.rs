@@ -194,6 +194,7 @@ pub fn handle_agent_request_with_plugins(
             handle_selection_editor(request)
         }
         "opencad.inspect_selection_frame" => handle_inspect_selection_frame(request),
+        "opencad.review_proposal" | "opencad.apply_proposal" => handle_proposal(request),
         "opencad.plan_condition_edit" | "opencad.apply_condition_edit" => {
             handle_condition_edit(request)
         }
@@ -1784,6 +1785,34 @@ fn handle_shell_creation(request: &JsonRpcRequest) -> JsonRpcResponse {
                 &p.path, &create, p.history,
             )?)?)
         }
+    })();
+    match result {
+        Ok(value) => JsonRpcResponse::success(request.id.clone(), value),
+        Err(error) => JsonRpcResponse::error(
+            request.id.clone(),
+            JsonRpcError::application_error(error.to_string()),
+        ),
+    }
+}
+
+fn handle_proposal(request: &JsonRpcRequest) -> JsonRpcResponse {
+    use opencad_desktop::proposal::*;
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Params<T> {
+        path: String,
+        request: T,
+        history: Option<opencad_file::DocumentHistory>,
+    }
+    let result = (|| -> opencad_core::Result<Value> {
+        if request.method == "opencad.review_proposal" {
+            let p: Params<ProposalRequest> = serde_json::from_value(request.params.clone())?;
+            let review = review_document_proposal(&p.path, &p.request)?;
+            return Ok(serde_json::to_value(review)?);
+        }
+        let p: Params<ProposalApply> = serde_json::from_value(request.params.clone())?;
+        let result = apply_document_proposal(&p.path, &p.request, p.history)?;
+        Ok(serde_json::to_value(result)?)
     })();
     match result {
         Ok(value) => JsonRpcResponse::success(request.id.clone(), value),

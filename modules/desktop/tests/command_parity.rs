@@ -54,6 +54,16 @@ fn every_ui_model_command_has_a_tauri_handler_and_cli_or_agent_route() {
             "opencad.apply_library_override",
         ),
         (
+            "review_proposal_cmd",
+            "review_proposal_cmd",
+            "opencad.review_proposal",
+        ),
+        (
+            "apply_proposal_cmd",
+            "apply_proposal_cmd",
+            "opencad.apply_proposal",
+        ),
+        (
             "plan_condition_edit_cmd",
             "plan_condition_edit_cmd",
             "opencad.plan_condition_edit",

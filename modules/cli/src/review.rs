@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use opencad_ai::{
     assembly_assertion_context, ensure_patch_valid, evaluate_assertions, required_assertions_pass,
-    AssertionContext, AssertionResult, DesignPatch, ExpectedEffect,
+    AssertionContext, AssertionResult, DesignPatch,
 };
 use opencad_core::{OpenCadError, Result};
 use opencad_desktop::{
@@ -23,6 +23,9 @@ use opencad_render::{
     RenderScene,
 };
 use serde::{Deserialize, Serialize};
+
+pub use opencad_desktop::effect_checks::EffectCheck;
+use opencad_desktop::effect_checks::{check_expected_effects, expected_effect_label};
 
 use crate::diff::{build_document_diff, DiffOptions};
 use crate::patch::read_patch_file;
@@ -53,14 +56,6 @@ pub struct ReviewGeometry {
     /// repairs an already broken document.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before_regen_error: Option<String>,
-}
-
-/// Result of checking one declared expected effect.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct EffectCheck {
-    pub effect: ExpectedEffect,
-    pub passed: bool,
-    pub message: String,
 }
 
 /// Machine-readable manifest for a self-contained design review directory.
@@ -345,11 +340,15 @@ fn verify_patch_with_scenes(
             geometry: before_regen_error.is_none(),
         },
     )?;
+    let mass_delta_kg = diff
+        .geometry
+        .as_ref()
+        .and_then(|geometry| Some(geometry.mass_after? - geometry.mass_before?));
     let expected_effects = check_expected_effects(
         &patch.expected_effects,
         before,
         &after,
-        &diff,
+        mass_delta_kg,
         after_interference_count,
     );
     let mut warnings = opencad_desktop::new_regeneration_warnings(before, &after)?;
@@ -732,76 +731,6 @@ fn render_review_image(
     )
 }
 
-fn check_expected_effects(
-    effects: &[ExpectedEffect],
-    before: &OcadDocument,
-    after: &OcadDocument,
-    diff: &DesignDiff,
-    after_interference_count: Option<usize>,
-) -> Vec<EffectCheck> {
-    effects
-        .iter()
-        .cloned()
-        .map(|effect| {
-            let (passed, message) = match &effect {
-                ExpectedEffect::SketchPointPosition { sketch_id, point_id, position_m, tolerance_m } => {
-                    let measured=(|| -> Result<[f64;2]> {
-                        if !tolerance_m.is_finite() || *tolerance_m<=0. || position_m.iter().any(|v| !v.is_finite()) { return Err(OpenCadError::validation("invalid sketch point expected effect")); }
-                        let sketch=after.sketches.iter().find(|s|s.id.as_str()==sketch_id).ok_or_else(||OpenCadError::not_found("expected sketch"))?;
-                        let values=opencad_graph::evaluate_param_graph(&after.parameters)?;
-                        let solved=opencad_feature::param_apply::solved_sketch_copy(sketch,&values)?;
-                        let Some(opencad_sketch::SketchEntity::Point(point))=solved.find_entity(point_id) else { return Err(OpenCadError::not_found("expected solved point")); };
-                        let (opencad_sketch::Coord::Literal(x),opencad_sketch::Coord::Literal(y))=(&point.x,&point.y) else { return Err(OpenCadError::validation("expected point coordinates unresolved")); };
-                        Ok([*x,*y])
-                    })();
-                    match measured { Ok(p)=> {let gap=(p[0]-position_m[0]).hypot(p[1]-position_m[1]);(gap<=*tolerance_m,format!("solved point {sketch_id}/{point_id} gap {gap} m (limit {tolerance_m} m)"))},Err(e)=>(false,e.to_string()) }
-                },
-                ExpectedEffect::ParameterExprEquals { id, expr } => {
-                    let actual = after.parameters.get(id).map(|entry| entry.expr.as_str());
-                    (
-                        actual == Some(expr.as_str()),
-                        format!(
-                            "parameter '{id}' expression is {}",
-                            actual.unwrap_or("<missing>")
-                        ),
-                    )
-                }
-                ExpectedEffect::MassDeltaKg { min, max } => {
-                    let delta = diff
-                        .geometry
-                        .as_ref()
-                        .and_then(|geometry| Some(geometry.mass_after? - geometry.mass_before?))
-                        .map(crate::diff::round_significant);
-                    (
-                        delta.is_some_and(|value| value >= *min && value <= *max),
-                        format!(
-                            "mass delta is {} kg",
-                            delta.map_or("unavailable".into(), |value| value.to_string())
-                        ),
-                    )
-                }
-                ExpectedEffect::DrawingChanged { expected } => {
-                    let changed = before.drawing != after.drawing;
-                    (changed == *expected, format!("drawing changed: {changed}"))
-                }
-                ExpectedEffect::NoAssemblyInterference => match after_interference_count {
-                    Some(count) => (
-                        count == 0,
-                        format!("assembly interference count is {count}"),
-                    ),
-                    None => (false, "document is not an assembly".into()),
-                },
-            };
-            EffectCheck {
-                effect,
-                passed,
-                message,
-            }
-        })
-        .collect()
-}
-
-/// Number of declared expected effects that did not pass review.
 pub fn failed_expected_effect_count(artifact: &ReviewArtifact) -> usize {
     artifact
         .expected_effects
@@ -1199,26 +1128,6 @@ fn semantic_change_row(change: &SemanticChange) -> (String, String, String) {
             "Present".into(),
             "Removed".into(),
         ),
-    }
-}
-
-fn expected_effect_label(effect: &ExpectedEffect) -> String {
-    match effect {
-        ExpectedEffect::SketchPointPosition {
-            sketch_id,
-            point_id,
-            ..
-        } => format!("Solved point {sketch_id}/{point_id}"),
-        ExpectedEffect::ParameterExprEquals { id, expr } => {
-            format!("Parameter {id} equals {expr}")
-        }
-        ExpectedEffect::MassDeltaKg { min, max } => {
-            format!("Mass delta is between {min} kg and {max} kg")
-        }
-        ExpectedEffect::DrawingChanged { expected } => {
-            format!("Drawing changed is {expected}")
-        }
-        ExpectedEffect::NoAssemblyInterference => "No assembly interference".into(),
     }
 }
 
