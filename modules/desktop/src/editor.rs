@@ -73,6 +73,9 @@ pub enum FeatureEdit {
         /// Run the length to each side of the sketch plane (ADR-131).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         symmetric: bool,
+        /// Also run this length the other way (ADR-145).
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        back_length_expr: String,
     },
     SetExpression {
         id: String,
@@ -134,34 +137,53 @@ fn part(doc: &OcadDocument) -> Result<()> {
     Ok(())
 }
 
-fn length_field(definition: &FeatureDefinition) -> Option<(&str, String)> {
+fn length_fields(definition: &FeatureDefinition) -> Vec<(&str, String)> {
+    let millimetres = |expr: &Option<String>, value: f64| {
+        expr.clone()
+            .unwrap_or_else(|| format!("{} mm", value * 1000.0))
+    };
     let extent_length = |e: &ExtrudeExtent| match e {
         ExtrudeExtent::Distance { length }
         | ExtrudeExtent::Reversed { length }
-        | ExtrudeExtent::Symmetric { length } => Some(length.meters()),
-        _ => None,
+        | ExtrudeExtent::Symmetric { length }
+        | ExtrudeExtent::TwoSided { length, .. } => Some(length.meters()),
+        ExtrudeExtent::ThroughAll | ExtrudeExtent::ReversedThroughAll => None,
+    };
+    let extent_field = |field, expr, extent| {
+        extent_length(extent)
+            .map(|value| (field, millimetres(expr, value)))
+            .into_iter()
+            .collect::<Vec<_>>()
     };
     let (field, expr, value) = match definition {
-        FeatureDefinition::Extrude(d) => ("length_expr", &d.length_expr, extent_length(&d.extent)?),
-        FeatureDefinition::Hole(d) => ("depth_expr", &d.depth_expr, extent_length(&d.depth)?),
-        FeatureDefinition::StandardHole(d) => (
-            "depth_expr",
-            &d.hole.depth_expr,
-            extent_length(&d.hole.depth)?,
-        ),
+        FeatureDefinition::Extrude(d) => {
+            let mut fields = extent_field("length_expr", &d.length_expr, &d.extent);
+            if let ExtrudeExtent::TwoSided {
+                back_length,
+                back_length_expr,
+                ..
+            } = &d.extent
+            {
+                fields.push((
+                    "back_length_expr",
+                    millimetres(back_length_expr, back_length.meters()),
+                ));
+            }
+            return fields;
+        }
+        FeatureDefinition::Hole(d) => return extent_field("depth_expr", &d.depth_expr, &d.depth),
+        FeatureDefinition::StandardHole(d) => {
+            return extent_field("depth_expr", &d.hole.depth_expr, &d.hole.depth)
+        }
         FeatureDefinition::Fillet(d) => ("radius_expr", &d.radius_expr, d.radius.meters()),
         FeatureDefinition::Chamfer(d) => ("distance_expr", &d.distance_expr, d.distance.meters()),
         FeatureDefinition::LinearPattern(d) => {
             ("spacing_expr", &d.spacing_expr, d.spacing.meters())
         }
         FeatureDefinition::Shell(d) => ("thickness_expr", &d.thickness_expr, d.thickness.meters()),
-        _ => return None,
+        _ => return Vec::new(),
     };
-    Some((
-        field,
-        expr.clone()
-            .unwrap_or_else(|| format!("{} mm", value * 1000.0)),
-    ))
+    vec![(field, millimetres(expr, value))]
 }
 
 pub fn feature_tree(doc: &OcadDocument) -> Result<FeatureTree> {
@@ -173,13 +195,13 @@ pub fn feature_tree(doc: &OcadDocument) -> Result<FeatureTree> {
             .iter()
             .find(|n| &n.id == id)
             .ok_or_else(|| OpenCadError::not_found(format!("feature '{id}'")))?;
-        let fields = length_field(&node.definition)
+        let fields = length_fields(&node.definition)
+            .into_iter()
             .map(|(field, expr)| FeatureField {
                 field: field.into(),
                 expr,
                 unit_hint: "mm, m, or length parameter names".into(),
             })
-            .into_iter()
             .collect();
         let mut closed_profiles = Vec::new();
         // Creation deliberately accepts authored sketches only. Derived
@@ -251,16 +273,28 @@ fn admitted_length(doc: &OcadDocument, expr: &str) -> Result<f64> {
     Ok(value)
 }
 
-/// The new-body extrusion of an admitted profile, and its length in metres.
-/// Without a length it runs through all.
+/// The sides an extrusion runs to, as given in the form.
+struct Sides<'a> {
+    reversed: bool,
+    symmetric: bool,
+    back_length_expr: &'a str,
+}
+
+/// The new-body extrusion of an admitted profile. Without a length it runs
+/// through all.
 fn admitted_extrude(
     doc: &OcadDocument,
     tree: &FeatureTree,
     sketch_feature: &str,
     profile_ref: &str,
     length_expr: Option<&String>,
-    (reversed, symmetric): (bool, bool),
-) -> Result<(ExtrudeFeature, Option<f64>)> {
+    sides: &Sides,
+) -> Result<ExtrudeFeature> {
+    let &Sides {
+        reversed,
+        symmetric,
+        back_length_expr,
+    } = sides;
     if !tree
         .rows
         .iter()
@@ -278,7 +312,20 @@ fn admitted_extrude(
             "symmetric needs a length_expr, and cannot be reversed",
         ));
     }
+    let back_length = (!back_length_expr.is_empty())
+        .then(|| admitted_length(doc, back_length_expr))
+        .transpose()?;
+    if back_length.is_some() && (reversed || symmetric || length.is_none()) {
+        return Err(OpenCadError::validation(
+            "back_length_expr needs a length_expr, and cannot be reversed or symmetric",
+        ));
+    }
     let extent = match (length.map(Length::from_meters), reversed) {
+        (Some(length), _) if back_length.is_some() => ExtrudeExtent::TwoSided {
+            length,
+            back_length: Length::from_meters(back_length.unwrap_or_default()),
+            back_length_expr: Some(back_length_expr.into()),
+        },
         (Some(length), _) if symmetric => ExtrudeExtent::Symmetric { length },
         (Some(length), false) => ExtrudeExtent::Distance { length },
         (Some(length), true) => ExtrudeExtent::Reversed { length },
@@ -287,7 +334,7 @@ fn admitted_extrude(
     };
     let mut def = ExtrudeFeature::boss(sketch_feature, profile_ref, extent);
     def.length_expr = length_expr.cloned();
-    Ok((def, length))
+    Ok(def)
 }
 
 fn current_tree(doc: &OcadDocument, revision: &str) -> Result<FeatureTree> {
@@ -317,21 +364,26 @@ fn combined_plan<K: GeometryKernel>(
         through_all,
         reversed,
         symmetric,
+        back_length_expr,
     } = edit
     else {
         return Ok(None);
     };
     let tree = current_tree(doc, revision)?;
-    let (def, length) = admitted_extrude(
+    let def = admitted_extrude(
         doc,
         &tree,
         sketch_feature,
         profile_ref,
         (!through_all).then_some(length_expr),
-        (*reversed, *symmetric),
+        &Sides {
+            reversed: *reversed,
+            symmetric: *symmetric,
+            back_length_expr,
+        },
     )?;
     let ((target_feature, target_name), solid) =
-        crate::extrude_combination::combine(doc, kernel, (id, name), *mode, (&def, length))?;
+        crate::extrude_combination::combine(doc, kernel, (id, name), *mode, &def)?;
     Ok(Some(FeatureEditPlan {
         revision: revision.into(),
         edit: edit.clone(),
@@ -360,14 +412,19 @@ fn edit_patch(doc: &OcadDocument, revision: &str, edit: &FeatureEdit) -> Result<
             through_all: _,
             reversed,
             symmetric,
+            back_length_expr,
         } => {
-            let (def, _) = admitted_extrude(
+            let def = admitted_extrude(
                 doc,
                 &tree,
                 sketch_feature,
                 profile_ref,
                 Some(length_expr),
-                (*reversed, *symmetric),
+                &Sides {
+                    reversed: *reversed,
+                    symmetric: *symmetric,
+                    back_length_expr,
+                },
             )?;
             PatchOperation::AddFeature {
                 node: FeatureNode::new(id, name, FeatureDefinition::Extrude(def)),

@@ -34,6 +34,8 @@ extrusion alone and hands it to `predicted_solid`, which loft and sweep share.
 Cuts through all get their length from the target body in the feature layer
 ([ADR-129](../adr/ADR-129-through-all-cuts-follow-the-body.md)), which also turns
 reversed extents into forward ones ([ADR-130](../adr/ADR-130-reversed-extrusions.md)).
+A `two_sided` extent becomes one forward extent from a profile moved back
+([ADR-145](../adr/ADR-145-a-length-for-each-side.md)).
 
 P17-015 / [ADR-125](../adr/ADR-125-reviewed-native-sweep-controls.md) adds sweep
 controls. `opencad_geometry::SweepShape` predicts the exact solid and refuses paths

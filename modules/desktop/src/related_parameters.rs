@@ -163,8 +163,18 @@ fn source_feature_ids(node: &FeatureNode) -> Vec<String> {
 fn exprs_from_feature(node: &FeatureNode) -> Vec<String> {
     let mut exprs = Vec::new();
     match &node.definition {
-        FeatureDefinition::Extrude(ExtrudeFeature { length_expr, .. }) => {
+        FeatureDefinition::Extrude(ExtrudeFeature {
+            length_expr,
+            extent,
+            ..
+        }) => {
             push_expr_option(&mut exprs, length_expr);
+            if let opencad_geometry::ExtrudeExtent::TwoSided {
+                back_length_expr, ..
+            } = extent
+            {
+                push_expr_option(&mut exprs, back_length_expr);
+            }
         }
         FeatureDefinition::StandardHole(def) => {
             push_expr_option(&mut exprs, &def.hole.depth_expr);

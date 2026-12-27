@@ -11,7 +11,8 @@ are defined in the [canonical roadmap](roadmap.md).
 | Area | Status | Current evidence | Remaining work |
 |---|---|---|---|
 | README hero gallery (MCAD-P15-010) | Implemented; complete upon qualifying main merge | Ten new 600 × 400 looping native CLI GIFs (5,892,465 bytes combined), opening two-column gallery with source links and early Install navigation; reproducible generator and source/output hash, command, frame and timing manifest | Existing rendering/features only; no new CAD or host evidence and no maturity increment |
-| Faster check of joint motion (MCAD-P17-060) | Implemented; complete upon qualifying main merge | Bounds once for each body and pose | Most of the remaining time is the exact check of parts whose bounds overlap |
+| Extrusions with a length for each side (MCAD-P17-061) | Implemented; complete upon qualifying main merge | New body, join and cut with exact volume and place; editable lengths; saved file | Through all to both sides is not available |
+| Faster check of joint motion (MCAD-P17-060) | Complete: PR #236 | Bounds once for each body and pose | Most of the remaining time is the exact check of parts whose bounds overlap |
 | Faster previews of many parts (MCAD-P17-059) | Complete: PR #235 | Previews skip the interference check; the check computes the bounds of each body once | Each instance is still meshed on its own; joint motion is P17-060 |
 | Regenerate a repeated part once (MCAD-P17-058) | Complete: PR #234 | Shared by document, revision and overrides within one regeneration, also in nested assemblies | Documents are still read for each instance |
 | No second regeneration for warnings (MCAD-P17-057) | Complete: PR #233 | The preview of an assembly returns the warnings of its parts | Without a preview, an assembly shows none of them |

@@ -27,6 +27,7 @@ use crate::state::{
 #[serde(rename_all = "snake_case")]
 pub enum FeatureExprField {
     LengthExpr,
+    BackLengthExpr,
     DepthExpr,
     RadiusExpr,
     DistanceExpr,
@@ -75,6 +76,7 @@ impl FeatureExprField {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::LengthExpr => "length_expr",
+            Self::BackLengthExpr => "back_length_expr",
             Self::DepthExpr => "depth_expr",
             Self::RadiusExpr => "radius_expr",
             Self::DistanceExpr => "distance_expr",
@@ -93,6 +95,7 @@ impl FeatureExprField {
     pub fn parse(field: &str) -> Result<Self> {
         match field {
             "length_expr" => Ok(Self::LengthExpr),
+            "back_length_expr" => Ok(Self::BackLengthExpr),
             "depth_expr" => Ok(Self::DepthExpr),
             "radius_expr" => Ok(Self::RadiusExpr),
             "distance_expr" => Ok(Self::DistanceExpr),
@@ -106,7 +109,7 @@ impl FeatureExprField {
             "base_thickness" => Ok(Self::BaseThickness),
             "rib_height" => Ok(Self::RibHeight),
             _ => Err(OpenCadError::validation(format!(
-                "unsupported feature field '{field}'; expected 'length_expr', 'depth_expr', 'radius_expr', 'distance_expr', 'spacing_expr', 'thickness_expr', 'bore_depth', 'seat_diameter', 'seat_depth', 'seat_included_angle', 'draft_angle', 'base_thickness', or 'rib_height'"
+                "unsupported feature field '{field}'; expected 'length_expr', 'back_length_expr', 'depth_expr', 'radius_expr', 'distance_expr', 'spacing_expr', 'thickness_expr', 'bore_depth', 'seat_diameter', 'seat_depth', 'seat_included_angle', 'draft_angle', 'base_thickness', or 'rib_height'"
             ))),
         }
     }
@@ -1536,6 +1539,18 @@ fn apply_feature_expr(node: &mut FeatureNode, field: FeatureExprField, expr: &st
         }
         (FeatureDefinition::Extrude(extrude), FeatureExprField::LengthExpr) => {
             extrude.length_expr = Some(expr.to_string());
+            Ok(())
+        }
+        (FeatureDefinition::Extrude(extrude), FeatureExprField::BackLengthExpr) => {
+            let opencad_geometry::ExtrudeExtent::TwoSided {
+                back_length_expr, ..
+            } = &mut extrude.extent
+            else {
+                return Err(OpenCadError::validation(
+                    "back_length_expr requires a two_sided extent",
+                ));
+            };
+            *back_length_expr = Some(expr.to_string());
             Ok(())
         }
         (FeatureDefinition::StandardHole(def), FeatureExprField::DepthExpr) => {

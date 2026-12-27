@@ -29,4 +29,5 @@ feature tree now offers the length of a symmetric extrusion or hole for editing.
 - Older versions read files made this way without an error and build one side.
   This is their existing defect. A new extent type would make them refuse, but
   would leave two spellings of the same shape.
-- Two different lengths, and through all to both sides, are not available.
+- Two different lengths are a separate extent ([ADR-145](ADR-145-a-length-for-each-side.md)).
+  Through all to both sides is not available.

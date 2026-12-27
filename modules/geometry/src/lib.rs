@@ -31,8 +31,9 @@ pub use triangle_solid::{read_stl_solid, TriangleSolid};
 pub use instrument::CountingGeometryKernel;
 pub use kernel::{
     BooleanOp, CircularEdgeGeometry, ExtrudeExtent, ExtrudeOperation, FacePick, FilletEdgeSelector,
-    GeometryKernel, HelixSpec, KernelBody, KernelWire, MockGeometryKernel, ProfilePlane,
-    ProfileSegment, RevolveInput, RevolveOperation, SketchPlacement, SolvedCircle, SolvedSketch,
+    ForwardExtrude, GeometryKernel, HelixSpec, KernelBody, KernelWire, MockGeometryKernel,
+    ProfilePlane, ProfileSegment, RevolveInput, RevolveOperation, SketchPlacement, SolvedCircle,
+    SolvedSketch,
 };
 pub use mass::{BoundingBox, MassProperties};
 pub use nurbs::NurbsSurface;

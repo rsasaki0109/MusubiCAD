@@ -258,6 +258,7 @@ fn physical<K: GeometryKernel>(kernel: &K) {
             through_all: false,
             reversed: false,
             symmetric: false,
+            back_length_expr: String::new(),
         };
         apply_feature_edit_with_kernel(&mut doc, &tree.revision, edit, &mut history, kernel)
             .unwrap();

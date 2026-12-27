@@ -62,6 +62,9 @@ fn extent(
         ExtrudeExtent::Reversed { .. } | ExtrudeExtent::ReversedThroughAll => Err(
             OpenCadError::validation(format!("{field} cannot be reversed")),
         ),
+        ExtrudeExtent::TwoSided { .. } => Err(OpenCadError::validation(format!(
+            "{field} cannot differ on each side"
+        ))),
         ExtrudeExtent::ThroughAll => Ok(()),
         ExtrudeExtent::Distance { length: stored }
         | ExtrudeExtent::Symmetric { length: stored } => {
@@ -126,12 +129,24 @@ impl FeatureDefinition {
                     "reversed_through_all is for a cut without length_expr",
                 ))
             }
-            Self::Extrude(def) => extent(
-                "extrude length",
-                &def.extent.forward([0.; 3]).0,
-                def.length_expr.as_ref(),
-                scope,
-            ),
+            Self::Extrude(def) => match &def.extent {
+                ExtrudeExtent::TwoSided {
+                    length: stored,
+                    back_length,
+                    back_length_expr,
+                } => {
+                    let expr = def.length_expr.as_ref();
+                    length("extrude length", expr, stored.meters(), scope)?;
+                    let expr = back_length_expr.as_ref();
+                    length("extrude back length", expr, back_length.meters(), scope).map(|_| ())
+                }
+                other => extent(
+                    "extrude length",
+                    &other.forward([0.; 3]).extent,
+                    def.length_expr.as_ref(),
+                    scope,
+                ),
+            },
             Self::SeatedStandardHole(def) => {
                 let resolve = |expr: Option<&String>,
                                stored: opencad_core::Length|

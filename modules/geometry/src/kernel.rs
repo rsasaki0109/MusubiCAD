@@ -86,6 +86,24 @@ pub enum ExtrudeExtent {
     },
     /// `ThroughAll` the other way, for cuts only.
     ReversedThroughAll,
+    /// `length` along the direction and `back_length` against it (ADR-145).
+    /// Older readers refuse this tag.
+    TwoSided {
+        length: Length,
+        back_length: Length,
+        /// Drives `back_length`, as `length_expr` of the feature drives `length`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        back_length_expr: Option<String>,
+    },
+}
+
+/// What a kernel extrudes for an extent: a forward extent, its direction, and
+/// how far the profile moves first.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ForwardExtrude {
+    pub extent: ExtrudeExtent,
+    pub direction: [f64; 3],
+    pub shift_m: [f64; 3],
 }
 
 impl ExtrudeExtent {
@@ -93,14 +111,29 @@ impl ExtrudeExtent {
         matches!(self, Self::Reversed { .. } | Self::ReversedThroughAll)
     }
 
-    /// The same solid as a forward extent and its direction. Kernels take only
-    /// forward extents.
-    pub fn forward(&self, direction: [f64; 3]) -> (Self, [f64; 3]) {
+    /// The same solid as a forward extent. Kernels take only forward extents.
+    pub fn forward(&self, direction: [f64; 3]) -> ForwardExtrude {
         let back = direction.map(|d| -d);
-        match self {
-            Self::Reversed { length } => (Self::Distance { length: *length }, back),
-            Self::ReversedThroughAll => (Self::ThroughAll, back),
-            other => (other.clone(), direction),
+        let (extent, direction, shift_m) = match self {
+            Self::Reversed { length } => (Self::Distance { length: *length }, back, [0.; 3]),
+            Self::ReversedThroughAll => (Self::ThroughAll, back, [0.; 3]),
+            Self::TwoSided {
+                length,
+                back_length,
+                ..
+            } => (
+                Self::Distance {
+                    length: Length::from_meters(length.meters() + back_length.meters()),
+                },
+                direction,
+                back.map(|d| d * back_length.meters()),
+            ),
+            other => (other.clone(), direction, [0.; 3]),
+        };
+        ForwardExtrude {
+            extent,
+            direction,
+            shift_m,
         }
     }
 
@@ -109,12 +142,21 @@ impl ExtrudeExtent {
         match self {
             Self::Reversed { .. } => Self::Reversed { length },
             Self::Symmetric { .. } => Self::Symmetric { length },
+            Self::TwoSided {
+                back_length,
+                back_length_expr,
+                ..
+            } => Self::TwoSided {
+                length,
+                back_length: *back_length,
+                back_length_expr: back_length_expr.clone(),
+            },
             _ => Self::Distance { length },
         }
     }
 
     /// Refusal of an extent that was not passed through [`Self::forward`].
-    pub fn reversed_in_kernel() -> OpenCadError {
+    pub fn not_forward() -> OpenCadError {
         OpenCadError::validation("kernels extrude forward extents only")
     }
 }
@@ -174,6 +216,14 @@ impl SketchPlacement {
             self.origin_m[1] + self.x_axis_m[1] * u + self.y_axis_m[1] * v,
             self.origin_m[2] + self.x_axis_m[2] * u + self.y_axis_m[2] * v,
         ]
+    }
+
+    /// The same plane moved by `shift_m`.
+    pub fn moved(self, shift_m: [f64; 3]) -> Self {
+        Self {
+            origin_m: std::array::from_fn(|i| self.origin_m[i] + shift_m[i]),
+            ..self
+        }
     }
 
     pub fn extrude_direction_m(self) -> [f64; 3] {
@@ -956,9 +1006,9 @@ impl GeometryKernel for MockGeometryKernel {
             ExtrudeExtent::Distance { length } => length.meters(),
             ExtrudeExtent::Symmetric { length } => length.meters() * 2.0,
             ExtrudeExtent::ThroughAll => 1.0,
-            ExtrudeExtent::Reversed { .. } | ExtrudeExtent::ReversedThroughAll => {
-                return Err(ExtrudeExtent::reversed_in_kernel())
-            }
+            ExtrudeExtent::Reversed { .. }
+            | ExtrudeExtent::ReversedThroughAll
+            | ExtrudeExtent::TwoSided { .. } => return Err(ExtrudeExtent::not_forward()),
         };
         if length <= 0.0 {
             return Err(OpenCadError::validation("extrude length must be positive"));

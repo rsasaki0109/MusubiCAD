@@ -215,9 +215,9 @@ impl Profile {
                     "through-all needs a future explicit bounded contract",
                 ))
             }
-            ExtrudeExtent::Reversed { .. } | ExtrudeExtent::ReversedThroughAll => {
-                return Err(ExtrudeExtent::reversed_in_kernel())
-            }
+            ExtrudeExtent::Reversed { .. }
+            | ExtrudeExtent::ReversedThroughAll
+            | ExtrudeExtent::TwoSided { .. } => return Err(ExtrudeExtent::not_forward()),
         };
         dimension(length)?;
         let direction = unit(direction)?;

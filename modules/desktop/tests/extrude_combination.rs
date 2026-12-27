@@ -42,6 +42,7 @@ fn extrude(outline: &str, length: &str, mode: ExtrudeMode) -> FeatureEdit {
         mode,
         reversed: false,
         symmetric: false,
+        back_length_expr: String::new(),
     }
 }
 
@@ -245,6 +246,7 @@ fn useless_or_broken_combinations_are_refused_without_a_change() {
                 through_all,
                 reversed,
                 symmetric,
+                back_length_expr,
                 profile_ref,
             } => FeatureEdit::CreateExtrude {
                 profile_ref: if revision == "stale" {
@@ -260,6 +262,7 @@ fn useless_or_broken_combinations_are_refused_without_a_change() {
                 through_all,
                 reversed,
                 symmetric,
+                back_length_expr,
             },
             other => other,
         };
@@ -574,4 +577,137 @@ fn an_evaluated_length_keeps_the_kind_of_extent() {
     ] {
         assert_eq!(stored.with_length(length), evaluated);
     }
+}
+
+fn and_back(mut edit: FeatureEdit, length: &str) -> FeatureEdit {
+    if let FeatureEdit::CreateExtrude {
+        back_length_expr, ..
+    } = &mut edit
+    {
+        *back_length_expr = length.into();
+    }
+    edit
+}
+
+#[test]
+fn two_lengths_run_to_their_own_side_and_stay_editable() {
+    let mut doc = fixture();
+    let mut history = DocumentHistory::default();
+    // From the plane at 15 mm: 10 mm up and 4 mm down.
+    let block = and_back(extrude("block_mid", "10 mm", NewBody), "mid_height - 11 mm");
+    apply(&mut doc, &mut history, block);
+    let measured = mass(&doc);
+    near(measured.volume_m3 * 1e9, 480. * 14.);
+    near(measured.center_of_mass[2] * 1e3, 18.);
+
+    // The second length follows its parameter.
+    let mut taller = doc.clone();
+    let patch = DesignPatch::new(vec![PatchOperation::SetParameter {
+        id: "param:mid_height".into(),
+        expr: "16 mm".into(),
+    }]);
+    apply_patch_to_document(&mut taller, &patch).unwrap();
+    near(mass(&taller).volume_m3 * 1e9, 480. * 15.);
+
+    // From 20 mm to 45 mm around the plane at 40 mm; 5 mm of it is in the block.
+    let boss = and_back(extrude("block_top", "5 mm", Join), "20 mm");
+    let joined = plan(&doc, boss.clone()).unwrap();
+    near(
+        joined.combination.unwrap().changed_volume_m3 * 1e9,
+        780. * 25. - 480. * 5.,
+    );
+    apply(&mut doc, &mut history, boss);
+    // A cut from a datum plane runs down: 2 mm down and 3 mm up from 15 mm.
+    let pocket = and_back(extrude("bore_mid", "2 mm", Cut), "3 mm");
+    apply(&mut doc, &mut history, pocket);
+    let (low, top, bore) = (480. * 9., 780. * 25., 25. * PI * 5.);
+    let measured = mass(&doc);
+    near(measured.volume_m3 * 1e9, low + top - bore);
+    near(
+        measured.center_of_mass[2] * 1e3,
+        (low * 15.5 + top * 32.5 - bore * 15.5) / (low + top - bore),
+    );
+
+    // Both lengths can be edited, and the file keeps them.
+    let tree = feature_tree(&doc).unwrap();
+    let row = tree.rows.iter().find(|r| r.id == "feature:block_mid_add");
+    let fields: Vec<_> = row.unwrap().fields.iter().collect();
+    assert_eq!(
+        fields
+            .iter()
+            .map(|f| (&*f.field, &*f.expr))
+            .collect::<Vec<_>>(),
+        [
+            ("length_expr", "10 mm"),
+            ("back_length_expr", "mid_height - 11 mm")
+        ]
+    );
+    let edit = FeatureEdit::SetExpression {
+        id: "feature:block_mid_add".into(),
+        field: "back_length_expr".into(),
+        expr: "6 mm".into(),
+    };
+    apply(&mut doc, &mut history, edit);
+    near(mass(&doc).volume_m3 * 1e9, low + top - bore + 480. * 2.);
+    let folder = std::env::temp_dir().join(format!("musubicad-two-sided-{}", std::process::id()));
+    let path = folder.join("part.ocad.d");
+    opencad_file::write_ocad(&path, &doc).unwrap();
+    let read = opencad_file::read_ocad(&path);
+    let text = std::fs::read_to_string(path.join("graph/features.json"));
+    std::fs::remove_dir_all(&folder).unwrap();
+    let read = read.unwrap();
+    assert_eq!(document_design_state(&read), document_design_state(&doc));
+    assert!(text.unwrap().contains("\"two_sided\""));
+    near(mass(&read).volume_m3 * 1e9, low + top - bore + 480. * 2.);
+
+    for edit in [
+        and_back(reversed(extrude("bore_mid", "4 mm", Cut)), "2 mm"),
+        and_back(both_sides(extrude("bore_mid", "4 mm", Cut)), "2 mm"),
+        and_back(extrude("bore_mid", "", Cut), "2 mm"),
+    ] {
+        let error = plan(&doc, edit).unwrap_err().to_string();
+        assert!(error.contains("back_length_expr needs"), "{error}");
+    }
+    for wrong in ["0 mm", "-2 mm", "3", "absent"] {
+        assert!(plan(&doc, and_back(extrude("bore_mid", "4 mm", Cut), wrong)).is_err());
+    }
+}
+
+#[test]
+fn two_sided_extents_are_checked_and_drive_only_extrusions() {
+    use opencad_core::Length;
+    use opencad_feature::{ExtrudeFeature, FeatureDefinition, HoleFeature};
+    use opencad_geometry::ExtrudeExtent;
+    let extent = |up: f64, down: f64| ExtrudeExtent::TwoSided {
+        length: Length::from_meters(up),
+        back_length: Length::from_meters(down),
+        back_length_expr: None,
+    };
+    let valid = |d: FeatureDefinition| d.validate_values(&Default::default()).is_ok();
+    let extrude =
+        |extent| FeatureDefinition::Extrude(ExtrudeFeature::boss("feature:s", "p", extent));
+    assert!(valid(extrude(extent(0.01, 0.004))));
+    assert!(!valid(extrude(extent(0.01, 0.))));
+    assert!(!valid(extrude(extent(0., 0.004))));
+    let hole = HoleFeature::through("feature:s", "p", extent(0.01, 0.004), "feature:b");
+    assert!(!valid(FeatureDefinition::Hole(hole)));
+    assert_eq!(
+        extent(0.01, 0.004).with_length(Length::from_meters(0.02)),
+        extent(0.02, 0.004)
+    );
+    let forward = extent(0.01, 0.004).forward([0., 0., 1.]);
+    assert_eq!(forward.direction, [0., 0., 1.]);
+    assert_eq!(forward.shift_m, [0., 0., -0.004]);
+
+    // Other extents have no second length to set.
+    let mut doc = fixture();
+    let edit = plan(&doc, self::extrude("block_low", "5 mm", NewBody)).unwrap();
+    apply_patch_to_document(&mut doc, &edit.patch).unwrap();
+    let patch = DesignPatch::new(vec![PatchOperation::SetFeatureExpr {
+        feature_id: "feature:block_low_add".into(),
+        field: "back_length_expr".into(),
+        expr: "2 mm".into(),
+    }]);
+    let error = apply_patch_to_document(&mut doc, &patch).unwrap_err();
+    assert!(error.to_string().contains("two_sided"), "{error}");
 }

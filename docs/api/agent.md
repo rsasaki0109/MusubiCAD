@@ -425,6 +425,7 @@ see [Drawing API](drawing.md#semantic-edge-dimensions-mcad-p10-003).
 | field | Feature type | Resolved field |
 |---|---|---|
 | `length_expr` | `extrude` | `extent.length` |
+| `back_length_expr` | `extrude` with a `two_sided` extent | `extent.back_length` |
 | `depth_expr` | `hole` | `depth` |
 | `radius_expr` | `fillet` | `radius` |
 | `distance_expr` | `chamfer` | `distance` |

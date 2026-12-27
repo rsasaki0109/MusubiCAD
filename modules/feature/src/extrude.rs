@@ -3,7 +3,10 @@
 use serde::{Deserialize, Serialize};
 
 use opencad_core::{Length, OpenCadError, Result};
-use opencad_geometry::{BooleanOp, ExtrudeExtent, ExtrudeOperation, GeometryKernel, KernelBody};
+use opencad_geometry::{
+    BooleanOp, ExtrudeExtent, ExtrudeOperation, ForwardExtrude, GeometryKernel, KernelBody,
+    SketchPlacement,
+};
 
 use crate::feature::{Feature, FeatureDefinition, FeatureNode, FeatureOutput, RegenContext};
 use crate::sketch_bridge::{extrude_direction_for_operation, profile_to_solved_with_context};
@@ -68,7 +71,7 @@ impl Feature for ExtrudeFeatureExecutor {
         };
 
         let sketch = ctx.sketch_for_feature(def.sketch_feature.as_str())?;
-        let solved = profile_to_solved_with_context(sketch, &def.profile_ref, ctx)?;
+        let mut solved = profile_to_solved_with_context(sketch, &def.profile_ref, ctx)?;
         if solved.cubic_bezier.is_some()
             && (!matches!(def.operation, ExtrudeOperation::NewBody) || def.target_feature.is_some())
         {
@@ -76,9 +79,19 @@ impl Feature for ExtrudeFeatureExecutor {
                 "closed cubic supports NewBody extrusion only",
             ));
         }
-        let (extent, direction) =
-            def.extent
-                .forward(extrude_direction_for_operation(sketch, ctx, def.operation)?);
+        let ForwardExtrude {
+            extent,
+            direction,
+            shift_m,
+        } = def
+            .extent
+            .forward(extrude_direction_for_operation(sketch, ctx, def.operation)?);
+        solved.placement = Some(
+            solved
+                .placement
+                .unwrap_or_else(SketchPlacement::global_xy)
+                .moved(shift_m),
+        );
         let kernel = ctx.kernel();
         let wire = kernel.make_wire_from_sketch(&solved)?;
 

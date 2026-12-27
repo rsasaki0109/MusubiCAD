@@ -154,6 +154,7 @@ fn extrude<K: GeometryKernel>(doc: &mut OcadDocument, owner: &str, profile: &str
             through_all: false,
             reversed: false,
             symmetric: false,
+            back_length_expr: String::new(),
         },
         &mut DocumentHistory::default(),
         kernel,
