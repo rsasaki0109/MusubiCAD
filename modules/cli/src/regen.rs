@@ -45,6 +45,8 @@ pub struct RegenSummary {
     pub drawing_radial_dimensions: Vec<crate::drawing::DrawingRadialDimensionResult>,
     pub drawing_sections: Vec<crate::drawing::DrawingSectionResult>,
     pub drawing_details: Vec<crate::drawing::DrawingDetailResult>,
+    /// Findings of parts that do not stop regeneration (MCAD-P17-055).
+    pub warnings: Vec<opencad_core::ValidationMessage>,
 }
 
 /// Serializable regeneration result for Agent API responses.
@@ -79,6 +81,10 @@ pub struct RegenResult {
     pub drawing_sections: Vec<crate::drawing::DrawingSectionResult>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub drawing_details: Vec<crate::drawing::DrawingDetailResult>,
+    /// Findings of parts that do not stop regeneration, such as a cut that
+    /// misses its body (MCAD-P17-055).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<opencad_core::ValidationMessage>,
 }
 
 /// Design body required for in-memory regeneration.
@@ -125,6 +131,7 @@ impl From<RegenSummary> for RegenResult {
             drawing_radial_dimensions: summary.drawing_radial_dimensions,
             drawing_sections: summary.drawing_sections,
             drawing_details: summary.drawing_details,
+            warnings: summary.warnings,
         }
     }
 }
@@ -186,6 +193,7 @@ pub fn regen_ocad_document(path: &str, doc: &OcadDocument) -> Result<RegenSummar
             drawing_radial_dimensions: drawing.radial_dimensions,
             drawing_sections: drawing.sections,
             drawing_details: drawing.details,
+            warnings: Vec::new(),
         });
     }
     if let Some(assembly) = &doc.assembly {
@@ -390,6 +398,7 @@ fn regen_assembly_with_kernel(
         drawing_radial_dimensions: Vec::new(),
         drawing_sections: Vec::new(),
         drawing_details: Vec::new(),
+        warnings: opencad_desktop::library_insert::assembly_part_warnings(&report).messages(),
     })
 }
 
@@ -481,6 +490,7 @@ pub fn regenerate_part(
         let kernel_name = OcctGeometryKernel::occt_version().to_string();
         let report = model.regenerate(&kernel, &registry, parameters, semantic_refs)?;
         let (volume_m3, mass_kg) = mass_for_active_body(model, &kernel);
+        let warnings = model.idle_cut_warnings(&kernel)?;
         Ok(RegenSummary {
             assembly_leaves: Vec::new(),
             kernel: kernel_name,
@@ -496,6 +506,7 @@ pub fn regenerate_part(
             drawing_radial_dimensions: Vec::new(),
             drawing_sections: Vec::new(),
             drawing_details: Vec::new(),
+            warnings,
         })
     }
 
@@ -519,6 +530,7 @@ pub fn regenerate_part(
             drawing_radial_dimensions: Vec::new(),
             drawing_sections: Vec::new(),
             drawing_details: Vec::new(),
+            warnings: Vec::new(),
         })
     }
 }
@@ -537,6 +549,7 @@ fn mass_for_active_body<K: GeometryKernel>(
 }
 
 pub fn print_summary(summary: &RegenSummary) {
+    crate::patch::print_warnings(&summary.warnings);
     println!("kernel: {}", summary.kernel);
     for detail in &summary.drawing_details {
         println!(

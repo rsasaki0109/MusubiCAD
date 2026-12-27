@@ -115,7 +115,7 @@ regeneration }`; the compatibility helper retains its `RegenReport` return.
 | Preview | `preview_document_cmd` | `screenshot` | — (CLI provides parity) |
 | Refresh | `inspect_document_cmd` + `preview_document_cmd` | `inspect`, `screenshot` | — (CLI provides parity) |
 | List parameters | `list_document_parameters_cmd` | `params [--json]` | `opencad.query_document` / document inspection |
-| Warnings (on Open/Refresh and after every edit) | `list_document_warnings_cmd` | `validate` | `opencad.validate` (`warnings`) |
+| Warnings (on Open/Refresh and after every edit) | `list_document_warnings_cmd` | `validate`; `regen` for the parts of an assembly | `opencad.validate`, `opencad.regen_document` (`warnings`) |
 | Edit parameter | `set_document_parameter_cmd` | `patch` with `set_parameter` | `opencad.patch_apply_document` |
 | Undo document edit | `undo_document_cmd` | — | `opencad.history_undo_document` |
 | Redo document edit | `redo_document_cmd` | — | `opencad.history_redo_document` |

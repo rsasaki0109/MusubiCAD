@@ -39,6 +39,7 @@ pub mod reach;
 pub mod regen;
 pub mod residual;
 pub mod solve;
+pub mod warnings;
 
 pub use component::{Component, ComponentSourceKind};
 pub use connector::{validate_connectors, Connector};

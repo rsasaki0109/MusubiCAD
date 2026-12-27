@@ -1,5 +1,6 @@
 //! `musubicad review` — self-contained DesignPatch review artifacts.
 
+use opencad_assembly::warnings::InstanceWarnings;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -278,26 +279,34 @@ fn verify_patch_with_scenes(
 
     // A document that is already broken may be repaired by the patch, so a
     // failing "before" is evidence to report, not a reason to reject.
-    let (before_scene, before_interference_count, before_regen_error, before_failed) =
-        match document_scene(document_path, before, false) {
-            Ok(evidence) => (
-                evidence.scene,
-                evidence.interference_count,
-                None,
-                evidence.failed_instances,
-            ),
-            Err(error) => (
-                RenderScene::empty()?,
-                None,
-                Some(error.to_string()),
-                BTreeMap::new(),
-            ),
-        };
+    let (
+        before_scene,
+        before_interference_count,
+        before_regen_error,
+        before_failed,
+        before_warnings,
+    ) = match document_scene(document_path, before, false) {
+        Ok(evidence) => (
+            evidence.scene,
+            evidence.interference_count,
+            None,
+            evidence.failed_instances,
+            evidence.part_warnings,
+        ),
+        Err(error) => (
+            RenderScene::empty()?,
+            None,
+            Some(error.to_string()),
+            BTreeMap::new(),
+            InstanceWarnings::default(),
+        ),
+    };
     let DocumentScene {
         scene: after_scene,
         interference_count: after_interference_count,
         assembly_assertions,
         failed_instances: after_failed,
+        part_warnings: after_warnings,
     } = document_scene(document_path, &after, true)
         .map_err(|error| error.with_context("patched document does not regenerate"))?;
     // An assembly regenerates instance by instance, so a patch that breaks one
@@ -343,6 +352,8 @@ fn verify_patch_with_scenes(
         &diff,
         after_interference_count,
     );
+    let mut warnings = opencad_desktop::new_regeneration_warnings(before, &after)?;
+    warnings.extend(after_warnings.since(&before_warnings).messages());
     let verification = PatchVerification {
         diff,
         geometry: ReviewGeometry {
@@ -357,7 +368,7 @@ fn verify_patch_with_scenes(
         expected_effects,
         reference_provenance,
         assertions,
-        warnings: opencad_desktop::new_regeneration_warnings(before, &after)?,
+        warnings,
     };
     Ok(VerifiedPatch {
         after,
@@ -500,6 +511,8 @@ struct DocumentScene {
     assembly_assertions: Option<AssertionContext>,
     /// Assembly instances that failed to regenerate: id → message.
     failed_instances: BTreeMap<String, String>,
+    /// Findings of the parts of an assembly (MCAD-P17-055).
+    part_warnings: InstanceWarnings,
 }
 
 impl DocumentScene {
@@ -509,6 +522,7 @@ impl DocumentScene {
             interference_count: None,
             assembly_assertions: None,
             failed_instances: BTreeMap::new(),
+            part_warnings: InstanceWarnings::default(),
         }
     }
 }
@@ -536,6 +550,7 @@ fn document_scene(path: &str, doc: &OcadDocument, with_assertions: bool) -> Resu
                     ..AssertionContext::default()
                 }),
                 failed_instances: BTreeMap::new(),
+                part_warnings: InstanceWarnings::default(),
             });
         }
         let assertions: &[opencad_core::Assertion] = if with_assertions {
@@ -566,6 +581,9 @@ fn document_scene(path: &str, doc: &OcadDocument, with_assertions: bool) -> Resu
             interference_count: Some(evidence.interference_count),
             assembly_assertions: Some(context),
             failed_instances,
+            part_warnings: opencad_desktop::library_insert::assembly_part_warnings(
+                &evidence.report,
+            ),
         });
     }
     if let Some(drawing) = &doc.drawing {

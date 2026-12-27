@@ -10,11 +10,14 @@ use std::path::Path;
 
 use opencad_ai::{DesignPatch, PatchOperation};
 use opencad_assembly::library::{parse_unit_literal, ExposedUnitKind};
+use opencad_assembly::warnings::InstanceWarnings;
 use opencad_assembly::{
     bom_expanded_model, AssemblyModel, AssemblyRegenReport, Component, Instance,
     InstanceRegenStatus, LibraryRef, LibraryResolver, Placement,
 };
-use opencad_core::{ComponentId, DocumentKind, InstanceId, OpenCadError, Result};
+use opencad_core::{
+    ComponentId, DocumentKind, InstanceId, OpenCadError, Result, ValidationMessage,
+};
 use opencad_feature::FeatureRegistry;
 use opencad_file::{
     apply_patch_to_document, apply_patch_with_history, read_ocad, write_ocad, DocumentHistory,
@@ -87,6 +90,9 @@ pub struct LibraryInsertPlan {
     pub bounds_min_m: [f64; 3],
     pub bounds_max_m: [f64; 3],
     pub bom_line: LibraryBomLine,
+    /// Findings the insert brings, such as a cut that misses its body.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<ValidationMessage>,
     pub patch: DesignPatch,
 }
 
@@ -169,6 +175,16 @@ fn free_id(model_json: &str, prefix: &str, stem: &str) -> String {
         .unwrap_or(first)
 }
 
+/// Findings of the parts in a regenerated assembly. The mock kernel does not
+/// compute what a cut removes, so builds without OCCT have none.
+pub fn assembly_part_warnings(report: &AssemblyRegenReport) -> InstanceWarnings {
+    if cfg!(feature = "occt") {
+        report.part_warnings()
+    } else {
+        InstanceWarnings::default()
+    }
+}
+
 pub(crate) fn failed_instances(report: &AssemblyRegenReport) -> BTreeMap<String, String> {
     report
         .instances
@@ -200,6 +216,30 @@ pub(crate) fn regenerate<K: GeometryKernel>(
     )
 }
 
+/// Regenerate the assembly `doc` stored at `path`. Libraries are loaded when
+/// the project has a table.
+pub(crate) fn regenerate_file_assembly<K: GeometryKernel>(
+    path: &Path,
+    doc: &OcadDocument,
+    kernel: &K,
+) -> Result<AssemblyRegenReport> {
+    let project_root = assembly_project_root(path);
+    let libraries = LibraryResolver::load_if_present(&project_root)?;
+    let model = doc
+        .assembly
+        .as_ref()
+        .ok_or_else(|| invalid("assembly document is missing its assembly model"))?;
+    opencad_assembly::regenerate_assembly_with_libraries(
+        model,
+        &doc.metadata.id,
+        &project_root,
+        kernel,
+        &FeatureRegistry::with_defaults(),
+        &mut crate::preview::load_child_document,
+        libraries.as_ref(),
+    )
+}
+
 /// Regenerate an assembly before and after a history step and refuse the step
 /// if any instance newly fails. Libraries are loaded when the project has a
 /// table.
@@ -209,27 +249,10 @@ pub(crate) fn verify_assembly_step<K: GeometryKernel>(
     after: &OcadDocument,
     kernel: &K,
 ) -> Result<()> {
-    let project_root = assembly_project_root(path);
-    let libraries = LibraryResolver::load_if_present(&project_root)?;
-    let report = |doc: &OcadDocument| -> Result<AssemblyRegenReport> {
-        let model = doc
-            .assembly
-            .as_ref()
-            .ok_or_else(|| invalid("assembly document is missing its assembly model"))?;
-        opencad_assembly::regenerate_assembly_with_libraries(
-            model,
-            &doc.metadata.id,
-            &project_root,
-            kernel,
-            &FeatureRegistry::with_defaults(),
-            &mut crate::preview::load_child_document,
-            libraries.as_ref(),
-        )
-    };
-    let before_failed = report(before)
+    let before_failed = regenerate_file_assembly(path, before, kernel)
         .map(|r| failed_instances(&r))
         .unwrap_or_default();
-    if let Some((id, message)) = failed_instances(&report(after)?)
+    if let Some((id, message)) = failed_instances(&regenerate_file_assembly(path, after, kernel)?)
         .into_iter()
         .find(|(id, _)| !before_failed.contains_key(id))
     {
@@ -344,7 +367,8 @@ pub fn plan_library_insert_with_kernel<K: GeometryKernel>(
         .ok_or_else(|| invalid("patched document lost its assembly model"))?;
 
     // Refuse an insert that newly breaks any instance, including itself.
-    let before = failed_instances(&regenerate(&project_root, doc, model, &libraries, kernel)?);
+    let before_report = regenerate(&project_root, doc, model, &libraries, kernel)?;
+    let before = failed_instances(&before_report);
     let after = regenerate(
         &project_root,
         &candidate,
@@ -391,6 +415,9 @@ pub fn plan_library_insert_with_kernel<K: GeometryKernel>(
         reuses_component: existing.is_some(),
         instance_id: instance_id.to_string(),
         library_revision: resolved.revision.as_str().to_string(),
+        warnings: assembly_part_warnings(&after)
+            .since(&assembly_part_warnings(&before_report))
+            .messages(),
         placement,
         volume_m3,
         bounds_min_m: bounds.min,

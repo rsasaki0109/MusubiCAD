@@ -468,5 +468,8 @@ instance (ADR-114 §4, MCAD-P19-004): Tauri `plan_library_override_cmd` /
   after the edit: `bom_line_before`, the line the instance leaves, and
   `bom_line_after`, the line it joins. A quantity of 0 means the line does
   not exist on that side.
+- `warnings`, absent when empty: cuts that miss their body in a part of the assembly
+  because of the edit (`cut_removes_nothing`, `copy_removes_nothing`). The review of an
+  insert has them too.
 - Apply re-plans from the file and commits through DesignPatch history. It
   writes only if the assembly did not change during verification.
