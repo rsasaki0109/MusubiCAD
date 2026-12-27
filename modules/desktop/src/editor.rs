@@ -6,7 +6,9 @@ use opencad_ai::{
     DesignPatch, FeaturePosition, PatchOperation,
 };
 use opencad_core::{DocumentKind, Length, OpenCadError, Result};
-use opencad_feature::{ExtrudeFeature, FeatureDefinition, FeatureNode, FeatureRegistry};
+use opencad_feature::{
+    ExtrudeFeature, FeatureDefinition, FeatureNode, FeatureRegistry, StandardHoleSeat,
+};
 use opencad_file::{
     apply_patch_with_history, document_design_state, read_ocad, write_ocad, DocumentHistory,
     DocumentHistoryState, OcadDocument,
@@ -168,7 +170,10 @@ fn part(doc: &OcadDocument) -> Result<()> {
     Ok(())
 }
 
-fn length_fields(definition: &FeatureDefinition) -> Vec<(&str, String)> {
+/// Fields of a feature that hold an angle.
+const ANGLE_FIELDS: [&str; 1] = ["seat_included_angle"];
+
+fn editable_fields(definition: &FeatureDefinition) -> Vec<(&str, String)> {
     let millimetres = |expr: &Option<String>, value: f64| {
         expr.clone()
             .unwrap_or_else(|| format!("{} mm", value * 1000.0))
@@ -207,6 +212,44 @@ fn length_fields(definition: &FeatureDefinition) -> Vec<(&str, String)> {
         FeatureDefinition::Hole(d) => return extent_field("depth_expr", &d.depth_expr, &d.depth),
         FeatureDefinition::StandardHole(d) => {
             return extent_field("depth_expr", &d.hole.depth_expr, &d.hole.depth)
+        }
+        FeatureDefinition::SeatedStandardHole(d) => {
+            let mut fields = vec![(
+                "bore_depth",
+                millimetres(&d.bore_depth_expr, d.bore_depth.meters()),
+            )];
+            match &d.seat {
+                StandardHoleSeat::Counterbore {
+                    diameter,
+                    depth,
+                    diameter_expr,
+                    depth_expr,
+                } => fields.extend([
+                    (
+                        "seat_diameter",
+                        millimetres(diameter_expr, diameter.meters()),
+                    ),
+                    ("seat_depth", millimetres(depth_expr, depth.meters())),
+                ]),
+                StandardHoleSeat::Countersink {
+                    diameter,
+                    included_angle,
+                    diameter_expr,
+                    included_angle_expr,
+                } => fields.extend([
+                    (
+                        "seat_diameter",
+                        millimetres(diameter_expr, diameter.meters()),
+                    ),
+                    (
+                        "seat_included_angle",
+                        included_angle_expr
+                            .clone()
+                            .unwrap_or_else(|| format!("{} deg", included_angle.degrees())),
+                    ),
+                ]),
+            }
+            return fields;
         }
         FeatureDefinition::Fillet(d) => ("radius_expr", &d.radius_expr, d.radius.meters()),
         FeatureDefinition::Chamfer(d) => ("distance_expr", &d.distance_expr, d.distance.meters()),
@@ -258,7 +301,7 @@ fn extrude_sides(node: &FeatureNode) -> Option<ExtrudeSides> {
         ),
         ..ExtrudeSides::default()
     };
-    for (field, expr) in length_fields(&node.definition) {
+    for (field, expr) in editable_fields(&node.definition) {
         match field {
             "back_length_expr" => sides.back_length_expr = expr,
             _ => sides.length_expr = expr,
@@ -276,12 +319,16 @@ pub fn feature_tree(doc: &OcadDocument) -> Result<FeatureTree> {
             .iter()
             .find(|n| &n.id == id)
             .ok_or_else(|| OpenCadError::not_found(format!("feature '{id}'")))?;
-        let fields = length_fields(&node.definition)
+        let fields = editable_fields(&node.definition)
             .into_iter()
             .map(|(field, expr)| FeatureField {
                 field: field.into(),
                 expr,
-                unit_hint: "mm, m, or length parameter names".into(),
+                unit_hint: if ANGLE_FIELDS.contains(&field) {
+                    "deg, rad, or angle parameter names".into()
+                } else {
+                    "mm, m, or length parameter names".into()
+                },
             })
             .collect();
         let mut closed_profiles = Vec::new();
@@ -351,6 +398,36 @@ fn admitted_length(doc: &OcadDocument, expr: &str) -> Result<f64> {
     let value = eval_length_expr_strict(expr, &scope)?;
     if value <= 0.0 {
         return Err(OpenCadError::validation("feature length must be positive"));
+    }
+    Ok(value)
+}
+
+/// An angle in radians; the feature checks its own range.
+fn admitted_angle(doc: &OcadDocument, expr: &str) -> Result<f64> {
+    let names = parameter_names_in_expr(expr);
+    let has_units = expr.split(|c: char| !c.is_alphabetic()).any(|u| {
+        matches!(
+            u,
+            "deg" | "rad" | "degree" | "degrees" | "radian" | "radians"
+        )
+    });
+    if names.is_empty() && !has_units {
+        return Err(OpenCadError::validation(
+            "angle input requires explicit units or angle parameter names",
+        ));
+    }
+    if names
+        .iter()
+        .any(|name| !opencad_graph::param_eval::is_angle_parameter(name))
+    {
+        return Err(OpenCadError::validation(
+            "angle input cannot reference a length parameter",
+        ));
+    }
+    let scope = evaluate_param_graph_strict(&doc.parameters)?;
+    let value = opencad_graph::eval_angle_expr_strict(expr, &scope)?;
+    if value <= 0.0 {
+        return Err(OpenCadError::validation("feature angle must be positive"));
     }
     Ok(value)
 }
@@ -599,7 +676,11 @@ fn edit_patch(doc: &OcadDocument, revision: &str, edit: &FeatureEdit) -> Result<
                     "feature field is not admitted by the editor",
                 ));
             }
-            admitted_length(doc, expr)?;
+            if ANGLE_FIELDS.contains(&field.as_str()) {
+                admitted_angle(doc, expr)?;
+            } else {
+                admitted_length(doc, expr)?;
+            }
             PatchOperation::SetFeatureExpr {
                 feature_id: id.clone(),
                 field: field.clone(),

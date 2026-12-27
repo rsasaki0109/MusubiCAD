@@ -919,3 +919,128 @@ fn a_made_hole_changes_between_a_depth_and_through_all() {
     let (before, after) = (before.unwrap(), made.evidence.volume_m3.unwrap());
     assert!((after / before - 1.).abs() < 1e-9, "{after} {before}");
 }
+
+#[test]
+fn a_made_seat_can_be_changed_in_the_feature_tree() {
+    let kernel = OcctGeometryKernel::new();
+    let set = |doc: &mut OcadDocument, field: &str, expr: &str| {
+        let revision = feature_tree(doc).unwrap().revision;
+        let edit = FeatureEdit::SetExpression {
+            id: "feature:hole_1".into(),
+            field: field.into(),
+            expr: expr.into(),
+        };
+        let history = &mut DocumentHistory::default();
+        apply_feature_edit_with_kernel(doc, &revision, edit, history, &kernel)
+    };
+    let made = |seat: HoleSeatInput| {
+        let mut doc = fixture();
+        let mut create = intent(&doc);
+        create.seat = seat;
+        create.depth = "bore_depth".into();
+        apply_hole_create_with_kernel(&mut doc, &create, &mut DocumentHistory::default(), &kernel)
+            .unwrap();
+        doc
+    };
+    let fields = |doc: &OcadDocument| -> Vec<(String, String)> {
+        let tree = feature_tree(doc).unwrap();
+        let row = tree.rows.into_iter().find(|r| r.id == "feature:hole_1");
+        row.unwrap()
+            .fields
+            .into_iter()
+            .map(|f| (f.field, f.expr))
+            .collect()
+    };
+    let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
+    let volume_is = |result: opencad_core::Result<FeatureEditResult>, wanted: f64| {
+        let volume = result.unwrap().evidence.volume_m3.unwrap() * 1e9;
+        assert!(
+            (volume - wanted).abs() < 1e-4,
+            "{volume} instead of {wanted}"
+        );
+    };
+    let r = 3.3_f64;
+
+    let mut doc = made(HoleSeatInput::Counterbore {
+        diameter: "seat_diameter".into(),
+        depth: "seat_depth".into(),
+    });
+    assert_eq!(
+        fields(&doc),
+        [
+            pair("bore_depth", "bore_depth"),
+            pair("seat_diameter", "seat_diameter"),
+            pair("seat_depth", "seat_depth")
+        ]
+    );
+    let bored =
+        |big: f64, d: f64, depth: f64| 12000. - PI * r * r * depth - PI * (big * big - r * r) * d;
+    volume_is(set(&mut doc, "seat_diameter", "13 mm"), bored(6.5, 4., 10.));
+    volume_is(
+        set(&mut doc, "seat_depth", "seat_depth / 2"),
+        bored(6.5, 2., 10.),
+    );
+    volume_is(set(&mut doc, "bore_depth", "7 mm"), bored(6.5, 2., 7.));
+    let state = document_design_state(&doc);
+    for (field, expr) in [
+        ("seat_depth", "7 mm"),
+        ("seat_diameter", "6 mm"),
+        ("seat_diameter", "30 mm"),
+        ("seat_diameter", "seat_angle"),
+        ("seat_included_angle", "90 deg"),
+        ("bore_depth", "11 mm"),
+    ] {
+        assert!(set(&mut doc, field, expr).is_err(), "{field} {expr}");
+    }
+    assert_eq!(document_design_state(&doc), state);
+
+    let mut doc = made(HoleSeatInput::Countersink {
+        diameter: "11 mm".into(),
+        included_angle: "seat_angle".into(),
+    });
+    assert_eq!(
+        fields(&doc)[1..],
+        [
+            pair("seat_diameter", "11 mm"),
+            pair("seat_included_angle", "seat_angle")
+        ]
+    );
+    let sunk = |big: f64, angle_deg: f64| {
+        let d = (big - r) / (angle_deg / 2.).to_radians().tan();
+        12000. - PI * r * r * 10. - PI * d * (big * big + big * r - 2. * r * r) / 3.
+    };
+    volume_is(
+        set(&mut doc, "seat_included_angle", "120 deg"),
+        sunk(5.5, 120.),
+    );
+    volume_is(set(&mut doc, "seat_diameter", "12 mm"), sunk(6., 120.));
+    let state = document_design_state(&doc);
+    for expr in ["120", "120 mm", "0 deg", "180 deg", "seat_depth"] {
+        assert!(
+            set(&mut doc, "seat_included_angle", expr).is_err(),
+            "{expr}"
+        );
+    }
+    assert!(set(&mut doc, "seat_depth", "2 mm").is_err());
+    assert_eq!(document_design_state(&doc), state);
+
+    // A stored angle without an expression is offered in degrees.
+    let node = doc
+        .feature_nodes
+        .iter_mut()
+        .find(|n| n.id == "feature:hole_1");
+    let FeatureDefinition::SeatedStandardHole(def) = &mut node.unwrap().definition else {
+        panic!("seat");
+    };
+    let opencad_feature::StandardHoleSeat::Countersink {
+        included_angle,
+        included_angle_expr,
+        ..
+    } = &mut def.seat
+    else {
+        panic!("countersink");
+    };
+    *included_angle = opencad_core::Angle::from_radians(PI / 2.);
+    *included_angle_expr = None;
+    assert_eq!(fields(&doc)[2], pair("seat_included_angle", "90 deg"));
+}

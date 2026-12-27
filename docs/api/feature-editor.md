@@ -97,9 +97,11 @@ or network collaboration is introduced.
   solid, for closed cubic outlines and for sketches on body faces. There is no
   choice of another body. They need
   native OCCT.
-- Editing: extrusion length, direction and extent; hole/standard-hole depth, except through all; fillet
+- Editing: extrusion length, direction and extent; hole/standard-hole depth;
+  counterbore and countersink `bore_depth`, `seat_diameter`, and `seat_depth` or
+  `seat_included_angle` (an angle); fillet
   radius; chamfer distance; linear pattern spacing; shell thickness. Fields with
-  stored numbers show an explicit mm expression. Other definitions remain visible
+  stored numbers show an explicit mm or deg expression. Other definitions remain visible
   but do not expose inferred editing forms. No delete/rename/general feature
   definition editor or sketch drawing is included.
 - Moves use authored order; dependency admission and the existing deterministic

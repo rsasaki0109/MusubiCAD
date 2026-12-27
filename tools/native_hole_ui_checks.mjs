@@ -64,7 +64,17 @@ export async function checkNativeHoles({evaluate,until,source,logicalSource,part
   assert.match(await evaluate(`${$('hole-effect')}.textContent`),/Counterbore: diameter 11\.000000 mm, depth 4\.000000 mm/);
   assert.match(await evaluate(`${$('hole-effect')}.textContent`),/11414\.595625 mm³/);
   await apply();unchangedOriginal();assert.equal(feature().definition.seat.type,'counterbore');assert.equal(feature().definition.seat.depth_expr,'seat_depth');
-  const counterbore=logicalSource();await history('undo');assert.deepEqual(logicalSource(),initial);await history('redo');assert.deepEqual(logicalSource(),counterbore);await history('undo');
+  const counterbore=logicalSource();
+  const seatField=`document.querySelector('[data-feature-id="feature:hole_1"] [data-field="seat_diameter"]')`;
+  assert.equal(await evaluate(`${seatField}.value`),'seat_diameter');
+  await evaluate(`(()=>{const e=${seatField};e.value='13 mm';e.dispatchEvent(new Event("input",{bubbles:true}));e.closest('label').nextElementSibling.click();})()`);
+  await until('!featureBusy && !document.getElementById("feature-review").hidden','Seat review');
+  assert.match(await evaluate(`${$('feature-effect')}.textContent`),new RegExp(`seat_diameter = 13 mm\\. Result: ${(12000-Math.PI*(3.3**2*6+6.5**2*4)).toFixed(3).replace('.','\\.')} mm³`));
+  await evaluate('setStatus("applying");document.getElementById("feature-apply").click()');
+  await until('!featureBusy && !documentMutationBusy && document.getElementById("status").textContent==="Applied verified feature edit."','Seat apply');
+  assert.equal(feature().definition.seat.diameter_expr,'13 mm');await history('undo');assert.deepEqual(logicalSource(),counterbore);
+  checks.push('a made counterbore changes its diameter in the feature tree, and Undo restores it');
+  await history('undo');assert.deepEqual(logicalSource(),initial);await history('redo');assert.deepEqual(logicalSource(),counterbore);await history('undo');
   checks.push('native explicit counterbore diameter/depth review independently matches 11414.595625 mm3 remaining volume; Create preserves parameter expressions and canonical source/history');
 
   await choices('countersink',true,'bore_depth');await review();
