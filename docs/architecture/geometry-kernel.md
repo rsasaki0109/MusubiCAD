@@ -289,6 +289,13 @@ records both operand feature IDs; dependency/cycle/type validation and verified
 DesignPatch persistence own document changes. Exact derivation history is kept
 for the target, with existing geometry provenance for source-derived references.
 
+### Split flat faces
+
+MCAD-P17-071 adds the read-only query `flat_face_splits`: edges between two faces in
+one plane within 1e-6 m, found from sampled boundaries. Counting kernels forward it;
+kernels without it refuse. See
+[ADR-151](../adr/ADR-151-do-not-try-chamfers-beside-split-flat-faces.md).
+
 ### Read-only straight-edge queries for angular dimensions
 
 MCAD-P12-001 adds `straight_edge_endpoints` to the kernel-neutral boundary.

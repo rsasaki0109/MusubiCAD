@@ -15,7 +15,9 @@ fillet and chamfer controls. The private `edge_creation` module, used by
 `fillet_creation` and `chamfer_creation`, lists the top edges, vertical corner edges and face outlines that a
 trial cut proves plain, plans and verifies one feature with its
 semantic reference, and publishes it through the shared DesignPatch/history
-gateway. `edge-controls.js` holds only form and review state.
+gateway. `edge-controls.js` holds only form and review state. Chamfer trials skip edges
+beside split flat faces, where the native kernel may never finish
+([ADR-151](../adr/ADR-151-do-not-try-chamfers-beside-split-flat-faces.md)).
 
 P17-016 / [ADR-120](../adr/ADR-120-reviewed-native-shell-controls.md) adds shell
 controls. `shell_creation` recognises a plain box, predicts the hollow exactly

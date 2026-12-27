@@ -506,3 +506,64 @@ fn packed_and_expanded_files_review_read_only_and_undo_exactly() {
         assert_eq!(state(text), document_design_state(&applied));
     }
 }
+
+/// Edge splits of the built part, and the ends of each in millimetres.
+fn splits(doc: &OcadDocument) -> Vec<[[f64; 3]; 2]> {
+    let kernel = OcctGeometryKernel::new();
+    let mut model = doc.clone().into_part_model();
+    let registry = FeatureRegistry::with_defaults();
+    model
+        .regenerate(
+            &kernel,
+            &registry,
+            Some(&doc.parameters),
+            Some(&doc.semantic_refs),
+        )
+        .unwrap();
+    let body = model.active_body().unwrap();
+    let ids = kernel.flat_face_splits(body).unwrap();
+    ids.into_iter()
+        .map(|id| {
+            let ends = kernel.edge_endpoints(body, id).unwrap();
+            ends.map(|p| p.map(|v| v * 1000.))
+        })
+        .collect()
+}
+
+fn example(path: &str) -> OcadDocument {
+    let root = env!("CARGO_MANIFEST_DIR");
+    opencad_file::read_ocad(format!("{root}/../../examples/{path}")).unwrap()
+}
+
+/// ADR-151: the kernel never finishes a trial chamfer next to a split flat face.
+#[test]
+fn edges_beside_a_split_flat_face_are_never_tried() {
+    assert!(splits(&fixture()).is_empty());
+
+    // A box from triangles: one diagonal across each of its six faces.
+    let mesh = example("parent_context_hinge.ocad.d/parts/mechanism.ocad.d/parts/box.ocad.d");
+    let found = splits(&mesh);
+    assert_eq!(found.len(), 6);
+    for [a, b] in &found {
+        let changed = (0..3).filter(|&i| (a[i] - b[i]).abs() > 1e-6).count();
+        assert_eq!(changed, 2, "{a:?} {b:?}");
+    }
+    assert!(offered(&mesh).is_empty());
+
+    // Round hubs joined to a bar: their arcs split the top and the bottom.
+    let arm = example("coupled_arm.ocad.d/parts/forearm.ocad.d");
+    let found = splits(&arm);
+    assert!(!found.is_empty());
+    for [a, b] in &found {
+        assert!((a[2] - b[2]).abs() < 1e-6, "{a:?} {b:?}");
+        assert!(a[2].abs() < 1e-6 || (a[2] - 12.).abs() < 1e-6, "{a:?}");
+    }
+    assert!(offered(&arm).is_empty());
+
+    // A request that names such an edge is refused, not tried.
+    let mut create = intent(&arm);
+    create.document_id = arm.metadata.id.as_str().into();
+    create.selection = edge(BodySide::PlusX);
+    let error = plan_chamfer_create_with_kernel(&arm, &create, &OcctGeometryKernel::new());
+    assert!(error.is_err());
+}
