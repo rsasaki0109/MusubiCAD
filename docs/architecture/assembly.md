@@ -41,6 +41,10 @@ Applied through `GeometryKernel::transform_body`.
    instance `placement.transform` via `transform_body`.
 6. Aggregate successful instance bodies into a compound scene (mesh merge for export).
 
+A part placed several times is regenerated once: instances share it if the loader gives
+the same document revision and their overrides are the same. Nothing is kept for the
+next regeneration, and a loader without revisions shares nothing.
+
 Failed child loading or regeneration is reported per instance; sibling results
 remain usable and the assembly document is not modified. A later regeneration
 re-resolves the child, so transient failures are recoverable.

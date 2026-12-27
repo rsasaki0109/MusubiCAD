@@ -1123,7 +1123,8 @@ ADR rather than silently broadening a UI task.
 | MCAD-P17-054 | Name copies that miss | A cut pattern of which some copies do not reach the body is a `copy_removes_nothing` warning that numbers them | Complete: PR #230 |
 | MCAD-P17-055 | Warn about cuts that miss in assemblies | The P17-052 and P17-054 warnings for placed parts, naming the instances, in regeneration, verified patches, library reviews and the editor | Complete: PR #231 |
 | MCAD-P17-056 | Check copies mirrored at a face | The `copy_removes_nothing` warning covers mirror cuts whose plane is a face of the part, with the plane the pattern used | Complete: PR #232 |
-| MCAD-P17-057 | No second regeneration for warnings | The editor takes the warnings of the parts of an assembly from the regeneration of its preview | In review |
+| MCAD-P17-057 | No second regeneration for warnings | The editor takes the warnings of the parts of an assembly from the regeneration of its preview | Complete: PR #233 |
+| MCAD-P17-058 | Regenerate a repeated part once | Instances of the same document revision with the same overrides share one regenerated part; results are the same | In review |
 | MCAD-P17-014 | Create admitted lofts through native controls | Explicit ordered source sections and existing compatible section/operation admission; independently checked section contacts/volume, reorder and invalid-section refusal | Complete: PR #199 |
 | MCAD-P17-015 | Create admitted sweeps through native controls | Explicit admitted profile/path/frame and existing backend representation; independent path/contact/dimension/volume evidence and unsupported path refusal | Complete: PR #201 |
 | MCAD-P17-016 | Create admitted shells through native controls | Body-owned face selection and explicit thickness with backend admission; independent wall/removal measurements and protected failure/history | Complete: PR #196 |

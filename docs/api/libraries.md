@@ -231,7 +231,9 @@ An instance of a library component can set the entry's exposed parameters:
   instance only and names the override; other instances still regenerate.
 - Overrides are applied to the loaded copy of the entry's parameters, then
   the part regenerates through the normal path. Library files never change.
-- Each instance regenerates its own body, so instances with different
+- Within one regeneration, instances of the same document, at the same
+  revision and with the same overrides, share one regenerated part and place
+  their own copy of its body (MCAD-P17-058). Instances with different
   overrides never share geometry. `ScopedLeaf.library` records
   `(nickname:entry, revision, parameter_overrides)`, which identifies the
   geometry for any cache or BOM grouping built on top (P18-007).
