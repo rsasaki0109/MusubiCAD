@@ -7,7 +7,8 @@ use opencad_ai::{
 };
 use opencad_core::{DocumentKind, Length, OpenCadError, Result};
 use opencad_feature::{
-    ExtrudeFeature, FeatureDefinition, FeatureNode, FeatureRegistry, StandardHoleSeat,
+    ExtrudeFeature, FeatureDefinition, FeatureNode, FeatureRegistry, PartModel, RegenReport,
+    StandardHoleSeat,
 };
 use opencad_file::{
     apply_patch_with_history, document_design_state, read_ocad, write_ocad, DocumentHistory,
@@ -562,7 +563,7 @@ fn combined_plan<K: GeometryKernel>(
     revision: &str,
     edit: &FeatureEdit,
     kernel: &K,
-) -> Result<Option<FeatureEditPlan>> {
+) -> Result<Option<(FeatureEditPlan, Rebuilt)>> {
     let FeatureEdit::CreateExtrude {
         id,
         name,
@@ -595,7 +596,7 @@ fn combined_plan<K: GeometryKernel>(
     )?;
     let ((target_feature, target_name), solid) =
         crate::extrude_combination::combine(doc, kernel, (id, name), *mode, &def)?;
-    Ok(Some(FeatureEditPlan {
+    let plan = FeatureEditPlan {
         revision: revision.into(),
         edit: edit.clone(),
         patch: solid.patch,
@@ -606,12 +607,12 @@ fn combined_plan<K: GeometryKernel>(
             extrude_volume_m3: solid.own_volume,
             changed_volume_m3: solid.changed_volume,
         }),
-    }))
+    };
+    Ok(Some((plan, solid.part)))
 }
 
 /// Refuse a join or cut that no longer changes the body it works on.
-fn changes_its_target<K: GeometryKernel>(doc: &OcadDocument, id: &str, kernel: &K) -> Result<()> {
-    let model = crate::edge_creation::regenerated(doc, kernel)?;
+fn changes_its_target<K: GeometryKernel>(model: &PartModel, id: &str, kernel: &K) -> Result<()> {
     let target = match model.nodes.get(id).map(|node| &node.definition) {
         Some(FeatureDefinition::Extrude(def)) => def.target_feature.as_deref(),
         Some(FeatureDefinition::Hole(def)) => Some(&*def.target_feature),
@@ -619,7 +620,7 @@ fn changes_its_target<K: GeometryKernel>(doc: &OcadDocument, id: &str, kernel: &
         _ => None,
     };
     let volume = |id: &str| {
-        body(&model, id)
+        body(model, id)
             .map(|body| moments(kernel, &body))
             .transpose()
             .map(|found| found.map(|(volume, _)| volume))
@@ -776,6 +777,22 @@ pub fn verify_editor_document<K: GeometryKernel>(
     doc: &OcadDocument,
     kernel: &K,
 ) -> Result<EditorEvidence> {
+    Ok(verified(doc, kernel)?.0)
+}
+
+/// Evidence for a document and the part it was measured on. Further checks of
+/// the same document use this part instead of building it again.
+pub(crate) fn verified<K: GeometryKernel>(
+    doc: &OcadDocument,
+    kernel: &K,
+) -> Result<(EditorEvidence, Rebuilt)> {
+    source_checks(doc)?;
+    let rebuilt = Rebuilt::new(doc, kernel)?;
+    Ok((rebuilt.measured(doc, kernel)?, rebuilt))
+}
+
+/// Checks that need no geometry.
+fn source_checks(doc: &OcadDocument) -> Result<()> {
     part(doc)?;
     opencad_ai::ensure_patch_valid(&opencad_file::dry_run_patch_document(
         doc,
@@ -797,52 +814,99 @@ pub fn verify_editor_document<K: GeometryKernel>(
             )));
         }
     }
-    let values = evaluate_param_graph_strict(&doc.parameters)?;
-    let mut model = doc.clone().into_part_model();
-    let report = model.regenerate(
-        kernel,
-        &FeatureRegistry::with_defaults(),
-        Some(&doc.parameters),
-        Some(&doc.semantic_refs),
-    )?;
-    let mass = model
-        .active_body()
-        .map(|body| kernel.mass_properties(body, crate::DEFAULT_DENSITY_KG_PER_M3))
-        .transpose()?;
-    let bounds = model
-        .active_body()
-        .map(|body| kernel.bounding_box(body))
-        .transpose()?;
-    let size = bounds.map(|b| {
-        [
-            b.max[0] - b.min[0],
-            b.max[1] - b.min[1],
-            b.max[2] - b.min[2],
-        ]
-    });
-    let assertions = evaluate_assertions(
-        &doc.assertions,
-        &AssertionContext {
-            parameter_values: values.into_iter().collect(),
-            mass_kg: mass.as_ref().map(|m| m.mass_kg),
-            bounding_box_size_m: size,
-            // A kernel body may be a compound; unavailable solid counts must fail closed.
-            body_count: model.active_body().is_none().then_some(0),
-            reference_provenance: report.reference_provenance,
-            ..AssertionContext::default()
-        },
-    );
-    if !required_assertions_pass(&assertions) {
-        return Err(OpenCadError::validation(
-            "required editor candidate assertions failed",
-        ));
+    Ok(())
+}
+
+/// One regeneration of a document. It belongs to the kernel that built it and
+/// lives only as long as the request that asked for it.
+pub(crate) struct Rebuilt {
+    pub model: PartModel,
+    report: RegenReport,
+}
+
+impl Rebuilt {
+    pub fn new<K: GeometryKernel>(doc: &OcadDocument, kernel: &K) -> Result<Self> {
+        let mut model = doc.clone().into_part_model();
+        let report = model.regenerate(
+            kernel,
+            &FeatureRegistry::with_defaults(),
+            Some(&doc.parameters),
+            Some(&doc.semantic_refs),
+        )?;
+        Ok(Self { model, report })
     }
-    Ok(EditorEvidence {
-        no_op: false,
-        volume_m3: mass.map(|m| m.volume_m3),
-        bounds_size_m: size,
-        regenerated: report.regenerated,
-    })
+
+    /// The same verdict as `verify_editor_document` for the document this was
+    /// built from.
+    pub fn evidence<K: GeometryKernel>(
+        &self,
+        doc: &OcadDocument,
+        kernel: &K,
+    ) -> Result<EditorEvidence> {
+        source_checks(doc)?;
+        self.measured(doc, kernel)
+    }
+
+    fn measured<K: GeometryKernel>(
+        &self,
+        doc: &OcadDocument,
+        kernel: &K,
+    ) -> Result<EditorEvidence> {
+        let Self { model, report } = self;
+        let values = evaluate_param_graph_strict(&doc.parameters)?;
+        let mass = model
+            .active_body()
+            .map(|body| kernel.mass_properties(body, crate::DEFAULT_DENSITY_KG_PER_M3))
+            .transpose()?;
+        let bounds = model
+            .active_body()
+            .map(|body| kernel.bounding_box(body))
+            .transpose()?;
+        let size = bounds.map(|b| {
+            [
+                b.max[0] - b.min[0],
+                b.max[1] - b.min[1],
+                b.max[2] - b.min[2],
+            ]
+        });
+        let assertions = evaluate_assertions(
+            &doc.assertions,
+            &AssertionContext {
+                parameter_values: values.into_iter().collect(),
+                mass_kg: mass.as_ref().map(|m| m.mass_kg),
+                bounding_box_size_m: size,
+                // A kernel body may be a compound; unavailable solid counts must fail closed.
+                body_count: model.active_body().is_none().then_some(0),
+                reference_provenance: report.reference_provenance.clone(),
+                ..AssertionContext::default()
+            },
+        );
+        if !required_assertions_pass(&assertions) {
+            return Err(OpenCadError::validation(
+                "required editor candidate assertions failed",
+            ));
+        }
+        Ok(EditorEvidence {
+            no_op: false,
+            volume_m3: mass.map(|m| m.volume_m3),
+            bounds_size_m: size,
+            regenerated: report.regenerated.clone(),
+        })
+    }
+
+    /// The active body, if any, must have display triangles.
+    fn has_display_mesh<K: GeometryKernel>(&self, kernel: &K) -> Result<()> {
+        if let Some(body) = self.model.active_body() {
+            let mesh =
+                kernel.tessellate(body, &opencad_geometry::TessellationSettings::default())?;
+            if mesh.triangle_count() == 0 {
+                return Err(OpenCadError::validation(
+                    "editor candidate has no display triangles",
+                ));
+            }
+        }
+        Ok(())
+    }
 }
 
 pub fn plan_feature_edit_with_kernel<K: GeometryKernel>(
@@ -851,14 +915,24 @@ pub fn plan_feature_edit_with_kernel<K: GeometryKernel>(
     edit: FeatureEdit,
     kernel: &K,
 ) -> Result<FeatureEditPlan> {
-    if let Some(plan) = combined_plan(doc, revision, &edit, kernel)? {
-        return Ok(plan);
+    Ok(plan_and_part(doc, revision, edit, kernel)?.0)
+}
+
+/// The plan and, if it changes the document, the part that proves it.
+fn plan_and_part<K: GeometryKernel>(
+    doc: &OcadDocument,
+    revision: &str,
+    edit: FeatureEdit,
+    kernel: &K,
+) -> Result<(FeatureEditPlan, Option<Rebuilt>)> {
+    if let Some((plan, part)) = combined_plan(doc, revision, &edit, kernel)? {
+        return Ok((plan, Some(part)));
     }
     let patch = edit_patch(doc, revision, &edit)?;
     let dry_run = opencad_file::dry_run_patch_document(doc, &patch);
     opencad_ai::ensure_patch_valid(&dry_run)?;
     if dry_run.impact.no_op {
-        return Ok(FeatureEditPlan {
+        let plan = FeatureEditPlan {
             revision: revision.into(),
             edit,
             patch,
@@ -869,27 +943,28 @@ pub fn plan_feature_edit_with_kernel<K: GeometryKernel>(
                 regenerated: Vec::new(),
             },
             combination: None,
-        });
+        };
+        return Ok((plan, None));
     }
 
     let mut candidate = doc.clone();
     opencad_file::apply_patch_to_document(&mut candidate, &patch)?;
-    let evidence = verify_editor_document(&candidate, kernel)?;
+    let (evidence, part) = verified(&candidate, kernel)?;
     if let FeatureEdit::SetExtent { id, .. } = &edit {
-        changes_its_target(&candidate, id, kernel)?;
+        changes_its_target(&part.model, id, kernel)?;
     }
     if let FeatureEdit::SetCount { id, .. } = &edit {
-        let before = crate::edge_creation::regenerated(doc, kernel)?;
-        let after = crate::edge_creation::regenerated(&candidate, kernel)?;
-        crate::pattern_creation::verify_count(kernel, &before, &after, id)?;
+        let before = || crate::edge_creation::regenerated(doc, kernel);
+        crate::pattern_creation::verify_count(kernel, before, &part.model, id)?;
     }
-    Ok(FeatureEditPlan {
+    let plan = FeatureEditPlan {
         revision: revision.into(),
         edit,
         patch,
         evidence,
         combination: None,
-    })
+    };
+    Ok((plan, Some(part)))
 }
 
 pub fn apply_feature_edit_with_kernel<K: GeometryKernel>(
@@ -899,13 +974,24 @@ pub fn apply_feature_edit_with_kernel<K: GeometryKernel>(
     history: &mut DocumentHistory,
     kernel: &K,
 ) -> Result<FeatureEditResult> {
-    let plan = plan_feature_edit_with_kernel(doc, revision, edit, kernel)?;
+    Ok(apply_and_part(doc, revision, edit, history, kernel)?.0)
+}
+
+fn apply_and_part<K: GeometryKernel>(
+    doc: &mut OcadDocument,
+    revision: &str,
+    edit: FeatureEdit,
+    history: &mut DocumentHistory,
+    kernel: &K,
+) -> Result<(FeatureEditResult, Option<Rebuilt>)> {
+    let (plan, part) = plan_and_part(doc, revision, edit, kernel)?;
     if plan.evidence.no_op {
-        return Ok(FeatureEditResult {
+        let result = FeatureEditResult {
             tree: feature_tree(doc)?,
             history: DocumentHistoryState::new(history.clone()),
             evidence: plan.evidence,
-        });
+        };
+        return Ok((result, None));
     }
 
     let mut candidate = doc.clone();
@@ -923,7 +1009,7 @@ pub fn apply_feature_edit_with_kernel<K: GeometryKernel>(
     };
     *doc = candidate;
     *history = next_history;
-    Ok(result)
+    Ok((result, part))
 }
 
 pub fn plan_document_feature_edit(
@@ -932,16 +1018,10 @@ pub fn plan_document_feature_edit(
     edit: FeatureEdit,
 ) -> Result<FeatureEditPlan> {
     let doc = read_ocad(path)?;
-    let mut plan = plan_feature_edit_with_kernel(
-        &doc,
-        revision,
-        edit,
-        &opencad_kernel_occt::OcctGeometryKernel::new(),
-    )?;
-    if !plan.evidence.no_op {
-        let mut candidate = doc;
-        opencad_file::apply_patch_to_document(&mut candidate, &plan.patch)?;
-        plan.evidence = verify_editor_document_native(&candidate)?;
+    let kernel = opencad_kernel_occt::OcctGeometryKernel::new();
+    let (plan, part) = plan_and_part(&doc, revision, edit, &kernel)?;
+    if let Some(part) = part {
+        part.has_display_mesh(&kernel)?;
     }
     Ok(plan)
 }
@@ -954,15 +1034,11 @@ pub fn apply_document_feature_edit(
 ) -> Result<FeatureEditResult> {
     let mut doc = read_ocad(path)?;
     let before = feature_tree(&doc)?.revision;
-    let result = apply_feature_edit_with_kernel(
-        &mut doc,
-        revision,
-        edit,
-        &mut history.unwrap_or_default(),
-        &opencad_kernel_occt::OcctGeometryKernel::new(),
-    )?;
-    if !result.evidence.no_op {
-        verify_editor_document_native(&doc)?;
+    let kernel = opencad_kernel_occt::OcctGeometryKernel::new();
+    let mut history = history.unwrap_or_default();
+    let (result, part) = apply_and_part(&mut doc, revision, edit, &mut history, &kernel)?;
+    if let Some(part) = part {
+        part.has_display_mesh(&kernel)?;
     }
     if feature_tree(&read_ocad(path)?)?.revision != before {
         return Err(OpenCadError::validation(
@@ -979,22 +1055,8 @@ pub fn apply_document_feature_edit(
 /// changing source. GPU rasterization remains a separate display operation.
 pub fn verify_editor_document_native(doc: &OcadDocument) -> Result<EditorEvidence> {
     let kernel = opencad_kernel_occt::OcctGeometryKernel::new();
-    let evidence = verify_editor_document(doc, &kernel)?;
-    let mut model = doc.clone().into_part_model();
-    model.regenerate(
-        &kernel,
-        &FeatureRegistry::with_defaults(),
-        Some(&doc.parameters),
-        Some(&doc.semantic_refs),
-    )?;
-    if let Some(body) = model.active_body() {
-        let mesh = kernel.tessellate(body, &opencad_geometry::TessellationSettings::default())?;
-        if mesh.triangle_count() == 0 {
-            return Err(OpenCadError::validation(
-                "editor candidate has no display triangles",
-            ));
-        }
-    }
+    let (evidence, part) = verified(doc, &kernel)?;
+    part.has_display_mesh(&kernel)?;
     Ok(evidence)
 }
 

@@ -41,6 +41,9 @@ through-all sides of a cut into lengths ([ADR-146](../adr/ADR-146-cut-through-al
 `replace_feature_definition` patch ([ADR-147](../adr/ADR-147-change-where-an-extrusion-runs.md),
 [ADR-148](../adr/ADR-148-change-the-depth-of-a-hole.md)).
 
+An edit builds its candidate part once; every check measures that part, which is
+dropped with the request ([ADR-149](../adr/ADR-149-build-an-edited-part-once.md)).
+
 P17-015 / [ADR-125](../adr/ADR-125-reviewed-native-sweep-controls.md) adds sweep
 controls. `opencad_geometry::SweepShape` predicts the exact solid and refuses paths
 the kernel would build wrongly, for every sweep feature

@@ -3,8 +3,7 @@
 //! `fillet_creation` and `chamfer_creation` are the public entry points.
 //! `shell_creation` shares its body sides, references and publication.
 use crate::editor::{
-    feature_tree, verify_editor_document, verify_editor_document_native, EditorEvidence,
-    FeatureEditResult,
+    feature_tree, verified, verify_editor_document_native, EditorEvidence, FeatureEditResult,
 };
 use opencad_ai::{DesignPatch, FeaturePosition, PatchOperation};
 use opencad_core::{Length, OpenCadError, Result, TopoRefId};
@@ -721,13 +720,13 @@ pub(crate) fn plan<K: GeometryKernel>(
     opencad_ai::ensure_patch_valid(&opencad_file::dry_run_patch_document(doc, &patch))?;
     let mut candidate = doc.clone();
     apply_patch_to_document(&mut candidate, &patch)?;
-    let evidence = verify_editor_document(&candidate, kernel)?;
+    let (evidence, after) = verified(&candidate, kernel)?;
 
     // Measure the authored feature, not the trial: its reference must have
     // selected the reviewed edges.
-    let after = regenerated(&candidate, kernel)?;
     let body = |id: &str| {
         after
+            .model
             .outputs
             .get(id)
             .and_then(|o| o.body.clone())

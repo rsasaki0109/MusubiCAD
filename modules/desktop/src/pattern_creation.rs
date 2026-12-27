@@ -3,8 +3,7 @@ use crate::edge_creation::{
     commit, corner_bounds, free_feature_id, positive_length, publish, regenerated,
 };
 use crate::editor::{
-    feature_tree, verify_editor_document, verify_editor_document_native, EditorEvidence,
-    FeatureEditResult,
+    feature_tree, verified, verify_editor_document_native, EditorEvidence, FeatureEditResult,
 };
 use opencad_ai::{DesignPatch, FeaturePosition, PatchOperation};
 use opencad_core::{Length, OpenCadError, Result};
@@ -404,10 +403,10 @@ fn refused(message: &str) -> OpenCadError {
 }
 
 /// Check pattern `id` after its count changed. Every copy must change the body,
-/// and by the same volume if that was so in the model `before`.
+/// and by the same volume if that was so in the model `before` builds.
 pub(crate) fn verify_count<K: GeometryKernel>(
     kernel: &K,
-    before: &PartModel,
+    before: impl FnOnce() -> Result<PartModel>,
     after: &PartModel,
     id: &str,
 ) -> Result<()> {
@@ -416,7 +415,7 @@ pub(crate) fn verify_count<K: GeometryKernel>(
         _ => Ok(None),
     };
     if let Some(number) = uneven(after)? {
-        if uneven(before).is_ok_and(|found| found.is_none()) {
+        if uneven(&before()?).is_ok_and(|found| found.is_none()) {
             return Err(refused(&format!(
                 "copy {number} meets another copy, an edge or other geometry"
             )));
@@ -501,9 +500,8 @@ pub fn plan_pattern_create_with_kernel<K: GeometryKernel>(
     opencad_ai::ensure_patch_valid(&opencad_file::dry_run_patch_document(doc, &patch))?;
     let mut candidate = doc.clone();
     apply_patch_to_document(&mut candidate, &patch)?;
-    let evidence = verify_editor_document(&candidate, kernel)?;
-    let after = regenerated(&candidate, kernel)?;
-    let output = body(&after, &state.suggested_feature_id).ok_or_else(missing)?;
+    let (evidence, after) = verified(&candidate, kernel)?;
+    let output = body(&after.model, &state.suggested_feature_id).ok_or_else(missing)?;
     let (volume, moment) = moments(kernel, &output)?;
     let slack = applied.volume_m3 * BODY_TOLERANCE + applied.per_copy_m3 * COPY_TOLERANCE;
     let bounds = corner_bounds(kernel, &output).ok_or_else(missing)?;

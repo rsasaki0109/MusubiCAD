@@ -1,7 +1,7 @@
 //! Compare a new lofted, swept or extruded solid with a prediction, then join or
 //! cut it (ADR-123, ADR-125, ADR-128).
-use crate::edge_creation::{corner_bounds, regenerated};
-use crate::editor::{verify_editor_document, EditorEvidence};
+use crate::edge_creation::corner_bounds;
+use crate::editor::{verified, EditorEvidence, Rebuilt};
 use crate::loft_creation::LoftMode;
 use crate::pattern_creation::{body, moments};
 use opencad_ai::{DesignPatch, FeaturePosition, PatchOperation};
@@ -42,6 +42,8 @@ pub(crate) struct VerifiedSolid {
     pub volume: f64,
     pub patch: DesignPatch,
     pub evidence: EditorEvidence,
+    /// The part with this solid, built by the caller's kernel.
+    pub part: Rebuilt,
 }
 
 /// The document with one appended feature, and that feature's patch.
@@ -91,9 +93,11 @@ pub(crate) fn verified_solid<K: GeometryKernel>(
         request.name,
         definition(ExtrudeOperation::NewBody, None),
     )?;
-    let own = body(&regenerated(&alone.0, kernel)?, request.id)
-        .ok_or_else(|| request.invalid("missing physical body"))?;
-    verified_with_own(doc, model, kernel, request, own, alone, definition)
+    let part = Rebuilt::new(&alone.0, kernel)?;
+    let own =
+        body(&part.model, request.id).ok_or_else(|| request.invalid("missing physical body"))?;
+    let start = (alone.0, alone.1, Some(part));
+    verified_with_own(doc, model, kernel, request, own, start, definition)
 }
 
 /// As [`verified_solid`], for a join or cut whose own solid was built separately.
@@ -108,7 +112,7 @@ pub(crate) fn verified_combination<K: GeometryKernel>(
     if request.mode == LoftMode::NewBody {
         return Err(request.invalid("only a join or cut combines bodies"));
     }
-    let start = (doc.clone(), DesignPatch::default());
+    let start = (doc.clone(), DesignPatch::default(), None);
     verified_with_own(doc, model, kernel, request, own, start, definition)
 }
 
@@ -118,7 +122,7 @@ fn verified_with_own<K: GeometryKernel>(
     kernel: &K,
     request: &Request,
     own: KernelBody,
-    (mut next, mut patch): (OcadDocument, DesignPatch),
+    (mut next, mut patch, mut part): (OcadDocument, DesignPatch, Option<Rebuilt>),
     definition: impl Fn(ExtrudeOperation, Option<String>) -> FeatureDefinition,
 ) -> Result<VerifiedSolid> {
     let Request { noun, id, name, .. } = *request;
@@ -173,12 +177,13 @@ fn verified_with_own<K: GeometryKernel>(
             return Err(invalid(&format!("the {noun} would not change the body")));
         }
         (next, patch) = candidate(doc, id, name, definition(operation, Some(target_id)))?;
-        let after = regenerated(&next, kernel).map_err(|error| {
+        let after = Rebuilt::new(&next, kernel).map_err(|error| {
             invalid(&format!(
                 "the result is not one solid; the {noun} must touch the body and must not split it ({error})"
             ))
         })?;
-        output = body(&after, id).ok_or_else(missing)?;
+        output = body(&after.model, id).ok_or_else(missing)?;
+        part = Some(after);
         let moment;
         (volume, moment) = moments(kernel, &output)?;
         let wanted = (
@@ -191,7 +196,10 @@ fn verified_with_own<K: GeometryKernel>(
         }
         changed_volume = wanted_change;
     }
-    let evidence = verify_editor_document(&next, kernel)?;
+    let (evidence, part) = match part {
+        Some(part) => (part.evidence(&next, kernel)?, part),
+        None => verified(&next, kernel)?,
+    };
     let mesh = kernel.tessellate(&output, &opencad_geometry::TessellationSettings::default())?;
     opencad_feature::seated_standard_hole::validate_owned_hole_mesh(&mesh)
         .map_err(|_| invalid("the result has no closed display mesh"))?;
@@ -201,5 +209,6 @@ fn verified_with_own<K: GeometryKernel>(
         volume,
         patch,
         evidence,
+        part,
     })
 }
