@@ -34,7 +34,9 @@ is solved. Sketch edits regenerate their candidate and are refused as well.
   far enough into its arc, this is now refused; before, it left a small fault.
   Corners rounded since ADR-142 follow their lines.
 - An outline that touches itself, or folds back along one of its lines, is not
-  reported. Neither are two separate outlines that cross, such as a hole over the edge.
+  reported. Neither are two separate outlines that cross, such as a hole over the edge:
+  each feature uses one outline, and cutting or joining them gives the exact solid
+  (checked in MCAD-P17-051).
 - All 96 part, assembly and drawing documents under `examples/` regenerate with the
   same result and volume as before.
 - The file schema does not change.

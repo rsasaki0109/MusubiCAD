@@ -1,0 +1,115 @@
+//! MCAD-P17-051: outlines of separate features may cross each other, because each
+//! feature is its own boolean operation (integration test: requires OCCT).
+use opencad_desktop::editor::verify_editor_document_native;
+use opencad_file::OcadDocument;
+use serde_json::{json, Value};
+use std::f64::consts::PI;
+
+const PLATE_MM2: f64 = 60. * 40.;
+
+fn rectangle(name: &str, corner: [f64; 2], size: [f64; 2]) -> Vec<Value> {
+    let at = |i: usize| {
+        let (right, up) = ([0., 1., 1., 0.][i], [0., 0., 1., 1.][i]);
+        [corner[0] + right * size[0], corner[1] + up * size[1]].map(|v| v / 1000.)
+    };
+    (0..4)
+        .flat_map(|i| {
+            let ([x, y], next) = (at(i), (i + 1) % 4);
+            [
+                json!({"type": "point", "id": format!("ent:{name}{i}"), "construction": false, "x": x, "y": y}),
+                json!({"type": "line", "id": format!("ent:{name}{i}{next}"), "construction": false,
+                    "start": format!("ent:{name}{i}"), "end": format!("ent:{name}{next}")}),
+            ]
+        })
+        .collect()
+}
+
+fn circle(x: f64, y: f64, radius: f64) -> Vec<Value> {
+    vec![
+        json!({"type": "point", "id": "ent:m", "construction": false, "x": x / 1000., "y": y / 1000.}),
+        json!({"type": "circle", "id": "ent:k", "construction": false, "center": "ent:m", "radius": radius / 1000.}),
+    ]
+}
+
+/// Area (mm²) of a 60 mm by 40 mm plate after `tool` from the same sketch.
+fn area(tool: Vec<Value>, operation: &str) -> Result<f64, String> {
+    let mut doc = OcadDocument::new(opencad_core::DocumentMetadata::new(
+        opencad_core::DocumentId::new("doc:plate").unwrap(),
+        "Plate",
+    ));
+    let mut entities = rectangle("p", [0., 0.], [60., 40.]);
+    entities.extend(tool);
+    let mut sketch: opencad_sketch::Sketch = serde_json::from_value(json!({
+        "id": "sketch:s", "name": "S", "workplane": opencad_sketch::Workplane::xy(),
+        "entities": entities, "constraints": [],
+    }))
+    .unwrap();
+    sketch.update_profiles().unwrap();
+    // Circles come first, then chains of lines.
+    let refs: Vec<_> = sketch.profiles.iter().map(|p| p.id.clone()).collect();
+    let (plate, tool) = if refs[0].starts_with("profile:circle") {
+        (&refs[1], &refs[0])
+    } else {
+        (&refs[0], &refs[1])
+    };
+    let extrude = |id: &str, profile: &str, operation: &str, target: Option<&str>| {
+        json!({"type": "add_feature", "position": {"at": "end"}, "node": {"id": id, "name": id, "definition": {
+            "type": "extrude", "sketch_feature": "feature:s", "profile_ref": profile, "operation": operation,
+            "extent": {"type": "distance", "length": {"value_si": 0.01}}, "target_feature": target}}})
+    };
+    doc.sketches.push(sketch);
+    let patch = json!({"operations": [
+        {"type": "add_feature", "position": {"at": "end"}, "node": {"id": "feature:s", "name": "S",
+            "definition": {"type": "sketch", "sketch_id": "sketch:s"}}},
+        extrude("feature:plate", plate, "new_body", None),
+        extrude("feature:tool", tool, operation, Some("feature:plate")),
+    ]});
+    opencad_file::apply_patch_to_document(&mut doc, &serde_json::from_value(patch).unwrap())
+        .map_err(|e| e.to_string())?;
+    let solid = verify_editor_document_native(&doc).map_err(|e| e.to_string())?;
+    Ok(solid.volume_m3.unwrap() * 1e8)
+}
+
+#[test]
+fn cuts_and_joins_over_the_edge_have_the_exact_area() {
+    let disc = PI * 64.;
+    for (tool, operation, change) in [
+        (circle(30., 20., 8.), "cut", -disc),
+        (circle(60., 20., 8.), "cut", -disc / 2.),
+        (circle(60., 40., 8.), "cut", -disc / 4.),
+        (circle(60., 20., 8.), "join", disc / 2.),
+        (rectangle("t", [50., 10.], [30., 20.]), "cut", -200.),
+        (rectangle("t", [50., 10.], [10., 20.]), "cut", -200.),
+        (rectangle("t", [50., 10.], [30., 20.]), "join", 400.),
+    ] {
+        let (found, wanted) = (area(tool, operation).unwrap(), PLATE_MM2 + change);
+        assert!((found / wanted - 1.).abs() < 1e-9, "{found} not {wanted}");
+    }
+}
+
+#[test]
+fn a_result_that_is_not_one_piece_is_explained() {
+    for (tool, operation, wanted) in [
+        (
+            rectangle("t", [25., -5.], [10., 50.]),
+            "cut",
+            "got 2 (the result would be 2 separate pieces",
+        ),
+        (
+            circle(100., 20., 8.),
+            "join",
+            "got 2 (the result would be 2 separate pieces",
+        ),
+        (
+            circle(30., 20., 80.),
+            "cut",
+            "got 0 (no material would be left",
+        ),
+    ] {
+        let error = area(tool, operation).unwrap_err();
+        assert!(
+            error.contains("feature:tool") && error.contains(wanted),
+            "{error}"
+        );
+    }
+}

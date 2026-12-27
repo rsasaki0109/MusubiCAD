@@ -23,7 +23,7 @@ is wider than the 72 mm lower hub and splits the part in two:
 
 ```text
 $ musubicad patch joint.ocad.d examples/agent/repair_shaft_bore_break_patch.json
-error: validation failed: patch rejected; the document was not changed: patched document does not regenerate: feature 'feature:radial_ribs': OCCT error: Expected exactly one resulting Solid, got 2; blocks feature:mounting_ears, feature:mounting_holes
+error: validation failed: patch rejected; the document was not changed: patched document does not regenerate: feature 'feature:radial_ribs': OCCT error: Expected exactly one resulting Solid, got 2 (the result would be 2 separate pieces, but a body has to be one); blocks feature:mounting_ears, feature:mounting_holes
 ```
 
 A dry run (`patch_dry_run` through MCP, or `opencad.patch_dry_run_document`)
@@ -43,7 +43,7 @@ musubicad patch joint.ocad.d examples/agent/repair_shaft_bore_break_patch.json -
 $ musubicad intent joint.ocad.d regen
 kernel: OCCT 8.0.0 (cadrum static)
 status: failed at feature feature:radial_ribs
-error: feature 'feature:radial_ribs': OCCT error: Expected exactly one resulting Solid, got 2
+error: feature 'feature:radial_ribs': OCCT error: Expected exactly one resulting Solid, got 2 (the result would be 2 separate pieces, but a body has to be one)
 completed features: feature:sketch_counterbore, ..., feature:shaft_bore, feature:counterbore, feature:pcd_fasteners
 blocked features: feature:mounting_ears, feature:mounting_holes
 not reached: -
