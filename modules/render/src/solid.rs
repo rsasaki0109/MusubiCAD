@@ -403,10 +403,16 @@ pub(crate) fn create_line_pipeline(
     device: &wgpu::Device,
     color_format: wgpu::TextureFormat,
 ) -> (wgpu::RenderPipeline, wgpu::BindGroupLayout) {
-    create_line_pipeline_with_depth_bias(device, color_format, wgpu::DepthBiasState::default())
+    create_line_pipeline_with_depth_bias(
+        device,
+        color_format,
+        wgpu::DepthBiasState::default(),
+        wgpu::CompareFunction::LessEqual,
+    )
 }
 
-pub(crate) fn create_label_line_pipeline(
+/// Lines on the surface of a solid, such as its edges.
+pub(crate) fn create_surface_line_pipeline(
     device: &wgpu::Device,
     color_format: wgpu::TextureFormat,
 ) -> (wgpu::RenderPipeline, wgpu::BindGroupLayout) {
@@ -418,6 +424,20 @@ pub(crate) fn create_label_line_pipeline(
             slope_scale: -1.0,
             clamp: 0.0,
         },
+        wgpu::CompareFunction::LessEqual,
+    )
+}
+
+/// Labels and dimension lines, which stay visible in front of any solid.
+pub(crate) fn create_label_line_pipeline(
+    device: &wgpu::Device,
+    color_format: wgpu::TextureFormat,
+) -> (wgpu::RenderPipeline, wgpu::BindGroupLayout) {
+    create_line_pipeline_with_depth_bias(
+        device,
+        color_format,
+        wgpu::DepthBiasState::default(),
+        wgpu::CompareFunction::Always,
     )
 }
 
@@ -425,6 +445,7 @@ fn create_line_pipeline_with_depth_bias(
     device: &wgpu::Device,
     color_format: wgpu::TextureFormat,
     depth_bias: wgpu::DepthBiasState,
+    depth_compare: wgpu::CompareFunction,
 ) -> (wgpu::RenderPipeline, wgpu::BindGroupLayout) {
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("opencad-sketch-lines"),
@@ -483,7 +504,7 @@ fn create_line_pipeline_with_depth_bias(
         depth_stencil: Some(wgpu::DepthStencilState {
             format: wgpu::TextureFormat::Depth32Float,
             depth_write_enabled: false,
-            depth_compare: wgpu::CompareFunction::LessEqual,
+            depth_compare,
             stencil: wgpu::StencilState::default(),
             bias: depth_bias,
         }),

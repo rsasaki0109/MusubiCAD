@@ -1042,7 +1042,7 @@ normal new-body extrusion and the existing feature
 cut/join paths; ellipse-based loft/sweep/helix/revolve/trim/offset refuse. Mock
 supports analytic normal new-body volume, bounds, COM/surface area and rigid
 matrix placement; Mock topology/shape edits, booleans and tessellation refuse.
-Native BREP rendering works; ellipse sketch-overlay picking remains deferred.
+Native BREP rendering works; the sketch overlay draws and picks the ellipse.
 Always dry-run and use verified `patch_apply` with history. Example:
 `examples/ellipse_plate.ocad.d` and `agent/create_ellipse_plate_patch.json`.
 

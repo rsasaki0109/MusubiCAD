@@ -5,7 +5,9 @@ use opencad_core::{EntityId, Expression, OpenCadError, Result};
 use opencad_graph::{eval_angle_expr, eval_length_expr};
 use opencad_sketch::{
     constraint::{Constraint, DistanceTarget, EntityRef, EqualTarget, LineEnd, RectangleEdge},
-    entity::{ArcEntity, Coord, LineEntity, SketchEntity},
+    entity::{
+        ArcEntity, Coord, CubicBezierEntity, EllipseEntity, EntityBase, LineEntity, SketchEntity,
+    },
     workplane::{GlobalPlane, Workplane},
     Sketch,
 };
@@ -26,7 +28,7 @@ pub struct OverlayLine {
     pub construction: bool,
     pub sketch_id: Option<String>,
     pub entity_id: Option<String>,
-    /// `line`, `circle` or `arc` for a line that belongs to a sketch entity.
+    /// Kind of the sketch entity a line belongs to, such as `line` or `arc`.
     pub entity_kind: Option<&'static str>,
     pub segment_index: Option<usize>,
 }
@@ -297,22 +299,17 @@ fn append_sketch_lines(
             }
             SketchEntity::Arc(arc) => {
                 let path = arc_path(sketch, arc, &points, values)?;
-                for (segment, ends) in path.windows(2).enumerate() {
-                    lines.push(pickable_overlay_line(
-                        plane_to_world(&sketch.workplane, &ends[0]),
-                        plane_to_world(&sketch.workplane, &ends[1]),
-                        arc.base.construction,
-                        sketch_id,
-                        arc.base.id.as_str(),
-                        "arc",
-                        Some(segment),
-                    ));
-                }
+                append_path(sketch, &arc.base, "arc", &path, lines);
             }
-            SketchEntity::Point(_)
-            | SketchEntity::Ellipse(_)
-            | SketchEntity::Rectangle(_)
-            | SketchEntity::CubicBezier(_) => {}
+            SketchEntity::Ellipse(ellipse) => {
+                let path = ellipse_path(ellipse, &points)?;
+                append_path(sketch, &ellipse.base, "ellipse", &path, lines);
+            }
+            SketchEntity::CubicBezier(curve) => {
+                let path = cubic_path(curve, &points)?;
+                append_path(sketch, &curve.base, "cubic_bezier", &path, lines);
+            }
+            SketchEntity::Point(_) | SketchEntity::Rectangle(_) => {}
         }
     }
     Ok(())
@@ -682,6 +679,69 @@ fn arc_path(
         path[segments] = point(id)?;
     }
     Ok(path)
+}
+
+/// Points around an ellipse, at even steps of its parameter.
+fn ellipse_path(
+    ellipse: &EllipseEntity,
+    points: &IndexMap<String, [f64; 2]>,
+) -> Result<Vec<[f64; 2]>> {
+    let center = points
+        .get(ellipse.center.as_str())
+        .ok_or_else(|| OpenCadError::not_found(format!("point '{}'", ellipse.center.as_str())))?;
+    let [major, minor, angle] = opencad_sketch::solve::ellipse_parameters(ellipse)?;
+    let (axis_y, axis_x) = angle.sin_cos();
+    let at = |segment: usize| {
+        // The last point is exactly the first.
+        let turn = (segment % CIRCLE_SEGMENTS) as f64 / CIRCLE_SEGMENTS as f64 * TAU;
+        let (along, across) = (major * turn.cos(), minor * turn.sin());
+        [
+            center[0] + axis_x * along - axis_y * across,
+            center[1] + axis_y * along + axis_x * across,
+        ]
+    };
+    Ok((0..=CIRCLE_SEGMENTS).map(at).collect())
+}
+
+/// Points along a cubic curve, at even steps of its parameter.
+fn cubic_path(
+    curve: &CubicBezierEntity,
+    points: &IndexMap<String, [f64; 2]>,
+) -> Result<Vec<[f64; 2]>> {
+    let mut controls = [[0.0; 2]; 4];
+    for (control, id) in controls.iter_mut().zip(&curve.control_points) {
+        *control = *points
+            .get(id.as_str())
+            .ok_or_else(|| OpenCadError::not_found(format!("point '{}'", id.as_str())))?;
+    }
+    let at = |segment: usize| {
+        let t = segment as f64 / CIRCLE_SEGMENTS as f64;
+        let u = 1.0 - t;
+        let weights = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
+        let sum = |axis: usize| controls.iter().zip(weights).map(|(c, w)| c[axis] * w).sum();
+        [sum(0), sum(1)]
+    };
+    Ok((0..=CIRCLE_SEGMENTS).map(at).collect())
+}
+
+fn append_path(
+    sketch: &Sketch,
+    base: &EntityBase,
+    kind: &'static str,
+    path: &[[f64; 2]],
+    lines: &mut Vec<OverlayLine>,
+) {
+    for (segment, ends) in path.windows(2).enumerate() {
+        lines.push(pickable_overlay_line(
+            plane_to_world(&sketch.workplane, &ends[0]),
+            plane_to_world(&sketch.workplane, &ends[1]),
+            base.construction,
+            sketch.id.as_str(),
+            base.id.as_str(),
+            kind,
+            Some(segment),
+        ));
+    }
 }
 
 fn rectangle_edge_anchor(
@@ -1332,6 +1392,51 @@ mod tests {
             assert!((largest(1) / diagonal - 0.03).abs() < 1e-5);
             assert!(largest(0) < diagonal * 0.25);
         }
+    }
+
+    #[test]
+    fn ellipses_and_cubic_curves_are_drawn_closed() {
+        let sketch: Sketch = serde_json::from_value(serde_json::json!({
+            "id": "sketch:curves", "name": "Curves", "workplane": {"type": "global", "plane": "YZ"},
+            "entities": [
+                {"type": "point", "id": "ent:m", "x": 0.01, "y": 0.02},
+                {"type": "ellipse", "id": "ent:ellipse", "center": "ent:m", "major_radius": "30 mm", "minor_radius": "10 mm", "axis_angle": "90 deg"},
+                {"type": "point", "id": "ent:a", "x": 0.0, "y": 0.0}, {"type": "point", "id": "ent:b", "x": 0.04, "y": 0.0},
+                {"type": "point", "id": "ent:c", "x": 0.0, "y": 0.04},
+                {"type": "cubic_bezier", "id": "ent:cubic", "construction": true, "control_points": ["ent:a", "ent:b", "ent:c", "ent:a"]}
+            ],
+            "constraints": []
+        }))
+        .expect("curves");
+        let overlay = build_sketch_overlay(&[sketch], &IndexMap::new()).expect("overlay");
+        let path = |id: &str| -> Vec<&OverlayLine> {
+            let lines = overlay.lines.iter();
+            let path: Vec<_> = lines
+                .filter(|l| l.entity_id.as_deref() == Some(id))
+                .collect();
+            assert_eq!(path.len(), CIRCLE_SEGMENTS);
+            assert!(path.windows(2).all(|pair| pair[0].end == pair[1].start));
+            assert_eq!(path[0].start, path[CIRCLE_SEGMENTS - 1].end);
+            assert!(path.iter().all(|l| l.start[0] == 0.0));
+            path
+        };
+        // Turned by 90 degrees, the long axis is upright.
+        for line in path("ent:ellipse") {
+            let (across, along) = (line.start[1] - 0.01, line.start[2] - 0.02);
+            assert!(((along / 0.03).powi(2) + (across / 0.01).powi(2) - 1.0).abs() < 1e-5);
+            assert_eq!(
+                (line.entity_kind, line.construction),
+                (Some("ellipse"), false)
+            );
+        }
+        let cubic = path("ent:cubic");
+        // Halfway, a cubic is at (first + 3 second + 3 third + last) / 8.
+        let middle = cubic[CIRCLE_SEGMENTS / 2].start;
+        assert!((middle[1] - 0.015).abs() < 1e-7 && (middle[2] - 0.015).abs() < 1e-7);
+        assert_eq!(
+            (cubic[0].entity_kind, cubic[0].construction),
+            (Some("cubic_bezier"), true)
+        );
     }
 
     #[test]

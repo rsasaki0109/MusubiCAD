@@ -3,12 +3,12 @@
 ## Sketch overlays
 
 `build_sketch_overlay(sketches, values)` returns the lines and dimension labels of solved
-sketches. Lines, circles and arcs are drawn. A full turn has 32 segments, and an arc has
-as many as its share of a turn; its first and last points are the sketch points at its
+sketches. Circles, ellipses and cubic curves have 32 segments, and an arc has as many as
+its share of a turn; its first and last points are the sketch points at its
 ends. Each `OverlayLine` names its `sketch_id`, `entity_id` and `entity_kind` (`line`,
-`circle` or `arc`). A `radius` or `diameter` label stands inside its circle or arc.
-Labels face the camera and are 3% of the part's bounding box diagonal high. Ellipses and
-cubic curves are not drawn. The segments are for display only.
+`circle`, `arc`, `ellipse` or `cubic_bezier`). A `radius` or `diameter` label stands inside its circle or arc.
+Labels face the camera and are 3% of the part's bounding box diagonal high, and
+they and their dimension lines stay visible in front of the solid. The segments are for display only.
 
 ## Presentation overlays
 

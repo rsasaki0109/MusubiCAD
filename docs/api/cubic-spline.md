@@ -26,7 +26,7 @@ The exact profile ID is `profile:bezier:ent:cubic`. Supported solid creation is
 normal `NewBody` extrusion with distance or centred symmetric extent, on a
 resolved proper orthonormal plane. Open/mixed spans, multiple spans, rational
 curves, knot/weight edits, trim, offset, projection, loft, sweep, revolve,
-through-all and cubic cut/join refuse. Sketch curve overlay/picking is deferred.
+through-all and cubic cut/join refuse. The 3D view draws and picks the sketch curve ([render API](render.md)).
 
 `SolvedSketch.cubic_bezier` contains three SI control coordinates; the final
 control is implicitly the first. Its default is absent, preserving legacy
