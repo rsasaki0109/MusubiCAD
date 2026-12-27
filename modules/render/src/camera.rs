@@ -70,8 +70,9 @@ impl OrbitCamera {
     /// Screen-aligned basis vectors for billboard text overlays.
     pub fn billboard_basis(&self) -> ([f32; 3], [f32; 3]) {
         let view = self.view_matrix();
-        let right = [view[0], view[1], view[2]];
-        let up = [view[4], view[5], view[6]];
+        // The matrix is column-major, so its rows are the axes of the screen.
+        let right = [view[0], view[4], view[8]];
+        let up = [view[1], view[5], view[9]];
         (right, up)
     }
 }
@@ -231,6 +232,30 @@ mod tests {
         assert!((right_len - 1.0).abs() < 1e-5);
         assert!((up_len - 1.0).abs() < 1e-5);
         assert!(dot.abs() < 1e-5);
+    }
+
+    #[test]
+    fn billboard_basis_follows_the_screen() {
+        for (yaw_rad, pitch_rad) in [(0.7, 0.5), (1.1, 0.4), (-2.5, -0.9), (0.0, 0.0)] {
+            let camera = OrbitCamera {
+                target: [0.01, 0.02, 0.03],
+                distance: 0.2,
+                yaw_rad,
+                pitch_rad,
+                fov_y_deg: 45.0,
+                aspect: 1.0,
+            };
+            let pixel = |axis: [f32; 3]| {
+                let point = [0, 1, 2].map(|i| camera.target[i] + 0.01 * axis[i]);
+                camera
+                    .project_to_screen(800, 800, point)
+                    .expect("on screen")
+            };
+            let (right, up) = camera.billboard_basis();
+            let ([rx, ry], [ux, uy]) = (pixel(right), pixel(up));
+            assert!(rx > 410.0 && (ry - 400.0).abs() < 0.5, "{rx} {ry}");
+            assert!(uy < 390.0 && (ux - 400.0).abs() < 0.5, "{ux} {uy}");
+        }
     }
 
     #[test]

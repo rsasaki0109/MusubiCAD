@@ -5,12 +5,14 @@ use opencad_core::{EntityId, Expression, OpenCadError, Result};
 use opencad_graph::{eval_angle_expr, eval_length_expr};
 use opencad_sketch::{
     constraint::{Constraint, DistanceTarget, EntityRef, EqualTarget, LineEnd, RectangleEdge},
-    entity::{Coord, LineEntity, SketchEntity},
+    entity::{ArcEntity, Coord, LineEntity, SketchEntity},
     workplane::{GlobalPlane, Workplane},
     Sketch,
 };
 
-use crate::stroke_font::append_text_lines;
+use std::f64::consts::TAU;
+
+use crate::stroke_font::{append_text_lines, GLYPH_HEIGHT};
 
 const CIRCLE_SEGMENTS: usize = 32;
 const SYMBOL_SIZE_M: f64 = 0.003;
@@ -24,6 +26,8 @@ pub struct OverlayLine {
     pub construction: bool,
     pub sketch_id: Option<String>,
     pub entity_id: Option<String>,
+    /// `line`, `circle` or `arc` for a line that belongs to a sketch entity.
+    pub entity_kind: Option<&'static str>,
     pub segment_index: Option<usize>,
 }
 
@@ -146,11 +150,7 @@ impl SketchOverlay {
         let line = self.lines.get(line_index)?;
         let sketch_id = line.sketch_id.clone()?;
         let entity_id = line.entity_id.clone()?;
-        let entity_kind = if line.segment_index.is_some() {
-            "circle"
-        } else {
-            "line"
-        };
+        let entity_kind = line.entity_kind?;
         Some(PickableSketchLine {
             sketch_id,
             entity_id,
@@ -161,8 +161,9 @@ impl SketchOverlay {
     }
 }
 
+/// Size (m) of one unit of the stroke font: labels are 3% of the diagonal high.
 pub fn label_scale_for_bounds(diagonal: f32) -> f32 {
-    (diagonal * 0.02).max(0.0008)
+    (diagonal * 0.03).max(1e-6) / GLYPH_HEIGHT
 }
 
 /// Small world-space pull toward the camera to keep labels above coplanar solids.
@@ -210,6 +211,7 @@ fn overlay_line(start: [f32; 3], end: [f32; 3], construction: bool) -> OverlayLi
         construction,
         sketch_id: None,
         entity_id: None,
+        entity_kind: None,
         segment_index: None,
     }
 }
@@ -220,6 +222,7 @@ fn pickable_overlay_line(
     construction: bool,
     sketch_id: &str,
     entity_id: &str,
+    entity_kind: &'static str,
     segment_index: Option<usize>,
 ) -> OverlayLine {
     OverlayLine {
@@ -228,6 +231,7 @@ fn pickable_overlay_line(
         construction,
         sketch_id: Some(sketch_id.to_string()),
         entity_id: Some(entity_id.to_string()),
+        entity_kind: Some(entity_kind),
         segment_index,
     }
 }
@@ -272,6 +276,7 @@ fn append_sketch_lines(
                     line.base.construction,
                     sketch_id,
                     line.base.id.as_str(),
+                    "line",
                     None,
                 ));
             }
@@ -290,8 +295,21 @@ fn append_sketch_lines(
                     lines,
                 );
             }
+            SketchEntity::Arc(arc) => {
+                let path = arc_path(sketch, arc, &points, values)?;
+                for (segment, ends) in path.windows(2).enumerate() {
+                    lines.push(pickable_overlay_line(
+                        plane_to_world(&sketch.workplane, &ends[0]),
+                        plane_to_world(&sketch.workplane, &ends[1]),
+                        arc.base.construction,
+                        sketch_id,
+                        arc.base.id.as_str(),
+                        "arc",
+                        Some(segment),
+                    ));
+                }
+            }
             SketchEntity::Point(_)
-            | SketchEntity::Arc(_)
             | SketchEntity::Ellipse(_)
             | SketchEntity::Rectangle(_)
             | SketchEntity::CubicBezier(_) => {}
@@ -588,22 +606,82 @@ fn line_anchor(
 fn circle_label_position(
     sketch: &Sketch,
     points: &IndexMap<String, [f64; 2]>,
-    circle_id: &EntityId,
+    target: &EntityId,
     values: &IndexMap<String, f64>,
 ) -> Result<Option<[f32; 3]>> {
-    let Some(SketchEntity::Circle(circle)) = sketch
-        .entities
-        .iter()
-        .find(|entity| entity.id().as_str() == circle_id.as_str())
-    else {
-        return Ok(None);
+    let anchor = curve_anchor(sketch, points, target, values, 0.35)?;
+    Ok(anchor.map(|anchor| plane_to_world(&sketch.workplane, &anchor)))
+}
+
+/// A place inside a circle or arc: `fraction` of the radius along both axes from the
+/// center of a circle, and as far from the center towards the middle of an arc.
+fn curve_anchor(
+    sketch: &Sketch,
+    points: &IndexMap<String, [f64; 2]>,
+    target: &EntityId,
+    values: &IndexMap<String, f64>,
+    fraction: f64,
+) -> Result<Option<[f64; 2]>> {
+    let (center, radius, direction) = match sketch.find_entity(target.as_str()) {
+        Some(SketchEntity::Circle(circle)) => (&circle.center, &circle.radius, [1.0, 1.0]),
+        Some(SketchEntity::Arc(arc)) => {
+            let (start, sweep) = arc_sweep(sketch, arc)?;
+            let (sin, cos) = (start + sweep / 2.0).sin_cos();
+            let along = std::f64::consts::SQRT_2;
+            (&arc.center, &arc.radius, [along * cos, along * sin])
+        }
+        _ => return Ok(None),
     };
     let center = points
-        .get(circle.center.as_str())
-        .ok_or_else(|| OpenCadError::not_found(format!("point '{}'", circle.center.as_str())))?;
-    let radius = eval_coord(&circle.radius, values)?;
-    let anchor = [center[0] + radius * 0.35, center[1] + radius * 0.35];
-    Ok(Some(plane_to_world(&sketch.workplane, &anchor)))
+        .get(center.as_str())
+        .ok_or_else(|| OpenCadError::not_found(format!("point '{}'", center.as_str())))?;
+    let distance = eval_coord(radius, values)? * fraction;
+    Ok(Some([
+        center[0] + direction[0] * distance,
+        center[1] + direction[1] * distance,
+    ]))
+}
+
+/// Start angle and counterclockwise sweep (rad) of an arc.
+fn arc_sweep(sketch: &Sketch, arc: &ArcEntity) -> Result<(f64, f64)> {
+    let (start, end) = opencad_sketch::solve::arc_angles(sketch, arc)?;
+    let sweep = (end - start).rem_euclid(TAU);
+    // Equal angles are a full turn, as in the kernel input.
+    Ok((start, if sweep == 0.0 { TAU } else { sweep }))
+}
+
+/// Points along an arc, spaced like those of a circle. Its first and last are the
+/// sketch points at its ends, so that it meets the curves that share them.
+fn arc_path(
+    sketch: &Sketch,
+    arc: &ArcEntity,
+    points: &IndexMap<String, [f64; 2]>,
+    values: &IndexMap<String, f64>,
+) -> Result<Vec<[f64; 2]>> {
+    let point = |id: &EntityId| {
+        points
+            .get(id.as_str())
+            .copied()
+            .ok_or_else(|| OpenCadError::not_found(format!("point '{}'", id.as_str())))
+    };
+    let center = point(&arc.center)?;
+    let radius = eval_coord(&arc.radius, values)?;
+    let (start, sweep) = arc_sweep(sketch, arc)?;
+    let segments =
+        ((sweep / TAU * CIRCLE_SEGMENTS as f64).ceil() as usize).clamp(1, CIRCLE_SEGMENTS);
+    let mut path: Vec<_> = (0..=segments)
+        .map(|segment| {
+            let (sin, cos) = (start + sweep * segment as f64 / segments as f64).sin_cos();
+            [center[0] + radius * cos, center[1] + radius * sin]
+        })
+        .collect();
+    if let Some(id) = &arc.start_point {
+        path[0] = point(id)?;
+    }
+    if let Some(id) = &arc.end_point {
+        path[segments] = point(id)?;
+    }
+    Ok(path)
 }
 
 fn rectangle_edge_anchor(
@@ -741,11 +819,7 @@ fn equal_target_anchor(
             let (anchor, _) = line_anchor(sketch, points, line, centroid)?;
             Some(anchor)
         }
-        EqualTarget::Radius(circle) => {
-            let center = circle_center_point(sketch, points, circle)?;
-            let radius = circle_radius(sketch, circle, values).ok()?;
-            Some([center[0] + radius * 0.25, center[1] + radius * 0.25])
-        }
+        EqualTarget::Radius(circle) => curve_anchor(sketch, points, circle, values, 0.25).ok()?,
     }
 }
 
@@ -777,38 +851,6 @@ fn entity_point(
     }
     let (start, end) = line_endpoints(sketch, points, entity_id)?;
     Some(midpoint(start, end))
-}
-
-fn circle_center_point(
-    sketch: &Sketch,
-    points: &IndexMap<String, [f64; 2]>,
-    circle_id: &EntityId,
-) -> Option<[f64; 2]> {
-    let circle = sketch.entities.iter().find_map(|entity| {
-        let SketchEntity::Circle(circle) = entity else {
-            return None;
-        };
-        (circle.base.id.as_str() == circle_id.as_str()).then_some(circle)
-    })?;
-    points.get(circle.center.as_str()).copied()
-}
-
-fn circle_radius(
-    sketch: &Sketch,
-    circle_id: &EntityId,
-    values: &IndexMap<String, f64>,
-) -> Result<f64> {
-    let circle = sketch
-        .entities
-        .iter()
-        .find_map(|entity| {
-            let SketchEntity::Circle(circle) = entity else {
-                return None;
-            };
-            (circle.base.id.as_str() == circle_id.as_str()).then_some(circle)
-        })
-        .ok_or_else(|| OpenCadError::not_found(format!("circle '{}'", circle_id.as_str())))?;
-    eval_coord(&circle.radius, values)
 }
 
 fn append_coincident_symbol(workplane: &Workplane, center: [f64; 2], lines: &mut Vec<OverlayLine>) {
@@ -985,6 +1027,7 @@ fn append_circle_lines(
                 construction,
                 sketch_id,
                 entity_id,
+                "circle",
                 Some(segment - 1),
             ));
         }
@@ -1226,5 +1269,87 @@ mod tests {
         assert!(!overlay.symbol_lines.is_empty());
         let scale = label_scale_for_bounds(0.1);
         assert!(!overlay.label_line_vertices(scale).is_empty());
+    }
+
+    /// A slot whose left end stores angles and whose right end follows its points.
+    fn slot() -> Sketch {
+        let entities = serde_json::json!({
+            "id": "sketch:slot", "name": "Slot", "workplane": {"type": "global", "plane": "XZ"},
+            "entities": [
+                {"type": "point", "id": "ent:l", "x": 0.0, "y": 0.0}, {"type": "point", "id": "ent:r", "x": 0.03, "y": 0.0},
+                {"type": "point", "id": "ent:a", "x": 0.0, "y": -0.01}, {"type": "point", "id": "ent:b", "x": 0.03, "y": -0.01},
+                {"type": "point", "id": "ent:c", "x": 0.03, "y": 0.01}, {"type": "point", "id": "ent:d", "x": 0.0, "y": 0.01},
+                {"type": "line", "id": "ent:low", "start": "ent:a", "end": "ent:b"},
+                {"type": "arc", "id": "ent:right", "center": "ent:r", "radius": 0.01, "start_point": "ent:b", "end_point": "ent:c"},
+                {"type": "line", "id": "ent:top", "start": "ent:c", "end": "ent:d"},
+                {"type": "arc", "id": "ent:left", "center": "ent:l", "radius": "10 mm", "start_angle": "90 deg", "end_angle": "270 deg", "start_point": "ent:d", "end_point": "ent:a"}
+            ],
+            "constraints": [
+                {"type": "radius", "id": "con:r", "target": "ent:right", "expr": "10 mm"},
+                {"type": "diameter", "id": "con:d", "target": "ent:left", "expr": "20 mm"},
+                {"type": "equal", "id": "con:e", "a": {"radius": "ent:left"}, "b": {"radius": "ent:right"}}
+            ]
+        });
+        serde_json::from_value(entities).expect("slot")
+    }
+
+    #[test]
+    fn arcs_are_drawn_and_picked_whole() {
+        let overlay = build_sketch_overlay(&[slot()], &IndexMap::new()).expect("overlay");
+        // Two sides and half of a 32-sided circle at each end, in one closed chain.
+        assert_eq!(overlay.lines.len(), 2 + 16 + 16);
+        for (index, line) in overlay.lines.iter().enumerate() {
+            let next = &overlay.lines[(index + 1) % overlay.lines.len()];
+            assert_eq!(line.end, next.start);
+        }
+        for (id, center, side) in [("ent:right", 0.03_f32, 1.0_f32), ("ent:left", 0.0, -1.0)] {
+            let own = overlay.lines.iter().enumerate();
+            let own: Vec<_> = own
+                .filter(|(_, l)| l.entity_id.as_deref() == Some(id))
+                .collect();
+            assert_eq!(own.len(), 16);
+            for (segment, (index, line)) in own.into_iter().enumerate() {
+                let [x, y, z] = line.end;
+                assert!(((x - center).hypot(z) - 0.01).abs() < 1e-7 && y == 0.0);
+                assert!((x - center) * side > -1e-7);
+                let picked = overlay.pickable_line_at(index).expect("pick");
+                assert_eq!(
+                    (picked.entity_kind, picked.segment_index),
+                    ("arc", Some(segment))
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn labels_are_small_beside_the_part() {
+        for diagonal in [0.001_f32, 0.1, 5.0] {
+            let mut lines = Vec::new();
+            let scale = label_scale_for_bounds(diagonal);
+            let axes = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+            append_text_lines("R10.0 mm", [0.0; 3], axes.0, axes.1, scale, &mut lines);
+            let largest = |axis: usize| lines.iter().map(|p| p[axis]).fold(0.0, f32::max);
+            assert!((largest(1) / diagonal - 0.03).abs() < 1e-5);
+            assert!(largest(0) < diagonal * 0.25);
+        }
+    }
+
+    #[test]
+    fn arcs_show_their_dimensions() {
+        let overlay = build_sketch_overlay(&[slot()], &IndexMap::new()).expect("overlay");
+        let at = |text: &str| {
+            let label = overlay.labels.iter().find(|label| label.text == text);
+            label.expect("label").position
+        };
+        // Inside the arc, halfway to its middle.
+        let half = 0.01 * 0.35 * std::f32::consts::SQRT_2;
+        for (text, x) in [("R10.0 mm", 0.03 + half), ("D20.0 mm", -half)] {
+            let position = at(text);
+            assert!(
+                (position[0] - x).abs() < 1e-6 && position[2].abs() < 1e-6,
+                "{position:?}"
+            );
+        }
+        assert!((at("=")[0] - 0.015).abs() < 0.002);
     }
 }

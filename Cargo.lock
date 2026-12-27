@@ -1668,6 +1668,7 @@ dependencies = [
  "opencad-graph",
  "opencad-sketch",
  "pollster",
+ "serde_json",
  "tempfile",
  "wgpu",
  "winit",
