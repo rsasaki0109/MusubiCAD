@@ -70,7 +70,8 @@ pub enum FeatureEdit {
         /// Run the other way from the sketch plane (ADR-130).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         reversed: bool,
-        /// Run the length to each side of the sketch plane (ADR-131).
+        /// Run the length, or through all, to each side of the sketch plane
+        /// (ADR-131, ADR-146).
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         symmetric: bool,
         /// Also run this length the other way (ADR-145).
@@ -147,7 +148,9 @@ fn length_fields(definition: &FeatureDefinition) -> Vec<(&str, String)> {
         | ExtrudeExtent::Reversed { length }
         | ExtrudeExtent::Symmetric { length }
         | ExtrudeExtent::TwoSided { length, .. } => Some(length.meters()),
-        ExtrudeExtent::ThroughAll | ExtrudeExtent::ReversedThroughAll => None,
+        ExtrudeExtent::ThroughAll
+        | ExtrudeExtent::ReversedThroughAll
+        | ExtrudeExtent::ThroughAllBothSides => None,
     };
     let extent_field = |field, expr, extent| {
         extent_length(extent)
@@ -307,10 +310,8 @@ fn admitted_extrude(
     let length = length_expr
         .map(|expr| admitted_length(doc, expr))
         .transpose()?;
-    if symmetric && (reversed || length.is_none()) {
-        return Err(OpenCadError::validation(
-            "symmetric needs a length_expr, and cannot be reversed",
-        ));
+    if symmetric && reversed {
+        return Err(OpenCadError::validation("symmetric cannot be reversed"));
     }
     let back_length = (!back_length_expr.is_empty())
         .then(|| admitted_length(doc, back_length_expr))
@@ -329,6 +330,7 @@ fn admitted_extrude(
         (Some(length), _) if symmetric => ExtrudeExtent::Symmetric { length },
         (Some(length), false) => ExtrudeExtent::Distance { length },
         (Some(length), true) => ExtrudeExtent::Reversed { length },
+        (None, _) if symmetric => ExtrudeExtent::ThroughAllBothSides,
         (None, false) => ExtrudeExtent::ThroughAll,
         (None, true) => ExtrudeExtent::ReversedThroughAll,
     };

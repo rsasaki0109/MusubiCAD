@@ -104,10 +104,10 @@ def exercise(binary, root):
         mcp.tool('apply_feature_edit', {'path': str(turned), 'revision': mcp.tool('list_features', {'path': str(turned)})['revision'], 'edit': block})
         pocket = {**bore, 'sketch_feature': 'feature:bore_mid', 'profile_ref': 'profile:circle:ent:mid_circle'}
         sides = {'through_all': False, 'length_expr': '4 mm', 'symmetric': True}
-        for way, depth in [({}, 15), ({'reversed': True}, 25), (sides, 8), ({'through_all': False, 'length_expr': '4 mm', 'back_length_expr': '3 mm'}, 7)]:
+        for way, depth in [({}, 15), ({'reversed': True}, 25), (sides, 8), ({'through_all': False, 'length_expr': '4 mm', 'back_length_expr': '3 mm'}, 7), ({'symmetric': True}, 40)]:
             plan = plan_turned({**pocket, **way})
             assert abs(plan['combination']['changed_volume_m3']*1e9/(25*math.pi*depth)-1) < 1e-6, plan
-        for refused in [{'reversed': 'yes'}, {'symmetric': True}, {**sides, 'reversed': True}, {**sides, 'back_length_expr': '3 mm'}, {'back_length_expr': '3 mm'}]:
+        for refused in [{'reversed': 'yes'}, {'symmetric': True, 'reversed': True}, {**sides, 'reversed': True}, {**sides, 'back_length_expr': '3 mm'}, {'back_length_expr': '3 mm'}]:
             plan_turned({**pocket, **refused}, error=True)
 
         case, wrong = {'extrudes': STEPS}, root/'wrong.ocad.d'

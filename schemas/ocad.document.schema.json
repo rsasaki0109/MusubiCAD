@@ -315,7 +315,7 @@
             {
               "type": "object",
               "required": ["type"],
-              "properties": { "type": { "enum": ["through_all", "reversed_through_all"] } }
+              "properties": { "type": { "enum": ["through_all", "reversed_through_all", "through_all_both_sides"] } }
             }
           ]
         }

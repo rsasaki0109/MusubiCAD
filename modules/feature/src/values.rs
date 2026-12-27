@@ -62,9 +62,9 @@ fn extent(
         ExtrudeExtent::Reversed { .. } | ExtrudeExtent::ReversedThroughAll => Err(
             OpenCadError::validation(format!("{field} cannot be reversed")),
         ),
-        ExtrudeExtent::TwoSided { .. } => Err(OpenCadError::validation(format!(
-            "{field} cannot differ on each side"
-        ))),
+        ExtrudeExtent::TwoSided { .. } | ExtrudeExtent::ThroughAllBothSides => Err(
+            OpenCadError::validation(format!("{field} cannot be set for each side")),
+        ),
         ExtrudeExtent::ThroughAll => Ok(()),
         ExtrudeExtent::Distance { length: stored }
         | ExtrudeExtent::Symmetric { length: stored } => {
@@ -122,11 +122,13 @@ impl FeatureDefinition {
             Self::Sketch(_) => Ok(()),
             Self::ProjectedSketch(def) => def.validate(),
             Self::Extrude(def)
-                if def.extent == ExtrudeExtent::ReversedThroughAll
-                    && (def.operation != ExtrudeOperation::Cut || def.length_expr.is_some()) =>
+                if matches!(
+                    def.extent,
+                    ExtrudeExtent::ReversedThroughAll | ExtrudeExtent::ThroughAllBothSides
+                ) && (def.operation != ExtrudeOperation::Cut || def.length_expr.is_some()) =>
             {
                 Err(OpenCadError::validation(
-                    "reversed_through_all is for a cut without length_expr",
+                    "reversed_through_all and through_all_both_sides are for a cut without length_expr",
                 ))
             }
             Self::Extrude(def) => match &def.extent {
@@ -140,6 +142,7 @@ impl FeatureDefinition {
                     let expr = back_length_expr.as_ref();
                     length("extrude back length", expr, back_length.meters(), scope).map(|_| ())
                 }
+                ExtrudeExtent::ThroughAllBothSides => Ok(()),
                 other => extent(
                     "extrude length",
                     &other.forward([0.; 3]).extent,

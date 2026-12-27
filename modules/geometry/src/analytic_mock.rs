@@ -217,6 +217,7 @@ impl Profile {
             }
             ExtrudeExtent::Reversed { .. }
             | ExtrudeExtent::ReversedThroughAll
+            | ExtrudeExtent::ThroughAllBothSides
             | ExtrudeExtent::TwoSided { .. } => return Err(ExtrudeExtent::not_forward()),
         };
         dimension(length)?;

@@ -548,6 +548,7 @@ impl GeometryKernel for OcctGeometryKernel {
                 ExtrudeExtent::ThroughAll => 1.0,
                 ExtrudeExtent::Reversed { .. }
                 | ExtrudeExtent::ReversedThroughAll
+                | ExtrudeExtent::ThroughAllBothSides
                 | ExtrudeExtent::TwoSided { .. } => return Err(ExtrudeExtent::not_forward()),
             };
             if length_m <= 0.0 {

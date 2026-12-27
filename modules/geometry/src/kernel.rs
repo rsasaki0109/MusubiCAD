@@ -86,6 +86,8 @@ pub enum ExtrudeExtent {
     },
     /// `ThroughAll` the other way, for cuts only.
     ReversedThroughAll,
+    /// `ThroughAll` to both sides, for cuts only (ADR-146).
+    ThroughAllBothSides,
     /// `length` along the direction and `back_length` against it (ADR-145).
     /// Older readers refuse this tag.
     TwoSided {
@@ -1008,6 +1010,7 @@ impl GeometryKernel for MockGeometryKernel {
             ExtrudeExtent::ThroughAll => 1.0,
             ExtrudeExtent::Reversed { .. }
             | ExtrudeExtent::ReversedThroughAll
+            | ExtrudeExtent::ThroughAllBothSides
             | ExtrudeExtent::TwoSided { .. } => return Err(ExtrudeExtent::not_forward()),
         };
         if length <= 0.0 {
