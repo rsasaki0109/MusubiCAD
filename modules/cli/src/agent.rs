@@ -194,6 +194,9 @@ pub fn handle_agent_request_with_plugins(
             handle_selection_editor(request)
         }
         "opencad.inspect_selection_frame" => handle_inspect_selection_frame(request),
+        "opencad.list_document_versions" | "opencad.compare_document_version" => {
+            handle_document_versions(request)
+        }
         "opencad.inspect_creation_forms" => handle_creation_forms(request),
         "opencad.inspect_hole_creation"
         | "opencad.plan_hole_create"
@@ -1778,6 +1781,35 @@ fn handle_shell_creation(request: &JsonRpcRequest) -> JsonRpcResponse {
                 &p.path, &create, p.history,
             )?)?)
         }
+    })();
+    match result {
+        Ok(value) => JsonRpcResponse::success(request.id.clone(), value),
+        Err(error) => JsonRpcResponse::error(
+            request.id.clone(),
+            JsonRpcError::application_error(error.to_string()),
+        ),
+    }
+}
+
+fn handle_document_versions(request: &JsonRpcRequest) -> JsonRpcResponse {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Params {
+        path: String,
+        revision: Option<String>,
+    }
+    let result = (|| -> opencad_core::Result<Value> {
+        use opencad_desktop::{git_versions, version_compare};
+        let p: Params = serde_json::from_value(request.params.clone())?;
+        if request.method == "opencad.list_document_versions" {
+            let versions = git_versions::list_document_versions(&p.path)?;
+            return Ok(serde_json::to_value(versions)?);
+        }
+        let revision = p
+            .revision
+            .ok_or_else(|| opencad_core::OpenCadError::validation("revision is required"))?;
+        let comparison = version_compare::compare_document_version(&p.path, &revision)?;
+        Ok(serde_json::to_value(comparison)?)
     })();
     match result {
         Ok(value) => JsonRpcResponse::success(request.id.clone(), value),

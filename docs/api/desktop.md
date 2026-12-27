@@ -13,6 +13,9 @@ P17-029 adds `ExtrudeMode` to `FeatureEdit::CreateExtrude`: the
 [feature editor](feature-editor.md) can join an extrusion to the current body or
 cut it, and `FeatureEditPlan::combination` reports the change.
 
+P17-072 adds the [comparison with a version in Git](version-compare.md):
+`git_versions::list_document_versions` and `version_compare::compare_document_version`.
+
 P17-070 adds `creation_forms::inspect_document_creation_forms`, Tauri command
 `inspect_creation_forms_cmd` and Agent method `opencad.inspect_creation_forms`, with
 the single parameter `path`. It returns `hole`, `revolve`, `fillet`, `chamfer`,

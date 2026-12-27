@@ -24,11 +24,6 @@ const PALETTE: [[f32; 3]; 6] = [
     [0.30, 0.33, 0.38],
 ];
 
-/// Unchanged, added and removed material in a comparison.
-const UNCHANGED_COLOR: [f32; 3] = [0.66, 0.70, 0.76];
-const ADDED_COLOR: [f32; 3] = [0.13, 0.70, 0.37];
-const REMOVED_COLOR: [f32; 3] = [0.90, 0.22, 0.24];
-
 pub const DEFAULT_WIDTH: u32 = 640;
 pub const DEFAULT_HEIGHT: u32 = 480;
 
@@ -119,17 +114,12 @@ pub fn preview_document(params: &PreviewParams) -> Result<(Vec<u8>, PreviewSumma
                 "use compare_to or exploded_view, not both",
             ));
         }
-        let diff = material_diff(base, &params.path)?;
-        material = Some(diff.summary);
-        [
-            ("unchanged", diff.unchanged, UNCHANGED_COLOR),
-            ("added", diff.added, ADDED_COLOR),
-            ("removed", diff.removed, REMOVED_COLOR),
-        ]
-        .into_iter()
-        .filter(|(_, mesh, _)| mesh.triangle_count() > 0)
-        .map(|(name, mesh, color)| (name.to_string(), mesh, color))
-        .collect()
+        let (diff, summary) = material_diff(base, &params.path)?;
+        material = Some(summary);
+        diff.objects()
+            .into_iter()
+            .map(|(name, mesh, color)| (name.to_string(), mesh.clone(), color))
+            .collect()
     } else {
         document_objects(params, doc)?
             .into_iter()
