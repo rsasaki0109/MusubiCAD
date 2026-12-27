@@ -105,3 +105,16 @@ regenerates again, and that `shaft_diameter` is now 32 mm.
 | 3 | `query_document` | `{ "path": "joint.ocad.d", "query": { "kind": "inspect_parameter", "id": "param:shaft_diameter" } }` |
 | 4 | `patch_dry_run`, then `patch_apply` | `{ "path": "joint.ocad.d", "patch": <repair patch> }` |
 | 4 | `inspect_regeneration` | `{ "path": "joint.ocad.d" }` |
+
+## A cut that misses
+
+A cut may also stop reaching its part without an error. The hole of the bracket stays
+40 mm from the left edge when the plate shrinks to 30 mm:
+
+```text
+$ musubicad patch bracket.ocad.d width_30.json
+warning: feature 'feature:hole_mount' removes nothing from 'feature:extrude_base': its shape does not reach that body; check the position, size and direction
+```
+
+The patch is applied. `musubicad intent bracket.ocad.d regen` repeats the warning until
+the hole is moved or suppressed.

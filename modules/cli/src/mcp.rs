@@ -281,7 +281,7 @@ fn tools() -> Vec<Tool> {
         },
         Tool {
             name: "patch_apply",
-            description: "Validate, regenerate, and apply a DesignPatch, then write the document. Refuses (document unchanged) when validation fails, the patched model does not regenerate, or a declared expected_effect is not met. Returns the verification evidence.",
+            description: "Validate, regenerate, and apply a DesignPatch, then write the document. Refuses (document unchanged) when validation fails, the patched model does not regenerate, or a declared expected_effect is not met. Returns the verification evidence; `warnings` names cuts that now miss their body.",
             handler: Handler::Agent("opencad.patch_apply_document"),
             schema: patch_schema,
         },
@@ -365,7 +365,7 @@ fn tools() -> Vec<Tool> {
         },
         Tool {
             name: "inspect_regeneration",
-            description: "Regenerate a part in memory without writing it and, when it fails, name the first failing sketch or feature, the error, the features that completed (with the last usable body's volume and mass), the features the failure blocks, and those never reached. Use it to find what to repair.",
+            description: "Regenerate a part in memory without writing it and, when it fails, name the first failing sketch or feature, the error, the features that completed (with the last usable body's volume and mass), the features the failure blocks, and those never reached. `warnings` names cuts that miss their body. Use it to find what to repair.",
             handler: Handler::Agent("opencad.inspect_regeneration_document"),
             schema: path_schema,
         },

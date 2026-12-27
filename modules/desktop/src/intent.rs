@@ -6,7 +6,7 @@
 //! reference and what an edit to it changes.  Nothing here writes a document.
 
 use opencad_ai::{DesignQuery, ParameterIntent, QueryResult, ReferenceIntent};
-use opencad_core::{DocumentKind, OpenCadError, Result};
+use opencad_core::{DocumentKind, OpenCadError, Result, ValidationMessage};
 use opencad_feature::{FeatureRegistry, RegenerationFailure};
 use opencad_file::{read_ocad, OcadDocument};
 use opencad_geometry::GeometryKernel;
@@ -41,6 +41,10 @@ pub struct RegenInspectionResult {
     pub volume_m3: Option<f64>,
     pub mass_kg: Option<f64>,
     pub density_kg_per_m3: f64,
+    /// Findings that do not stop regeneration, such as a cut that misses its
+    /// body (MCAD-P17-052).  Left out when there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<ValidationMessage>,
 }
 
 /// Regenerate a part document in memory and report where it fails.
@@ -90,6 +94,10 @@ pub fn inspect_ocad_regeneration(doc: &OcadDocument) -> Result<RegenInspectionRe
         .and_then(|id| inspection.model.outputs.get(id))
         .and_then(|output| output.body.as_ref())
         .and_then(|body| kernel.mass_properties(body, DEFAULT_DENSITY_KG_PER_M3).ok());
+    let warnings = match &inspection.outcome {
+        Ok(_) => regeneration_warnings(&inspection.model, &kernel)?,
+        Err(_) => Vec::new(),
+    };
     let (status, failure) = match inspection.outcome {
         Ok(_) => (RegenInspectionStatus::Regenerated, None),
         Err(failure) => (RegenInspectionStatus::Failed, Some(failure)),
@@ -102,7 +110,44 @@ pub fn inspect_ocad_regeneration(doc: &OcadDocument) -> Result<RegenInspectionRe
         volume_m3: mass.as_ref().map(|mass| mass.volume_m3),
         mass_kg: mass.as_ref().map(|mass| mass.mass_kg),
         density_kg_per_m3: DEFAULT_DENSITY_KG_PER_M3,
+        warnings,
     })
+}
+
+#[cfg(feature = "occt")]
+fn regeneration_warnings(
+    model: &opencad_feature::PartModel,
+    kernel: &OcctGeometryKernel,
+) -> Result<Vec<ValidationMessage>> {
+    model.idle_cut_warnings(kernel)
+}
+
+/// The mock kernel does not compute what a cut removes.
+#[cfg(not(feature = "occt"))]
+fn regeneration_warnings(
+    _model: &opencad_feature::PartModel,
+    _kernel: &opencad_geometry::MockGeometryKernel,
+) -> Result<Vec<ValidationMessage>> {
+    Ok(Vec::new())
+}
+
+/// Warnings that a change from `before` to `after` brings, for parts only.
+///
+/// A cut that already missed its body before is left out, as is everything if
+/// `after` does not regenerate.
+pub fn new_regeneration_warnings(
+    before: &OcadDocument,
+    after: &OcadDocument,
+) -> Result<Vec<ValidationMessage>> {
+    if after.metadata.kind != DocumentKind::Part || !after.clone().into_part_model().has_cuts() {
+        return Ok(Vec::new());
+    }
+    let mut warnings = inspect_ocad_regeneration(after)?.warnings;
+    if !warnings.is_empty() {
+        let known = inspect_ocad_regeneration(before)?.warnings;
+        warnings.retain(|warning| !known.contains(warning));
+    }
+    Ok(warnings)
 }
 
 #[cfg(feature = "occt")]

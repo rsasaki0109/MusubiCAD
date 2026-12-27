@@ -565,12 +565,15 @@ fn handle_patch_apply_document(request: &JsonRpcRequest) -> JsonRpcResponse {
     } else {
         None
     };
-    let warnings = dry_run_patch_document(&doc, &params.patch)
+    let mut warnings = dry_run_patch_document(&doc, &params.patch)
         .validation
         .messages
         .into_iter()
         .filter(|message| message.level == opencad_core::ValidationLevel::Warning)
         .collect::<Vec<_>>();
+    if let Some(evidence) = verification.as_ref().and_then(|v| v.evidence.as_ref()) {
+        warnings.extend(evidence.warnings.iter().cloned());
+    }
     let mut history = params.history.unwrap_or_default();
     if let Err(err) =
         apply_patch_with_history(&mut doc, &params.patch, &mut history, "Apply DesignPatch")

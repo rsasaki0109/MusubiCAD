@@ -147,6 +147,10 @@ pub struct PatchVerification {
     pub reference_provenance: Vec<ReferenceProvenance>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub assertions: Vec<AssertionResult>,
+    /// Findings of the patched part that do not reject the patch, such as a
+    /// cut that misses its body (MCAD-P17-052).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<opencad_core::ValidationMessage>,
 }
 
 impl PatchVerification {
@@ -353,6 +357,7 @@ fn verify_patch_with_scenes(
         expected_effects,
         reference_provenance,
         assertions,
+        warnings: opencad_desktop::new_regeneration_warnings(before, &after)?,
     };
     Ok(VerifiedPatch {
         after,
@@ -387,7 +392,9 @@ fn generate_review_with_renderer(
         expected_effects,
         reference_provenance,
         assertions,
+        warnings,
     } = verification;
+    crate::patch::print_warnings(&warnings);
 
     let output = Path::new(&args.output_dir);
     fs::create_dir_all(output).map_err(io_error("create review directory"))?;
@@ -1327,6 +1334,28 @@ mod tests {
     use serde::Deserialize;
     use std::path::Path;
     use tempfile::tempdir;
+
+    /// MCAD-P17-052: the hole of the bracket stays where it is when the plate shrinks.
+    #[test]
+    fn a_patch_after_which_a_hole_misses_the_plate_warns() {
+        let document = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/bracket.ocad.d");
+        let before = read_ocad(document).expect("read");
+        for (width, idle) in [("30 mm", true), ("70 mm", false)] {
+            let patch = serde_json::from_value(serde_json::json!({"operations": [
+                {"type": "set_parameter", "id": "param:width", "expr": width}
+            ]}))
+            .expect("patch");
+            let report = verification_report(document, &before, &patch);
+            assert!(report.passed, "{}", report.failure_summary());
+            let json = serde_json::to_value(&report).expect("json");
+            if idle {
+                assert_eq!(json["warnings"][0]["code"], "cut_removes_nothing");
+                assert_eq!(json["warnings"].as_array().map(Vec::len), Some(1));
+            } else {
+                assert!(json.get("warnings").is_none());
+            }
+        }
+    }
 
     #[test]
     fn a_patch_that_breaks_regeneration_reports_where_it_fails() {

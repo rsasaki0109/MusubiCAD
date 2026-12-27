@@ -239,7 +239,9 @@ a result rather than an error. It returns `RegenInspectionResult`:
   completed, blocked, and not-reached features); see
   [`RegenerationFailure`](change-impact-and-regeneration-trace.md#regenerationfailure);
 - `body_feature`, `volume_m3`, `mass_kg` (at `density_kg_per_m3`): the final
-  body on success, or the body the failing feature was building on.
+  body on success, or the body the failing feature was building on;
+- `warnings`: `cut_removes_nothing` for each active cut that leaves the volume of its
+  body unchanged, within a share of 1e-10. Absent when there are none.
 
 Only part documents are accepted. The CLI equivalent is
 `musubicad intent <path> regen [--json]`, and the MCP tool is
@@ -695,7 +697,13 @@ Rules shared by every structural operation:
   Outlines of different features may cross, such as a hole over the edge.
 - **More or less than one piece.** `Expected exactly one resulting Solid` ends with
   `no material would be left` or the number of separate pieces. Change the size or place
-  of the cut or join. A cut that misses the body changes nothing and is not reported.
+  of the cut or join.
+- **Cuts that miss.** A verified patch adds a `cut_removes_nothing` warning, targeting
+  the feature ID, for a hole or other cut that no longer changes the volume of its body:
+  for example, a plate shrinks and leaves its hole outside. The patch is not rejected.
+  The warning is in `verification.warnings`, and for `opencad.patch_apply_document` in
+  `warnings` too. Cuts that already missed before the patch are not repeated;
+  `opencad.inspect_regeneration_document` lists all of them.
 - **Limits.** A patch holds at most 10,000 operations.
 - **Complete state required.** Structural operations run only through
   `build_patch_candidate` / `DesignPatch::apply_to_state` and the document,
