@@ -1129,7 +1129,8 @@ ADR rather than silently broadening a UI task.
 | MCAD-P17-060 | Faster check of joint motion | The interference check over joint ranges computes the bounds of each body once for each pose; results are the same | Complete: PR #236 |
 | MCAD-P17-061 | A length for each side | An extrusion can run one length from its plane and a different one the other way; both can follow parameters | Complete: PR #237 |
 | MCAD-P17-062 | Cut through all to both sides | One cut passes everything on both sides of its sketch plane, however the body changes | Complete: PR #238 |
-| MCAD-P17-063 | Change where an extrusion runs | The direction and extent of an existing extrusion can be changed in the feature tree, the Agent API and MCP | In review |
+| MCAD-P17-063 | Change where an extrusion runs | The direction and extent of an existing extrusion can be changed in the feature tree, the Agent API and MCP | Complete: PR #239 |
+| MCAD-P17-064 | Change the depth of a hole | An existing hole without a seat can change between a depth and through all | In review |
 | MCAD-P17-014 | Create admitted lofts through native controls | Explicit ordered source sections and existing compatible section/operation admission; independently checked section contacts/volume, reorder and invalid-section refusal | Complete: PR #199 |
 | MCAD-P17-015 | Create admitted sweeps through native controls | Explicit admitted profile/path/frame and existing backend representation; independent path/contact/dimension/volume evidence and unsupported path refusal | Complete: PR #201 |
 | MCAD-P17-016 | Create admitted shells through native controls | Body-owned face selection and explicit thickness with backend admission; independent wall/removal measurements and protected failure/history | Complete: PR #196 |

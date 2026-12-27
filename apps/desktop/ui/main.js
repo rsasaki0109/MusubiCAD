@@ -993,9 +993,12 @@ const extentText = extent => `${extent.through_all ? "through all" : `length ${e
 /// Fields of a `set_extent` edit (ADR-147). The backend checks how they combine.
 function extentControls(row) {
   const panel = document.createElement("details"); panel.className = "extent-row";
-  const summary = document.createElement("summary"); summary.textContent = `Direction and extent: ${extentText(row.extent)}`;
+  const summary = document.createElement("summary"); summary.textContent = `${row.feature_type === "extrude" ? "Direction and extent" : "Depth and extent"}: ${extentText(row.extent)}`;
   const direction = document.getElementById("feature-direction").cloneNode(true); direction.removeAttribute("id");
   direction.value = row.extent.reversed ? "reversed" : row.extent.symmetric ? "symmetric" : row.extent.back_length_expr ? "two_sided" : "";
+  const hole = row.feature_type !== "extrude";
+  // A hole runs one way, or the same length to both sides (ADR-148).
+  if (hole) direction.querySelectorAll('[value="reversed"],[value="two_sided"]').forEach(option => option.remove());
   const input = (value, name) => { const element = document.createElement("input"); element.value = value; element.dataset.extent = name; return element; };
   const through = input("", "through_all"); through.type = "checkbox"; through.checked = Boolean(row.extent.through_all);
   const length = input(row.extent.length_expr || "8 mm", "length_expr");
@@ -1011,7 +1014,7 @@ function extentControls(row) {
     else if (direction.value) extent[direction.value] = true;
     reviewFeatureEdit({ operation: "set_extent", id: row.id, extent });
   });
-  panel.append(summary, label("Direction ", direction), label("Through all, for a cut ", through), label("Length ", length), backLabel, button);
+  panel.append(summary, label("Direction ", direction), label(hole ? "Through all " : "Through all, for a cut ", through), label("Length ", length), backLabel, button);
   show();
   return panel;
 }

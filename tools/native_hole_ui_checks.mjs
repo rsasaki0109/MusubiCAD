@@ -47,6 +47,19 @@ export async function checkNativeHoles({evaluate,until,source,logicalSource,part
   const plain=logicalSource();await history('undo');assert.deepEqual(logicalSource(),initial);await history('redo');assert.deepEqual(logicalSource(),plain);await history('undo');
   checks.push('native plain-hole Create appends one owned standard feature, preserves original stock/axis/references, removes modified stock from choices and supports canonical Undo/Redo');
 
+  await choices();await review();await apply();
+  const row=`document.querySelector('[data-feature-id="feature:hole_1"] .extent-row')`;
+  assert.match(await evaluate(`${row}.textContent`),/Depth and extent: length 8 mm/);
+  assert.deepEqual(await evaluate(`Array.from(${row}.querySelectorAll('option')).map(o=>o.value)`),['','symmetric']);
+  await evaluate(`(()=>{const box=${row}.querySelector('[data-extent="through_all"]');box.checked=true;box.dispatchEvent(new Event("input",{bubbles:true}));${row}.querySelector('button').click();})()`);
+  await until('!featureBusy && !document.getElementById("feature-review").hidden','Hole extent review');
+  assert.match(await evaluate(`${$('feature-effect')}.textContent`),new RegExp(`through all\\. Result: ${(12000-Math.PI*3.3**2*10).toFixed(3).replace('.','\\.')} mm³`));
+  await evaluate('setStatus("applying");document.getElementById("feature-apply").click()');
+  await until('!featureBusy && !documentMutationBusy && document.getElementById("status").textContent==="Applied verified feature edit."','Hole extent apply');
+  unchangedOriginal();assert.deepEqual([feature().definition.depth,feature().definition.depth_expr??null],[{type:'through_all'},null]);
+  await history('undo');assert.deepEqual(logicalSource(),plain);await history('undo');assert.deepEqual(logicalSource(),initial);
+  checks.push('a made hole changes from a depth to through all in the feature tree, and Undo restores the depth');
+
   await choices('counterbore',false,'bore_depth');await review();
   assert.match(await evaluate(`${$('hole-effect')}.textContent`),/Counterbore: diameter 11\.000000 mm, depth 4\.000000 mm/);
   assert.match(await evaluate(`${$('hole-effect')}.textContent`),/11414\.595625 mm³/);

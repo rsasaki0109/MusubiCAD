@@ -64,7 +64,8 @@ offered. Circle workplanes must be existing custom/face/datum planes with an
 outward normal. This selects an existing source; it does not add arbitrary face
 sketch editing. Global-plane circle direction, projected/helper/aliased owners,
 side/oblique entry, consumed/stale/foreign refs, already modified/imported/fused
-stock, unsupported standards, through-all and incomplete radial containment
+stock, unsupported standards, through-all (a made hole without a seat can become
+through-all, see [set_extent](feature-editor.md)) and incomplete radial containment
 refuse. No source change repairs these automatically. Default synthetic Mock
 cannot provide physical admission; select analytic mode explicitly in tests.
 

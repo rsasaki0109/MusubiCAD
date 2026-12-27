@@ -82,6 +82,14 @@ request is `agent/create_native_chamfer.json`; read the current revision with
 The MCP check above covers both features. See the
 [API](../docs/api/chamfer-creation.md) and ADR-118.
 
+## Drilling a made hole through
+
+Create the plain hole with a depth of `6 mm`. In its row of the feature tree, open
+**Depth and extent**, tick **Through all** and press **Review direction**. The
+remaining volume goes from 11794.728 to 11657.881 mm³, and the hole then
+follows the thickness of the plate. Clear the box to give a depth again. See the
+[API](../docs/api/feature-editor.md) and ADR-148.
+
 ## Hollowing the plate
 
 **Shell** turns a plain box into a tray or tube (P17-016). In a copy, tick the

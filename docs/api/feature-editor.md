@@ -66,7 +66,9 @@ and cannot be combined with `reversed`, `symmetric` or `through_all`. It is stor
 `length_expr`, `through_all`, `reversed`, `symmetric` and `back_length_expr` with the
 meaning and limits above, and replaces all of them. `list_features` returns the current
 `extent` of each extrusion in the same form. The outline and the result (new body, join
-or cut) stay. A join or cut that would no longer change its body is refused.
+or cut) stay. It also works on holes and standard holes without a seat, which take
+`length_expr`, `through_all`, or `symmetric` with `length_expr`
+([ADR-148](../adr/ADR-148-change-the-depth-of-a-hole.md)). A join or cut that would no longer change its body is refused.
 
 ```json
 {"operation":"move","id":"feature:second","position":{"before":"feature:cubic_body"}}
