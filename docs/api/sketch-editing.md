@@ -48,7 +48,7 @@ frames are never accepted as mutation intent or written over source references.
 | `point_on_line` | New constraint `id`, `point`, `line` that does not end at the point; its extension counts too ([ADR-139](../adr/ADR-139-point-on-line-constraint.md)) |
 | `midpoint` | New constraint `id`, `point`, `line` that does not end at the point |
 | `symmetric` | New constraint `id`, two different points `a`, `b`, mirror `line` that ends at neither |
-| `round_corner` | New arc `id`, `corner` from `corner_targets.points`, length `radius`; the only operation in its edit, with `document_id` ([ADR-133](../adr/ADR-133-round-sketch-corners.md)) |
+| `round_corner` | New arc `id`, which turns with its lines ([ADR-142](../adr/ADR-142-arcs-that-follow-their-ends.md)), `corner` from `corner_targets.points`, length `radius`; the only operation in its edit, with `document_id` ([ADR-133](../adr/ADR-133-round-sketch-corners.md)) |
 | `remove_constraint` | Existing constraint `id` |
 
 Coordinates and dimensions carry explicit units, for example `0 mm`, `25 mm`

@@ -11,7 +11,8 @@ are defined in the [canonical roadmap](roadmap.md).
 | Area | Status | Current evidence | Remaining work |
 |---|---|---|---|
 | README hero gallery (MCAD-P15-010) | Implemented; complete upon qualifying main merge | Ten new 600 × 400 looping native CLI GIFs (5,892,465 bytes combined), opening two-column gallery with source links and early Install navigation; reproducible generator and source/output hash, command, frame and timing manifest | Existing rendering/features only; no new CAD or host evidence and no maturity increment |
-| Crossed outlines are refused (MCAD-P17-044) | Implemented; complete upon qualifying main merge | ADR-141 check of lines and arcs after solving, in regeneration and sketch edits | Separate outlines that cross each other are not checked |
+| Rounded corners follow their lines (MCAD-P17-045) | Implemented; complete upon qualifying main merge | ADR-142 arcs without stored angles, used by `round_corner` | Corners rounded before keep their angles; the arc tool still stores angles |
+| Crossed outlines are refused (MCAD-P17-044) | Complete: PR #220 | ADR-141 check of lines and arcs after solving, in regeneration and sketch edits | Separate outlines that cross each other are not checked |
 | Collapsed outlines are refused (MCAD-P17-043) | Complete: PR #219 | ADR-140 check after solving, in regeneration and sketch edits | Outlines with arcs are only checked for lines without length |
 | Diameters and points on a line (MCAD-P17-042) | Complete: PR #218 | ADR-139 `point_on_line` constraint and a diameter form on the canvas, Agent API and MCP | The line counts as endless; a point on a circle is not available |
 | Midpoints and symmetry (MCAD-P17-041) | Complete: PR #217 | Middle of a line and mirrored points on the canvas, Agent API and MCP | Ends of the line itself are refused |

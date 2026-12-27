@@ -122,7 +122,7 @@ fn admitted_arc_draft(sketch: &Sketch, arc: &opencad_sketch::ArcEntity) -> bool 
         let Coord::Literal(radius) = arc.radius else {
             return None;
         };
-        let (a, b) = opencad_sketch::solve::arc_angles(arc).ok()?;
+        let (a, b) = opencad_sketch::solve::arc_angles(sketch, arc).ok()?;
         let sweep = (b - a).rem_euclid(std::f64::consts::TAU);
         let mid = a + sweep / 2.;
         opencad_geometry::validate_arc_sector_profile(&SolvedSketch {

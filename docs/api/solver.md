@@ -41,7 +41,7 @@ tangent constraints validate their lines against the same `1e-12 m`
 degeneracy tolerance as direction constraints. A tangent `curve` that is not
 a circle or arc is a validation error. When the line ends at an end of the arc, the
 constraint makes it square to the radius there
-([ADR-132](../adr/ADR-132-tangent-lines-and-arcs.md)). Arc angles are authored, so
+([ADR-132](../adr/ADR-132-tangent-lines-and-arcs.md)). Stored arc angles are authored, so
 the line turns and the arc does not.
 
 ```json
@@ -55,6 +55,9 @@ An arc with `start_point` and `end_point` holds those points on the arc
 `x − (cx + r·cos θ)` and `y − (cy + r·sin θ)`, in metres, where θ is
 `start_angle` or `end_angle`.
 
+- Without both angles, the solver holds the two points at the distance `radius` from
+  the center instead, and the arc runs counterclockwise from the first to the second
+  ([ADR-142](../adr/ADR-142-arcs-that-follow-their-ends.md)).
 - Angles are literals in radians or angle expressions, including parameter
   names such as `sweep_angle`. Parameter expressions are resolved before
   solving (ADR-024).

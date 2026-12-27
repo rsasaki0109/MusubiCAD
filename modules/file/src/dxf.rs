@@ -433,8 +433,8 @@ impl Builder {
             base,
             center,
             radius: Coord::literal(r),
-            start_angle: Coord::literal(start),
-            end_angle: Coord::literal(end),
+            start_angle: Some(Coord::literal(start)),
+            end_angle: Some(Coord::literal(end)),
             start_point: Some(a),
             end_point: Some(b),
             resolved_angles_rad: None,
@@ -536,7 +536,9 @@ mod tests {
         let SketchEntity::Arc(a) = result.sketch.entities.last().expect("arc") else {
             panic!("arc");
         };
-        let (Coord::Literal(start), Coord::Literal(end)) = (&a.start_angle, &a.end_angle) else {
+        let (Some(Coord::Literal(start)), Some(Coord::Literal(end))) =
+            (&a.start_angle, &a.end_angle)
+        else {
             panic!("angles");
         };
         assert!((end - start - 20_f64.to_radians()).abs() < 1e-12);

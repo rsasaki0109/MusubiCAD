@@ -16,3 +16,10 @@ The same edit for `plan_sketch_edit` and `apply_sketch_edit`, as the only operat
 `inspect_sketches` lists the corners in `corner_targets.points`. If the rectangle has
 width and height dimensions, they keep working: the original lines stay as
 construction geometry ([ADR-133](../docs/adr/ADR-133-round-sketch-corners.md)).
+
+## Corners that turn
+
+A corner between lines that are not both level or upright turns with them. In a
+parallelogram whose corner has the angle parameter `lean_angle` (see
+[angled_plate.md](angled_plate.md)), round the corners and change `lean_angle`: the arcs
+keep their radius and stay smooth.

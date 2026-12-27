@@ -41,7 +41,7 @@ fn curve(sketch: &Sketch, id: &str) -> Result<Option<EditCurve>> {
             .zip(position(sketch, line.end.as_str()))
             .map(|(start_m, end_m)| EditCurve::Line { start_m, end_m }),
         Some(SketchEntity::Arc(arc)) => {
-            let (start_rad, end_rad) = arc_angles(arc)?;
+            let (start_rad, end_rad) = arc_angles(sketch, arc)?;
             match (position(sketch, arc.center.as_str()), &arc.radius) {
                 (Some(center_m), Coord::Literal(radius_m)) => Some(EditCurve::Arc {
                     center_m,

@@ -20,9 +20,17 @@ pub(crate) fn has_sketch_form_source(model: &PartModel) -> bool {
                 matches!(point.x, Coord::Expr(_)) || matches!(point.y, Coord::Expr(_))
             }
             SketchEntity::Circle(circle) => matches!(circle.radius, Coord::Expr(_)),
-            SketchEntity::Arc(arc) => [&arc.radius, &arc.start_angle, &arc.end_angle]
-                .iter()
-                .any(|coord| matches!(coord, Coord::Expr(_))),
+            // An arc without angles gets them from its solved end points.
+            SketchEntity::Arc(arc) => {
+                arc.start_angle.is_none()
+                    || [
+                        Some(&arc.radius),
+                        arc.start_angle.as_ref(),
+                        arc.end_angle.as_ref(),
+                    ]
+                    .iter()
+                    .any(|coord| matches!(coord, Some(Coord::Expr(_))))
+            }
             _ => false,
         })
     })
@@ -460,7 +468,12 @@ pub(crate) fn resolve_sketch_constraints(
         if matches!(arc.radius, opencad_sketch::Coord::Expr(_)) {
             arc.radius = opencad_sketch::Coord::Literal(source_length(&arc.radius, scope, false)?);
         }
-        let parametric = [&arc.start_angle, &arc.end_angle]
+        let (Some(start), Some(end)) = (&arc.start_angle, &arc.end_angle) else {
+            arc.free_ends()?;
+            arc.resolved_angles_rad = None;
+            continue;
+        };
+        let parametric = [start, end]
             .iter()
             .any(|angle| matches!(angle, opencad_sketch::entity::Coord::Expr(_)));
         arc.resolved_angles_rad = if parametric {
@@ -470,7 +483,7 @@ pub(crate) fn resolve_sketch_constraints(
                     opencad_graph::eval_angle_expr_strict(expr.as_str(), scope)
                 }
             };
-            Some([resolve(&arc.start_angle)?, resolve(&arc.end_angle)?])
+            Some([resolve(start)?, resolve(end)?])
         } else {
             None
         };

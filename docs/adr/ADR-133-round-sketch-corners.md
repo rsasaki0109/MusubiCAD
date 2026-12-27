@@ -40,7 +40,8 @@ corner would move by more than 1e-7 m, the edit is refused.
   driving the outline.
 - Arc angles are authored values (ADR-021). If a later change turns one of the
   lines, for example through an angle parameter, the arc does not turn and small
-  corners appear at its ends.
+  corners appear at its ends. ADR-142 lets arcs between lines that can turn follow
+  them.
 - A later change can leave less room than the radius needs. The outline then
   crosses itself. ADR-141 refuses this.
 - A corner is refused when its outline is already used by a feature, because
