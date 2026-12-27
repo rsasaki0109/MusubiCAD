@@ -748,14 +748,26 @@ fn arc_endpoint_equations(
             var(format!("{}.y", arc.center.as_str()))?,
         );
         let radius = var(format!("{}.radius", arc.base.id.as_str()))?;
-        for (point, angle) in [
-            (&arc.start_point, &arc.start_angle),
-            (&arc.end_point, &arc.end_angle),
-        ] {
+        if let Some(ends) = arc.free_ends()? {
+            for point in ends {
+                let (x2, y2) = point_xy(registry, point.as_str())?;
+                equations.push(ConstraintResidual::EqualLength {
+                    a: LengthTerm::Segment {
+                        x1: cx,
+                        y1: cy,
+                        x2,
+                        y2,
+                    },
+                    b: LengthTerm::Scalar { value: radius },
+                });
+            }
+            continue;
+        }
+        let (start, end) = arc_angles(sketch, arc)?;
+        for (point, angle) in [(&arc.start_point, start), (&arc.end_point, end)] {
             let Some(point) = point else {
                 continue;
             };
-            let angle = resolved_or(arc, angle)?;
             equations.push(ConstraintResidual::ArcEndpointX {
                 px: var(format!("{}.x", point.as_str()))?,
                 cx,
@@ -775,27 +787,27 @@ fn arc_endpoint_equations(
 
 /// Start and end angles of an arc in radians: the values resolved from
 /// parameter expressions before solving (ADR-024), otherwise literals or
-/// constant angle expressions.
-pub fn arc_angles(arc: &crate::entity::ArcEntity) -> Result<(f64, f64)> {
+/// constant angle expressions.  An arc without angles has those of its end
+/// points, seen from its center (ADR-142).
+pub fn arc_angles(sketch: &Sketch, arc: &crate::entity::ArcEntity) -> Result<(f64, f64)> {
+    if let Some([start, end]) = arc.free_ends()? {
+        let at = |id: &opencad_core::EntityId| -> Result<[f64; 2]> {
+            let point = find_point(sketch, id.as_str())
+                .ok_or_else(|| OpenCadError::not_found(format!("point '{id}'")))?;
+            Ok([coord_literal(&point.x)?, coord_literal(&point.y)?])
+        };
+        let center = at(&arc.center)?;
+        let angle = |[x, y]: [f64; 2]| (y - center[1]).atan2(x - center[0]);
+        return Ok((angle(at(start)?), angle(at(end)?)));
+    }
     if let Some([start, end]) = arc.resolved_angles_rad {
         return Ok((start, end));
     }
-    Ok((
-        arc_angle(arc, &arc.start_angle)?,
-        arc_angle(arc, &arc.end_angle)?,
-    ))
-}
-
-/// One of `arc`'s angles, preferring the parameter-resolved value.
-fn resolved_or(arc: &crate::entity::ArcEntity, angle: &Coord) -> Result<f64> {
-    match arc.resolved_angles_rad {
-        Some([start, end]) => Ok(if std::ptr::eq(angle, &arc.start_angle) {
-            start
-        } else {
-            end
-        }),
-        None => arc_angle(arc, angle),
-    }
+    let angle = |angle: &Option<Coord>| match angle {
+        Some(angle) => arc_angle(arc, angle),
+        None => Err(OpenCadError::validation("arc angle is missing")),
+    };
+    Ok((angle(&arc.start_angle)?, angle(&arc.end_angle)?))
 }
 
 /// An arc angle in radians: a literal, or a constant angle expression such
@@ -1293,8 +1305,8 @@ mod tests {
                 },
                 center: EntityId::new("ent:center_arc").expect("id"),
                 radius: Coord::literal(0.04),
-                start_angle: Coord::literal(0.0),
-                end_angle: Coord::literal(1.0),
+                start_angle: Some(Coord::literal(0.0)),
+                end_angle: Some(Coord::literal(1.0)),
                 start_point: None,
                 end_point: None,
                 resolved_angles_rad: None,
@@ -1357,8 +1369,8 @@ mod tests {
                 },
                 center: EntityId::new("ent:center").expect("id"),
                 radius: Coord::expr("40 mm").expect("radius"),
-                start_angle: Coord::literal(0.0),
-                end_angle: Coord::literal(1.0),
+                start_angle: Some(Coord::literal(0.0)),
+                end_angle: Some(Coord::literal(1.0)),
                 start_point: None,
                 end_point: None,
                 resolved_angles_rad: None,
@@ -1840,8 +1852,8 @@ mod tests {
                 },
                 center: EntityId::new("ent:c").expect("id"),
                 radius: Coord::literal(0.02),
-                start_angle: Coord::expr("0 deg").expect("angle"),
-                end_angle: Coord::expr("90 deg").expect("angle"),
+                start_angle: Some(Coord::expr("0 deg").expect("angle")),
+                end_angle: Some(Coord::expr("90 deg").expect("angle")),
                 start_point: Some(EntityId::new("ent:p").expect("id")),
                 end_point: Some(EntityId::new("ent:q").expect("id")),
                 resolved_angles_rad: None,
@@ -1924,8 +1936,8 @@ mod tests {
                 base: base("ent:arc"),
                 center: id("ent:c"),
                 radius: Coord::literal(0.02),
-                start_angle: Coord::literal(-std::f64::consts::FRAC_PI_2),
-                end_angle: Coord::literal(0.0),
+                start_angle: Some(Coord::literal(-std::f64::consts::FRAC_PI_2)),
+                end_angle: Some(Coord::literal(0.0)),
                 start_point: Some(id(start)),
                 end_point: Some(id("ent:end")),
                 resolved_angles_rad: None,

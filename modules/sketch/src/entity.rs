@@ -130,8 +130,13 @@ pub struct ArcEntity {
     pub radius: Coord,
     /// Start angle in radians, measured counterclockwise from +x.  The arc
     /// runs counterclockwise from `start_angle` to `end_angle`.
-    pub start_angle: Coord,
-    pub end_angle: Coord,
+    ///
+    /// Without both angles it runs counterclockwise from `start_point` to
+    /// `end_point`, which are then required, and turns with them (ADR-142).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_angle: Option<Coord>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_angle: Option<Coord>,
     /// Point entity held at the arc's start (ADR-021).  With both endpoint
     /// points set, the arc joins line loops into closed profiles.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -144,6 +149,26 @@ pub struct ArcEntity {
     /// stay the source of truth.
     #[serde(skip)]
     pub resolved_angles_rad: Option<[f64; 2]>,
+}
+
+impl ArcEntity {
+    /// The points between which an arc without angles runs, or `None` for an
+    /// arc with angles.  Anything in between is invalid.
+    pub fn free_ends(&self) -> Result<Option<[&EntityId; 2]>> {
+        match (
+            &self.start_angle,
+            &self.end_angle,
+            &self.start_point,
+            &self.end_point,
+        ) {
+            (Some(_), Some(_), _, _) => Ok(None),
+            (None, None, Some(start), Some(end)) if start != end => Ok(Some([start, end])),
+            _ => Err(OpenCadError::validation(format!(
+                "arc '{}' needs a start and an end angle, or neither and two different end points",
+                self.base.id
+            ))),
+        }
+    }
 }
 
 /// Rectangle helper: stores parametric origin/size and expands to four lines.
@@ -219,7 +244,10 @@ impl SketchEntity {
             Self::Line(_) | Self::CubicBezier(_) => Vec::new(),
             Self::Circle(circle) => vec![&circle.radius],
             Self::Ellipse(e) => vec![&e.major_radius, &e.minor_radius, &e.axis_angle],
-            Self::Arc(arc) => vec![&arc.radius, &arc.start_angle, &arc.end_angle],
+            Self::Arc(arc) => std::iter::once(&arc.radius)
+                .chain(&arc.start_angle)
+                .chain(&arc.end_angle)
+                .collect(),
             Self::Rectangle(rectangle) => rectangle.origin.iter().chain(&rectangle.size).collect(),
         };
         coords
@@ -360,8 +388,8 @@ mod tests {
             },
             center: ent("ent:center"),
             radius: Coord::expr("hole_diameter / 2").expect("expr"),
-            start_angle: Coord::literal(0.0),
-            end_angle: Coord::expr("sweep").expect("expr"),
+            start_angle: Some(Coord::literal(0.0)),
+            end_angle: Some(Coord::expr("sweep").expect("expr")),
             start_point: None,
             end_point: None,
             resolved_angles_rad: None,

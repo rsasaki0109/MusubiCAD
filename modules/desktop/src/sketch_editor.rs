@@ -445,11 +445,15 @@ pub fn sketch_editor_state_with_kernel<K: GeometryKernel>(
     let datums = admitted_datum_planes_with_kernel(doc, kernel)?;
     let mut sketches = Vec::new();
     for (sketch, mut solved) in admitted {
-        for entity in &mut solved.entities {
-            if let SketchEntity::Arc(arc) = entity {
-                let (start, end) = opencad_sketch::solve::arc_angles(arc)?;
-                arc.start_angle = Coord::Literal(start);
-                arc.end_angle = Coord::Literal(end);
+        let angles = solved.entities.iter().map(|entity| match entity {
+            SketchEntity::Arc(arc) => opencad_sketch::solve::arc_angles(&solved, arc).map(Some),
+            _ => Ok(None),
+        });
+        let angles = angles.collect::<Result<Vec<_>>>()?;
+        for (entity, angles) in solved.entities.iter_mut().zip(angles) {
+            if let (SketchEntity::Arc(arc), Some((start, end))) = (&mut *entity, angles) {
+                arc.start_angle = Some(Coord::Literal(start));
+                arc.end_angle = Some(Coord::Literal(end));
             }
             if let SketchEntity::Ellipse(e) = entity {
                 let [a, b, angle] = opencad_sketch::solve::ellipse_parameters(e)?;

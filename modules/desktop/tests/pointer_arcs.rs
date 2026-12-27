@@ -569,8 +569,8 @@ fn invalid_profile_free_arc_source_cannot_bypass_strict_draft_admission() {
             })
             .unwrap();
         match case {
-            "zero" => arc.end_angle = opencad_sketch::Coord::Literal(0.),
-            "full" => arc.end_angle = opencad_sketch::Coord::Literal(std::f64::consts::TAU),
+            "zero" => arc.end_angle = Some(opencad_sketch::Coord::Literal(0.)),
+            "full" => arc.end_angle = Some(opencad_sketch::Coord::Literal(std::f64::consts::TAU)),
             _ => arc.end_point = None,
         }
         assert!(verify_editor_document(&bad, &kernel).is_err(), "{case}");

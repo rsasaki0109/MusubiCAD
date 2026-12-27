@@ -129,6 +129,8 @@ document (`examples/agent/author_plate_from_empty_patch.json`), uses:
      runs counterclockwise from `start_angle` to `end_angle` (ADR-021):
      `{"type": "arc", "id": "ent:right", "center": "ent:c_right", "radius": 0.004, "start_angle": "-90 deg", "end_angle": "90 deg", "start_point": "ent:s1", "end_point": "ent:s2"}`.
      `examples/agent/author_slot_plate_patch.json` authors a slot this way.
+     Leave out both angles to let the arc follow its two end points instead (ADR-142);
+     join it with `tangent` constraints.
    - Arc angles may name parameters (ADR-024), so a shape can turn with a
      design angle: `"start_angle": "slot_angle - 90 deg"`. Add `tangent`
      constraints between the straight sides and the arcs to record the

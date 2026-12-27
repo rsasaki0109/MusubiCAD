@@ -93,7 +93,11 @@ pub fn plan_curve_edit(state: &DesignState, request: &CurveEditRequest) -> Resul
             let EditCurve::Arc { start_rad, .. } = target_curve else {
                 return Err(OpenCadError::validation("resolved target is not an arc"));
             };
-            let angle = Coord::Literal(start_rad + selected.target_parameter);
+            // An arc without angles follows its new end (ADR-142).
+            let angle = arc
+                .free_ends()?
+                .is_none()
+                .then_some(Coord::Literal(start_rad + selected.target_parameter));
             match request.end {
                 CurveEditEnd::Start => {
                     arc.start_point = Some(point_id.clone());
@@ -187,7 +191,7 @@ pub(crate) fn curve(sketch: &Sketch, id: &str) -> Result<EditCurve> {
             radius_m: literal(&circle.radius)?,
         }),
         SketchEntity::Arc(arc) => {
-            let (start, end) = opencad_sketch::solve::arc_angles(arc)?;
+            let (start, end) = opencad_sketch::solve::arc_angles(sketch, arc)?;
             Ok(EditCurve::Arc {
                 center_m: point(sketch, arc.center.as_str())?,
                 radius_m: literal(&arc.radius)?,

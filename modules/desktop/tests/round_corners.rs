@@ -298,3 +298,176 @@ fn corners_that_cannot_be_rounded_refuse_without_changes() {
         assert!(error.contains(reason), "{error}");
     }
 }
+
+/// What rounding a corner of `angle` degrees takes away.
+fn lost_at(angle: f64, radius: f64) -> f64 {
+    let angle = angle.to_radians();
+    (1. / (angle / 2.).tan() - (PI - angle) / 2.) * radius * radius
+}
+
+/// ADR-142: a parallelogram of 60 mm by 40 mm whose lean, width and radius are parameters.
+#[test]
+fn round_corners_turn_with_an_angle() {
+    let mut part = Part::new();
+    for (name, value) in [
+        ("lean_angle", "80 deg"),
+        ("width", "60 mm"),
+        ("round", "5 mm"),
+    ] {
+        let entry = ParameterEntry::new(format!("param:{name}"), name, value);
+        part.doc.parameters.add_parameter(entry).unwrap();
+    }
+    part.draw(json!([
+        point("ent:a", 0., 0.), point("ent:b", 60., 0.), point("ent:c", 67., 39.), point("ent:d", 7., 39.),
+        line("ent:ab", "ent:a", "ent:b"), line("ent:bc", "ent:b", "ent:c"),
+        line("ent:cd", "ent:c", "ent:d"), line("ent:da", "ent:d", "ent:a"),
+        {"operation": "horizontal", "id": "con:level", "line": "ent:ab"},
+        {"operation": "parallel", "id": "con:cd", "a": "ent:ab", "b": "ent:cd"},
+        {"operation": "parallel", "id": "con:da", "a": "ent:bc", "b": "ent:da"},
+        {"operation": "distance", "id": "con:w", "a": "ent:a", "b": "ent:b", "expr": "width"},
+        {"operation": "distance", "id": "con:s", "a": "ent:b", "b": "ent:c", "expr": "40 mm"},
+    ]))
+    .unwrap();
+    part.draw(json!([{"operation": "angle", "id": "con:lean", "a": "ent:ab", "b": "ent:da", "expr": "lean_angle"}]))
+        .unwrap();
+    for (count, corner) in [(1, "ent:a"), (2, "ent:b"), (3, "ent:c"), (4, "ent:d")] {
+        part.round(corner, "round").unwrap();
+        assert_eq!(part.row().solved.solve_state, SolveState::FullyConstrained);
+        for lean in [80_f64, 90., 60., 40., 120., 140.] {
+            for (width, round) in [(60_f64, 5_f64), (90., 5.), (35., 2.), (60., 0.5)] {
+                let drawn = part.doc.clone();
+                part.set("lean_angle", &format!("{lean} deg"));
+                part.set("width", &format!("{width} mm"));
+                part.set("round", &format!("{round} mm"));
+                let sharp = width * 40. * lean.to_radians().sin();
+                let angle = |i: i32| if i % 2 == 0 { lean } else { 180. - lean };
+                let lost: f64 = (0..count).map(|i| lost_at(angle(i), round)).sum();
+                near(part.area(), sharp - lost);
+                part.doc = drawn;
+            }
+        }
+    }
+}
+
+/// The third side sets the angles of a triangle.
+#[test]
+fn round_corners_turn_with_a_length() {
+    let mut part = Part::new();
+    let entry = ParameterEntry::new("param:side", "side", "50 mm");
+    part.doc.parameters.add_parameter(entry).unwrap();
+    let size = |id: &str, a: &str, b: &str, expr: &str| json!({"operation": "distance", "id": id, "a": a, "b": b, "expr": expr});
+    part.draw(json!([
+        point("ent:a", 0., 0.), point("ent:b", 40., 0.), point("ent:c", 0., 30.),
+        line("ent:ab", "ent:a", "ent:b"), line("ent:bc", "ent:b", "ent:c"), line("ent:ca", "ent:c", "ent:a"),
+        {"operation": "horizontal", "id": "con:level", "line": "ent:ab"},
+        size("con:ab", "ent:a", "ent:b", "40 mm"), size("con:ca", "ent:c", "ent:a", "30 mm"),
+        size("con:bc", "ent:b", "ent:c", "side"),
+    ]))
+    .unwrap();
+    for corner in ["ent:a", "ent:b", "ent:c"] {
+        part.round(corner, "3 mm").unwrap();
+    }
+    // The arcs have no stored angles, also after saving.
+    let folder = tempfile::tempdir().unwrap();
+    for name in ["triangle.ocad", "triangle.ocad.d"] {
+        let path = folder.path().join(name);
+        opencad_file::write_ocad(&path, &part.doc).unwrap();
+        let read = opencad_file::read_ocad(&path).unwrap();
+        assert_eq!(read.sketches, part.doc.sketches);
+        let arcs = serde_json::to_value(&read.sketches[0].entities).unwrap();
+        let arcs = arcs
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|e| e["type"] == "arc");
+        assert_eq!(
+            arcs.filter(|a| a.get("start_angle").is_none() && a.get("end_angle").is_none())
+                .count(),
+            3
+        );
+    }
+    for side in [50_f64, 60., 35., 20.] {
+        part.set("side", &format!("{side} mm"));
+        let degrees =
+            |a: f64, b: f64, c: f64| ((a * a + b * b - c * c) / (2. * a * b)).acos().to_degrees();
+        let angles = [
+            degrees(40., 30., side),
+            degrees(40., side, 30.),
+            degrees(30., side, 40.),
+        ];
+        let sharp = 600. * angles[0].to_radians().sin();
+        near(
+            part.area(),
+            sharp - angles.iter().map(|a| lost_at(*a, 3.)).sum::<f64>(),
+        );
+    }
+}
+
+#[test]
+fn arcs_with_one_angle_or_no_ends_are_refused() {
+    let mut part = Part::new();
+    part.draw(json!([
+        point("ent:a", 0., 0.),
+        point("ent:b", 40., 0.),
+        point("ent:c", 20., 30.),
+        line("ent:ab", "ent:a", "ent:b"),
+        line("ent:bc", "ent:b", "ent:c"),
+        line("ent:ca", "ent:c", "ent:a"),
+    ]))
+    .unwrap();
+    part.round("ent:c", "4 mm").unwrap();
+    let stored = serde_json::to_value(&part.doc.sketches[0]).unwrap();
+    let arc = stored["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|e| e["type"] == "arc")
+        .unwrap();
+    for (field, value) in [
+        ("start_angle", json!(0.5)),
+        ("end_angle", json!(0.5)),
+        ("start_point", Value::Null),
+    ] {
+        let mut wrong = stored.clone();
+        wrong["entities"][arc][field] = value;
+        part.doc.sketches[0] = serde_json::from_value(wrong).unwrap();
+        let error = verify_editor_document_native(&part.doc).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("or neither and two different end points"),
+            "{error}"
+        );
+    }
+}
+
+/// An arc without angles keeps following its ends after a trim.
+#[test]
+fn a_trimmed_arc_follows_its_new_end() {
+    let mut part = Part::new();
+    part.draw(json!([
+        point("ent:m", 0., 0.), point("ent:s", 10., 0.), point("ent:e", 0., 10.),
+        point("ent:p", 0., 0.5), point("ent:q", 20., 20.5),
+        {"operation": "line", "id": "ent:cut", "start": "ent:p", "end": "ent:q", "construction": true},
+    ]))
+    .unwrap();
+    let arc = json!({"type": "arc", "id": "ent:arc", "construction": true, "center": "ent:m", "radius": 0.01, "start_point": "ent:s", "end_point": "ent:e"});
+    let add = json!({"operations": [{"type": "add_sketch_entity", "sketch_id": part.sketch, "entity": arc}]});
+    opencad_file::apply_patch_to_document(&mut part.doc, &serde_json::from_value(add).unwrap())
+        .unwrap();
+    part.draw(json!([{"operation": "curve_edit", "target_id": "ent:arc", "cutter_id": "ent:cut", "mode": "trim", "end": "end", "intersection_index": 0, "new_point_id": "ent:new"}]))
+        .unwrap();
+    let row = part.row();
+    let Some(SketchEntity::Arc(stored)) = row.source.find_entity("ent:arc") else {
+        panic!("arc")
+    };
+    assert!(stored.start_angle.is_none() && stored.end_angle.is_none());
+    assert_eq!(stored.end_point.as_ref().unwrap().as_str(), "ent:new");
+    let (start, end) = opencad_sketch::solve::arc_angles(&row.solved, stored).unwrap();
+    // The line y = x + 0.5 mm meets the circle of 10 mm at 45 degrees and asin(0.5 / sqrt(2) / 10).
+    let wanted = PI / 4. + (0.05 / 2_f64.sqrt()).asin();
+    assert!(
+        start.abs() < 1e-6 && (end - wanted).abs() < 1e-6,
+        "{start} {end}"
+    );
+}

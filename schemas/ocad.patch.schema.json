@@ -2216,9 +2216,35 @@
       "then": {
         "required": [
           "center",
-          "radius",
-          "start_angle",
-          "end_angle"
+          "radius"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "start_angle",
+              "end_angle"
+            ]
+          },
+          {
+            "required": [
+              "start_point",
+              "end_point"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "start_angle"
+                  ]
+                },
+                {
+                  "required": [
+                    "end_angle"
+                  ]
+                }
+              ]
+            }
+          }
         ]
       }
     },

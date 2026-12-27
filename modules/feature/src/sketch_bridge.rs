@@ -474,7 +474,7 @@ fn chain_segments(sketch: &Sketch, ordered: &[(&Piece, bool)], closed: bool) -> 
                         ))
                     }
                 };
-                let (start_angle, end_angle) = opencad_sketch::solve::arc_angles(arc)?;
+                let (start_angle, end_angle) = opencad_sketch::solve::arc_angles(sketch, arc)?;
                 let mut sweep = (end_angle - start_angle).rem_euclid(std::f64::consts::TAU);
                 if sweep == 0.0 {
                     sweep = std::f64::consts::TAU;

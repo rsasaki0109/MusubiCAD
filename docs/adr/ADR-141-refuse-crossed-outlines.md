@@ -32,6 +32,7 @@ is solved. Sketch edits regenerate their candidate and are refused as well.
   accepts patches that correct it.
 - An arc of a rounded corner does not turn with its lines (ADR-133). If a line turns
   far enough into its arc, this is now refused; before, it left a small fault.
+  Corners rounded since ADR-142 follow their lines.
 - An outline that touches itself, or folds back along one of its lines, is not
   reported. Neither are two separate outlines that cross, such as a hole over the edge.
 - All 96 part, assembly and drawing documents under `examples/` regenerate with the

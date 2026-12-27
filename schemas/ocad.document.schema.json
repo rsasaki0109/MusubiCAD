@@ -1911,6 +1911,49 @@
                 "if": {
                   "properties": {
                     "type": {
+                      "const": "arc"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                },
+                "then": {
+                  "description": "An arc has both angles, or neither and both end points (ADR-142).",
+                  "anyOf": [
+                    {
+                      "required": [
+                        "start_angle",
+                        "end_angle"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "start_point",
+                        "end_point"
+                      ],
+                      "not": {
+                        "anyOf": [
+                          {
+                            "required": [
+                              "start_angle"
+                            ]
+                          },
+                          {
+                            "required": [
+                              "end_angle"
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "type": {
                       "const": "ellipse"
                     }
                   },

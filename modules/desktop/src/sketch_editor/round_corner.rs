@@ -295,12 +295,19 @@ pub(super) fn patch(doc: &OcadDocument, edit: &SketchEdit) -> Result<DesignPatch
             entity_id: corner.clone(),
         });
     }
+    // Between level and upright lines the arc never turns. Otherwise it has no
+    // angles of its own and follows the lines (ADR-142).
+    let fixed = old.iter().all(|line| {
+        sketch.constraints.iter().any(|c| {
+            matches!(c, Constraint::Horizontal { line: l, .. } | Constraint::Vertical { line: l, .. } if *l == line.base.id)
+        })
+    });
     ops.push(add(SketchEntity::Arc(ArcEntity {
         base: base(name, false)?,
         center,
         radius: radius_source,
-        start_angle: Coord::Literal(start),
-        end_angle: Coord::Literal(start + turn(from[1 - first])),
+        start_angle: fixed.then_some(Coord::Literal(start)),
+        end_angle: fixed.then_some(Coord::Literal(start + turn(from[1 - first]))),
         start_point: Some(ends[first].clone()),
         end_point: Some(ends[1 - first].clone()),
         resolved_angles_rad: None,
