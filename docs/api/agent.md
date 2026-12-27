@@ -242,7 +242,7 @@ a result rather than an error. It returns `RegenInspectionResult`:
   body on success, or the body the failing feature was building on;
 - `warnings`: `cut_removes_nothing` for each active cut that leaves the volume of its
   body unchanged, within a share of 1e-10, and `copy_removes_nothing` for a cut pattern
-  of which some copies do not reach the body. A copy mirrored at a face is not checked.
+  of which some copies do not reach the body.
   Absent when there are none.
 
 Only part documents are accepted. The CLI equivalent is

@@ -95,7 +95,7 @@ pub fn inspect_ocad_regeneration(doc: &OcadDocument) -> Result<RegenInspectionRe
         .and_then(|output| output.body.as_ref())
         .and_then(|body| kernel.mass_properties(body, DEFAULT_DENSITY_KG_PER_M3).ok());
     let warnings = match &inspection.outcome {
-        Ok(_) => regeneration_warnings(&inspection.model, &kernel)?,
+        Ok(_) => regeneration_warnings(&inspection.model, &doc.semantic_refs, &kernel)?,
         Err(_) => Vec::new(),
     };
     let (status, failure) = match inspection.outcome {
@@ -117,15 +117,17 @@ pub fn inspect_ocad_regeneration(doc: &OcadDocument) -> Result<RegenInspectionRe
 #[cfg(feature = "occt")]
 fn regeneration_warnings(
     model: &opencad_feature::PartModel,
+    semantic_refs: &[opencad_geometry::TopoRef],
     kernel: &OcctGeometryKernel,
 ) -> Result<Vec<ValidationMessage>> {
-    model.idle_cut_warnings(kernel)
+    model.idle_cut_warnings(kernel, semantic_refs)
 }
 
 /// The mock kernel does not compute what a cut removes.
 #[cfg(not(feature = "occt"))]
 fn regeneration_warnings(
     _model: &opencad_feature::PartModel,
+    _semantic_refs: &[opencad_geometry::TopoRef],
     _kernel: &opencad_geometry::MockGeometryKernel,
 ) -> Result<Vec<ValidationMessage>> {
     Ok(Vec::new())
