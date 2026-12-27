@@ -58,6 +58,17 @@ and cannot be combined with `reversed`, `symmetric` or `through_all`. It is stor
 ```
 
 ```json
+{"operation":"set_extent","id":"feature:bore","extent":{"through_all":true,"symmetric":true}}
+```
+
+`set_extent` changes where an existing extrusion runs
+([ADR-147](../adr/ADR-147-change-where-an-extrusion-runs.md)). `extent` takes the fields
+`length_expr`, `through_all`, `reversed`, `symmetric` and `back_length_expr` with the
+meaning and limits above, and replaces all of them. `list_features` returns the current
+`extent` of each extrusion in the same form. The outline and the result (new body, join
+or cut) stay. A join or cut that would no longer change its body is refused.
+
+```json
 {"operation":"move","id":"feature:second","position":{"before":"feature:cubic_body"}}
 ```
 
@@ -82,9 +93,9 @@ or network collaboration is introduced.
   extrusion. Stable profile IDs come from backend discovery.
 - Join and cut refuse when nothing would change, when the result is not one
   solid, for closed cubic outlines and for sketches on body faces. There is no
-  extrusion with two different lengths or choice of another body. They need
+  choice of another body. They need
   native OCCT.
-- Editing: extrusion length; hole/standard-hole depth, except through all; fillet
+- Editing: extrusion length, direction and extent; hole/standard-hole depth, except through all; fillet
   radius; chamfer distance; linear pattern spacing; shell thickness. Fields with
   stored numbers show an explicit mm expression. Other definitions remain visible
   but do not expose inferred editing forms. No delete/rename/general feature

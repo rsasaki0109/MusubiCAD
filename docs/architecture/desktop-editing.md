@@ -37,6 +37,8 @@ reversed extents into forward ones ([ADR-130](../adr/ADR-130-reversed-extrusions
 A `two_sided` extent becomes one forward extent from a profile moved back
 ([ADR-145](../adr/ADR-145-a-length-for-each-side.md)). `bounded_extent` first turns
 through-all sides of a cut into lengths ([ADR-146](../adr/ADR-146-cut-through-all-to-both-sides.md)).
+`set_extent` changes a made extrusion with the same form fields and a reviewed
+`replace_feature_definition` patch ([ADR-147](../adr/ADR-147-change-where-an-extrusion-runs.md)).
 
 P17-015 / [ADR-125](../adr/ADR-125-reviewed-native-sweep-controls.md) adds sweep
 controls. `opencad_geometry::SweepShape` predicts the exact solid and refuses paths

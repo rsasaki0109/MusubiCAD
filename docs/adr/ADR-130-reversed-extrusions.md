@@ -37,4 +37,5 @@ verified as before.
   migration is needed. Files with a reversed extrusion need this version.
 - Features that require a plain distance extrusion as their base, such as reviewed
   standard holes and threads, do not accept a reversed one.
-- To turn an existing extrusion round, create it again or use a patch.
+- To turn an existing extrusion round, use `set_extent`
+  ([ADR-147](ADR-147-change-where-an-extrusion-runs.md)) or a patch.

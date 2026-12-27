@@ -358,8 +358,8 @@ button:disabled:hover {
 
 /* Source feature controls remain separate from viewport state. */
 .feature-row { border: 1px solid #596574; padding: 10px; margin-bottom: 10px; }
-.feature-row strong, .feature-row small, #feature-create label:not([hidden]), .feature-row label { display: block; margin-bottom: 6px; }
-.feature-row input, #feature-create input, #feature-create select { width: 100%; box-sizing: border-box; }
+.feature-row strong, .feature-row small, #feature-create label:not([hidden]), .feature-row label:not([hidden]) { display: block; margin-bottom: 6px; }
+.feature-row input:not([type="checkbox"]), .feature-row select, #feature-create input, #feature-create select { width: 100%; box-sizing: border-box; }
 .feature-row button { margin: 3px; }
 #feature-create, #feature-review { border: 1px solid #596574; padding: 10px; margin-bottom: 14px; }
 #hole-form, #hole-preview, #revolve-form, #revolve-preview, #fillet-form, #fillet-preview, #chamfer-form, #chamfer-preview, #shell-form, #shell-preview, #pattern-form, #pattern-preview, #loft-form, #loft-preview, #sweep-form, #sweep-preview { border: 1px solid #596574; padding: 10px; margin-bottom: 14px; }

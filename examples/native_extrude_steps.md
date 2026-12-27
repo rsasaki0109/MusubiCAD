@@ -25,6 +25,10 @@ side of that plane and adds 39000 mm³. **Both sides, different lengths** has a 
 field: `5 mm`, and `25 mm` the other way, adds 23400 mm³. With **Cut through current
 body**, **Both sides, the same** passes everything above and below the sketch plane.
 
+To change a made extrusion, open **Direction and extent** in its row of the feature
+tree, choose the new direction or length and press **Review direction**. With **Both
+sides, different lengths** and `4 mm`, the Block step grows from 18000 to 22800 mm³.
+
 `agent/create_native_extrudes.json` holds the same steps as typed requests. Read
 the current revision with `list_features` before each one.
 

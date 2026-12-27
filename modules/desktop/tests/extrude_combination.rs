@@ -791,3 +791,120 @@ fn through_all_to_both_sides_is_only_for_cuts() {
     let hole = HoleFeature::through("feature:s", "p", ThroughAllBothSides, "feature:b");
     assert!(!valid(FeatureDefinition::Hole(hole)));
 }
+
+#[test]
+fn an_existing_extrusion_can_change_its_direction_and_extent() {
+    let mut doc = fixture();
+    let mut history = DocumentHistory::default();
+    let edits = [
+        extrude("block_low", "mid_height", NewBody),
+        reversed(extrude("block_top", "25 mm", Join)),
+        extrude("bore_mid", "4 mm", Cut),
+    ];
+    for edit in edits {
+        apply(&mut doc, &mut history, edit);
+    }
+    let sides = |doc: &OcadDocument, id: &str| {
+        let tree = feature_tree(doc).unwrap();
+        tree.rows.into_iter().find(|r| r.id == id).unwrap().extent
+    };
+    let set = |id: &str, extent: ExtrudeSides| FeatureEdit::SetExtent {
+        id: id.into(),
+        extent,
+    };
+    let change = |doc: &OcadDocument, edit: FeatureEdit| {
+        let revision = feature_tree(doc).unwrap().revision;
+        plan_feature_edit_with_kernel(doc, &revision, edit, &OcctGeometryKernel::new())
+    };
+    let send = |doc: &mut OcadDocument, history: &mut DocumentHistory, edit: FeatureEdit| {
+        let revision = feature_tree(doc).unwrap().revision;
+        apply_feature_edit_with_kernel(doc, &revision, edit, history, &OcctGeometryKernel::new())
+            .unwrap();
+    };
+    let (cut, boss) = ("feature:bore_mid_cut", "feature:block_top_add");
+    let of = |length: &str| ExtrudeSides {
+        length_expr: length.into(),
+        ..ExtrudeSides::default()
+    };
+    let through = |reversed, symmetric| ExtrudeSides {
+        through_all: true,
+        reversed,
+        symmetric,
+        ..ExtrudeSides::default()
+    };
+    let solid = 1200. * 15. + 780. * 25.;
+    let area = 25. * PI;
+    assert_eq!(sides(&doc, cut), Some(of("4 mm")));
+    assert_eq!(sides(&doc, "feature:block_low"), None);
+    let start = document_design_state(&doc);
+
+    // Every kind of extent, from every other one, and back in the tree.
+    for (extent, depth) in [
+        (through(false, true), 40.),
+        (
+            ExtrudeSides {
+                reversed: true,
+                ..of("6 mm")
+            },
+            6.,
+        ),
+        (through(false, false), 15.),
+        (
+            ExtrudeSides {
+                back_length_expr: "3 mm".into(),
+                ..of("mid_height - 5 mm")
+            },
+            13.,
+        ),
+        (through(true, false), 25.),
+        (
+            ExtrudeSides {
+                symmetric: true,
+                ..of("6 mm")
+            },
+            12.,
+        ),
+        (of("4 mm"), 4.),
+    ] {
+        send(&mut doc, &mut history, set(cut, extent.clone()));
+        near(mass(&doc).volume_m3 * 1e9, solid - area * depth);
+        assert_eq!(sides(&doc, cut), Some(extent.clone()));
+        let again = change(&doc, set(cut, extent)).unwrap();
+        assert!(again.evidence.no_op);
+    }
+    assert_eq!(document_design_state(&doc), start);
+
+    // An earlier extrusion changes under the later cut.
+    let taller = ExtrudeSides {
+        back_length_expr: "25 mm".into(),
+        ..of("5 mm")
+    };
+    let plan = change(&doc, set(boss, taller)).unwrap();
+    near(
+        plan.evidence.volume_m3.unwrap() * 1e9,
+        solid + 780. * 5. - area * 4.,
+    );
+    // Turned round, the boss no longer touches the block.
+    assert!(change(&doc, set(boss, of("25 mm"))).is_err());
+    let reason = |edit| change(&doc, edit).unwrap_err().to_string();
+    assert!(reason(set(boss, through(false, false))).contains("through_all is for a cut"));
+    assert!(reason(set("feature:block_low", of("5 mm"))).contains("for extrusions"));
+    assert!(reason(set(cut, through(true, true))).contains("cannot be reversed"));
+    assert!(change(&doc, set(cut, of("5"))).is_err());
+
+    // A cut that would only meet air is refused.
+    let mut block = fixture();
+    let edits = [
+        extrude("block_low", "mid_height", NewBody),
+        extrude("bore_mid", "4 mm", Cut),
+    ];
+    for edit in edits {
+        apply(&mut block, &mut history, edit);
+    }
+    let up = ExtrudeSides {
+        reversed: true,
+        ..of("4 mm")
+    };
+    let error = change(&block, set(cut, up)).unwrap_err().to_string();
+    assert!(error.contains("would not change the body"), "{error}");
+}

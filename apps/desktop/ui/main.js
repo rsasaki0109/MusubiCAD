@@ -988,6 +988,34 @@ function extrudeResult({ edit, combination }) {
   return `${edit.mode === "cut" ? "cut from" : "join to"} ${combination.target_name}: ${edit.mode === "cut" ? "removes" : "adds"} ${cubic(combination.changed_volume_m3)}`;
 }
 
+const extentText = extent => `${extent.through_all ? "through all" : `length ${extent.length_expr}`}${extent.reversed ? ", reversed" : extent.symmetric ? " to each side" : extent.back_length_expr ? ` and ${extent.back_length_expr} the other way` : ""}`;
+
+/// Fields of a `set_extent` edit (ADR-147). The backend checks how they combine.
+function extentControls(row) {
+  const panel = document.createElement("details"); panel.className = "extent-row";
+  const summary = document.createElement("summary"); summary.textContent = `Direction and extent: ${extentText(row.extent)}`;
+  const direction = document.getElementById("feature-direction").cloneNode(true); direction.removeAttribute("id");
+  direction.value = row.extent.reversed ? "reversed" : row.extent.symmetric ? "symmetric" : row.extent.back_length_expr ? "two_sided" : "";
+  const input = (value, name) => { const element = document.createElement("input"); element.value = value; element.dataset.extent = name; return element; };
+  const through = input("", "through_all"); through.type = "checkbox"; through.checked = Boolean(row.extent.through_all);
+  const length = input(row.extent.length_expr || "8 mm", "length_expr");
+  const back = input(row.extent.back_length_expr || "4 mm", "back_length_expr");
+  const label = (text, element) => { const wrapper = document.createElement("label"); wrapper.append(text, element); return wrapper; };
+  const backLabel = label("Length the other way ", back);
+  const button = document.createElement("button"); button.type = "button"; button.textContent = "Review direction";
+  const show = () => { length.disabled = through.checked; backLabel.hidden = direction.value !== "two_sided"; };
+  panel.addEventListener("input", () => { cancelFeatureReview(); show(); });
+  button.addEventListener("click", () => {
+    const extent = through.checked ? { through_all: true } : { length_expr: length.value.trim() };
+    if (direction.value === "two_sided") extent.back_length_expr = back.value.trim();
+    else if (direction.value) extent[direction.value] = true;
+    reviewFeatureEdit({ operation: "set_extent", id: row.id, extent });
+  });
+  panel.append(summary, label("Direction ", direction), label("Through all, for a cut ", through), label("Length ", length), backLabel, button);
+  show();
+  return panel;
+}
+
 async function reviewFeatureEdit(edit, selectionEdit = null) {
   if (featureBusy || documentMutationBusy || !featureTree || !currentPath) return;
   cancelFeatureReview();
@@ -1007,7 +1035,8 @@ async function reviewFeatureEdit(edit, selectionEdit = null) {
     const volume = plan.evidence.volume_m3;
     const admitted = plan.edit;
     const detail = admitted.operation === "set_expression" ? `${admitted.field} = ${admitted.expr}`
-      : admitted.operation === "create_extrude" ? `${admitted.sketch_feature} / ${admitted.profile_ref}, ${admitted.through_all ? "through all" : `length ${admitted.length_expr}`}${admitted.reversed ? ", reversed" : admitted.symmetric ? " to each side" : admitted.back_length_expr ? ` and ${admitted.back_length_expr} the other way` : ""}, ${extrudeResult(plan)}`
+      : admitted.operation === "create_extrude" ? `${admitted.sketch_feature} / ${admitted.profile_ref}, ${extentText(admitted)}, ${extrudeResult(plan)}`
+      : admitted.operation === "set_extent" ? extentText(admitted.extent)
       : admitted.operation === "move" ? `position ${Object.entries(admitted.position).map(([key, value]) => `${key} ${value}`).join(" ")}`
       : admitted.suppressed ? "suppress" : "enable";
 
@@ -1048,6 +1077,7 @@ function renderFeatureTree(tree) {
       button.addEventListener("click", () => reviewFeatureEdit({ operation: "set_expression", id: row.id, field: field.field, expr: input.value.trim() }));
       label.append(input); wrapper.append(label, button);
     }
+    if (row.extent) wrapper.append(extentControls(row));
     const action = (text, edit, disabled = false) => {
       const button = document.createElement("button"); button.type = "button"; button.textContent = text; button.disabled = disabled;
       button.addEventListener("click", () => reviewFeatureEdit(edit)); wrapper.append(button);
