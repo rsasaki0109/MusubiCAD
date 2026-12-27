@@ -104,6 +104,7 @@ fn line(start: [f32; 3], end: [f32; 3], construction: bool) -> OverlayLine {
         construction,
         sketch_id: None,
         entity_id: None,
+        entity_kind: None,
         segment_index: None,
     }
 }

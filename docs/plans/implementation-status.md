@@ -11,7 +11,8 @@ are defined in the [canonical roadmap](roadmap.md).
 | Area | Status | Current evidence | Remaining work |
 |---|---|---|---|
 | README hero gallery (MCAD-P15-010) | Implemented; complete upon qualifying main merge | Ten new 600 × 400 looping native CLI GIFs (5,892,465 bytes combined), opening two-column gallery with source links and early Install navigation; reproducible generator and source/output hash, command, frame and timing manifest | Existing rendering/features only; no new CAD or host evidence and no maturity increment |
-| Size an arc (MCAD-P17-047) | Implemented; complete upon qualifying main merge | `radius` and `diameter` forms accept arcs in the editor, Agent API and MCP | No dimension label for arcs in the 3D view |
+| Sketch arcs and readable sizes in 3D (MCAD-P17-048) | Implemented; complete upon qualifying main merge | Arcs and their dimensions in the sketch overlay; labels face the camera | Labels behind the solid stay hidden; ellipses and cubic curves are not drawn |
+| Size an arc (MCAD-P17-047) | Complete: PR #223 | `radius` and `diameter` forms accept arcs in the editor, Agent API and MCP | — |
 | Drawn arcs follow their lines (MCAD-P17-046) | Complete: PR #222 | ADR-143 `follow_ends` in the arc tool, Agent API and MCP | Off by default |
 | Rounded corners follow their lines (MCAD-P17-045) | Complete: PR #221 | ADR-142 arcs without stored angles, used by `round_corner` | Corners rounded before keep their angles |
 | Crossed outlines are refused (MCAD-P17-044) | Complete: PR #220 | ADR-141 check of lines and arcs after solving, in regeneration and sketch edits | Separate outlines that cross each other are not checked |
