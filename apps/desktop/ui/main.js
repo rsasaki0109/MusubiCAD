@@ -1039,6 +1039,7 @@ async function reviewFeatureEdit(edit, selectionEdit = null) {
     const admitted = plan.edit;
     const detail = admitted.operation === "set_expression" ? `${admitted.field} = ${admitted.expr}`
       : admitted.operation === "create_extrude" ? `${admitted.sketch_feature} / ${admitted.profile_ref}, ${extentText(admitted)}, ${extrudeResult(plan)}`
+      : admitted.operation === "set_count" ? `${admitted.count} copies, the original included`
       : admitted.operation === "set_extent" ? extentText(admitted.extent)
       : admitted.operation === "move" ? `position ${Object.entries(admitted.position).map(([key, value]) => `${key} ${value}`).join(" ")}`
       : admitted.suppressed ? "suppress" : "enable";
@@ -1081,6 +1082,18 @@ function renderFeatureTree(tree) {
       label.append(input); wrapper.append(label, button);
     }
     if (row.extent) wrapper.append(extentControls(row));
+    if (row.count != null) {
+      const label = document.createElement("label"); label.textContent = "Number of copies, the original included";
+      const input = document.createElement("input"); input.type = "number"; input.min = 2; input.max = 64; input.step = 1; input.value = row.count; input.dataset.count = "";
+      input.addEventListener("input", cancelFeatureReview);
+      const button = document.createElement("button"); button.type = "button"; button.textContent = "Review count";
+      button.addEventListener("click", () => {
+        const count = Number(input.value);
+        if (!Number.isInteger(count) || count < 0) { cancelFeatureReview(); setStatus("Edit refused: enter a whole number of copies"); return; }
+        reviewFeatureEdit({ operation: "set_count", id: row.id, count });
+      });
+      label.append(input); wrapper.append(label, button);
+    }
     const action = (text, edit, disabled = false) => {
       const button = document.createElement("button"); button.type = "button"; button.textContent = text; button.disabled = disabled;
       button.addEventListener("click", () => reviewFeatureEdit(edit)); wrapper.append(button);

@@ -341,6 +341,90 @@ fn apply_copies<K: GeometryKernel>(
     })
 }
 
+/// Number of the first copy of a stored pattern that changes the body by another
+/// volume than the copies before it. Refuses a copy that changes nothing.
+fn uneven_copy<K: GeometryKernel>(
+    kernel: &K,
+    model: &PartModel,
+    definition: &FeatureDefinition,
+) -> Result<Option<u32>> {
+    let (source, target, operation, count) = match definition {
+        FeatureDefinition::LinearPattern(d) => {
+            (&d.source_feature, &d.target_feature, d.operation, d.count)
+        }
+        FeatureDefinition::CircularPattern(d) => {
+            (&d.source_feature, &d.target_feature, d.operation, d.count)
+        }
+        _ => return Err(refused("only rows and rings have a count")),
+    };
+    let find = |id: &str| body(model, id).ok_or_else(|| refused("missing physical body"));
+    let source = find(source)?;
+    let (op, sign) = match operation {
+        PatternOperation::Cut => (BooleanOp::Subtract, -1.),
+        PatternOperation::Union => (BooleanOp::Union, 1.),
+    };
+    // Without a target the original is the first body and the copies join it.
+    let (mut result, start) = match target {
+        Some(target) => (find(target)?, 0),
+        None => (source.clone(), 1),
+    };
+    let (mut volume, _) = moments(kernel, &result)?;
+    let nothing = moments(kernel, &source)?.0 * MIN_CHANGE;
+    let (mut first, mut uneven) = (None, None);
+    for index in start..count {
+        let number = index + 1;
+        let copy = match definition {
+            _ if index == 0 => source.clone(),
+            FeatureDefinition::LinearPattern(d) => d.copy_at(kernel, source.clone(), index)?,
+            FeatureDefinition::CircularPattern(d) => d.copy_at(kernel, source.clone(), index)?,
+            _ => return Err(refused("only rows and rings have a count")),
+        };
+        result = kernel.boolean(result, copy, op).map_err(|_| {
+            refused(&format!(
+                "copy {number} does not touch the body or would split it"
+            ))
+        })?;
+        let (next, _) = moments(kernel, &result)?;
+        let change = sign * (next - volume);
+        if change <= nothing {
+            return Err(refused(&format!("copy {number} changes nothing")));
+        }
+        let per_copy = *first.get_or_insert(change);
+        let slack = per_copy * COPY_TOLERANCE + next.max(volume) * BODY_TOLERANCE;
+        if (change - per_copy).abs() > slack {
+            uneven = uneven.or(Some(number));
+        }
+        volume = next;
+    }
+    Ok(uneven)
+}
+
+fn refused(message: &str) -> OpenCadError {
+    OpenCadError::validation(format!("pattern count: {message}"))
+}
+
+/// Check pattern `id` after its count changed. Every copy must change the body,
+/// and by the same volume if that was so in the model `before`.
+pub(crate) fn verify_count<K: GeometryKernel>(
+    kernel: &K,
+    before: &PartModel,
+    after: &PartModel,
+    id: &str,
+) -> Result<()> {
+    let uneven = |model: &PartModel| match model.nodes.get(id) {
+        Some(node) if !node.suppressed => uneven_copy(kernel, model, &node.definition),
+        _ => Ok(None),
+    };
+    if let Some(number) = uneven(after)? {
+        if uneven(before).is_ok_and(|found| found.is_none()) {
+            return Err(refused(&format!(
+                "copy {number} meets another copy, an edge or other geometry"
+            )));
+        }
+    }
+    Ok(())
+}
+
 pub fn plan_pattern_create_with_kernel<K: GeometryKernel>(
     doc: &OcadDocument,
     create: &PatternCreate,

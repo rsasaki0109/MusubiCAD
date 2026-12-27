@@ -1,6 +1,6 @@
 //! Backend-owned feature forms and verified part publication (ADR-058).
 
-use crate::pattern_creation::{body, moments};
+use crate::pattern_creation::{body, moments, MAX_PATTERN_COUNT};
 use opencad_ai::{
     design_state_revision, evaluate_assertions, required_assertions_pass, AssertionContext,
     DesignPatch, FeaturePosition, PatchOperation,
@@ -41,6 +41,9 @@ pub struct FeatureRow {
     /// Present for extrusions and holes; `set_extent` takes the same fields.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extent: Option<ExtrudeSides>,
+    /// Copies of a row or ring, the original included; for `set_count`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count: Option<u32>,
 }
 
 /// Where an extrusion runs, as a form gives it (ADR-147).
@@ -109,6 +112,11 @@ pub enum FeatureEdit {
     SetExtent {
         id: String,
         extent: ExtrudeSides,
+    },
+    /// Change how many copies a row or ring has, the original included.
+    SetCount {
+        id: String,
+        count: u32,
     },
     SetExpression {
         id: String,
@@ -363,6 +371,11 @@ pub fn feature_tree(doc: &OcadDocument) -> Result<FeatureTree> {
             fields,
             closed_profiles,
             extent: extrude_sides(node),
+            count: match &node.definition {
+                FeatureDefinition::LinearPattern(d) => Some(d.count),
+                FeatureDefinition::CircularPattern(d) => Some(d.count),
+                _ => None,
+            },
         });
     }
     Ok(FeatureTree {
@@ -666,6 +679,32 @@ fn edit_patch(doc: &OcadDocument, revision: &str, edit: &FeatureEdit) -> Result<
                 definition,
             }
         }
+        FeatureEdit::SetCount { id, count } => {
+            if !(2..=MAX_PATTERN_COUNT).contains(count) {
+                return Err(OpenCadError::validation(format!(
+                    "count must be from 2 to {MAX_PATTERN_COUNT}"
+                )));
+            }
+            let node = doc
+                .feature_nodes
+                .iter()
+                .find(|node| &node.id == id)
+                .ok_or_else(|| OpenCadError::not_found(format!("feature '{id}'")))?;
+            let mut definition = node.definition.clone();
+            match &mut definition {
+                FeatureDefinition::LinearPattern(def) => def.count = *count,
+                FeatureDefinition::CircularPattern(def) => def.count = *count,
+                _ => {
+                    return Err(OpenCadError::validation(
+                        "set_count is for linear and circular patterns",
+                    ))
+                }
+            }
+            PatchOperation::ReplaceFeatureDefinition {
+                id: id.clone(),
+                definition,
+            }
+        }
         FeatureEdit::SetExpression { id, field, expr } => {
             if !tree
                 .rows
@@ -806,6 +845,11 @@ pub fn plan_feature_edit_with_kernel<K: GeometryKernel>(
     let evidence = verify_editor_document(&candidate, kernel)?;
     if let FeatureEdit::SetExtent { id, .. } = &edit {
         changes_its_target(&candidate, id, kernel)?;
+    }
+    if let FeatureEdit::SetCount { id, .. } = &edit {
+        let before = crate::edge_creation::regenerated(doc, kernel)?;
+        let after = crate::edge_creation::regenerated(&candidate, kernel)?;
+        crate::pattern_creation::verify_count(kernel, &before, &after, id)?;
     }
     Ok(FeatureEditPlan {
         revision: revision.into(),

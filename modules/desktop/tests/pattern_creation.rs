@@ -323,3 +323,85 @@ fn packed_and_expanded_files_review_read_only_and_undo_exactly() {
         assert_eq!(state(text), document_design_state(&applied));
     }
 }
+
+#[test]
+fn a_made_pattern_can_change_its_count() {
+    let kernel = OcctGeometryKernel::new();
+    let set = |doc: &mut OcadDocument, id: &str, count: u32| {
+        let revision = feature_tree(doc).unwrap().revision;
+        let id = id.into();
+        let edit = FeatureEdit::SetCount { id, count };
+        let history = &mut DocumentHistory::default();
+        apply_feature_edit_with_kernel(doc, &revision, edit, history, &kernel)
+    };
+    let offered = |doc: &OcadDocument, id: &str| {
+        let tree = feature_tree(doc).unwrap();
+        tree.rows.into_iter().find(|r| r.id == id).unwrap().count
+    };
+    let pattern = "feature:pattern_1";
+    for mode in [Cut, Join] {
+        // A row: 7 mm apart, and at most 6 fit in front of the edge.
+        let mut doc = fixture();
+        let request = PatternCreate {
+            mode,
+            layout: row(PlusX, "7 mm"),
+            count: 2,
+            ..intent(&doc)
+        };
+        create(&mut doc, &request);
+        assert_eq!(offered(&doc, pattern), Some(2));
+        assert_eq!(offered(&doc, "feature:plate"), None);
+        for count in [5, 3, 6] {
+            set(&mut doc, pattern, count).unwrap();
+            let places: Vec<_> = (0..count)
+                .map(|i| [PIN[0] + 7. * f64::from(i), PIN[1]])
+                .collect();
+            check(&doc, mode, &places);
+            assert_eq!(offered(&doc, pattern), Some(count));
+            assert!(set(&mut doc, pattern, count).unwrap().evidence.no_op);
+        }
+        let state = document_design_state(&doc);
+        for count in [0, 1, 7, 8, 9, MAX_PATTERN_COUNT + 1] {
+            assert!(set(&mut doc, pattern, count).is_err(), "{count}");
+        }
+        assert!(set(&mut doc, "feature:plate", 3).is_err());
+        assert_eq!(document_design_state(&doc), state);
+
+        // A ring spreads its copies over the whole turn again.
+        let mut doc = fixture();
+        let request = PatternCreate {
+            mode,
+            layout: PatternLayout::Circular {},
+            count: 4,
+            ..intent(&doc)
+        };
+        create(&mut doc, &request);
+        set(&mut doc, pattern, 6).unwrap();
+        let places: Vec<_> = (0..6)
+            .map(|i| {
+                let (sin, cos) = (PI * f64::from(i) / 3.).sin_cos();
+                let (x, y) = (PIN[0] - 30., PIN[1] - 20.);
+                [30. + cos * x - sin * y, 20. + sin * x + cos * y]
+            })
+            .collect();
+        check(&doc, mode, &places);
+        let error = set(&mut doc, pattern, 16).unwrap_err().to_string();
+        // Sixteen holes meet and cut the middle out; sixteen pins only meet.
+        let reason = match mode {
+            Cut => "separate pieces",
+            Join => "meets another copy",
+        };
+        assert!(error.contains(reason), "{error}");
+    }
+
+    // A pattern in the middle of a stored part, with features after it.
+    let example = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/robot_joint_actuator.ocad.d"
+    );
+    let mut doc = opencad_file::read_ocad(example).unwrap();
+    assert_eq!(offered(&doc, "feature:pcd_fasteners"), Some(8));
+    let before = mass(&doc).volume_m3;
+    set(&mut doc, "feature:pcd_fasteners", 6).unwrap();
+    assert!(mass(&doc).volume_m3 > before);
+}

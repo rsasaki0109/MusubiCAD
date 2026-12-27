@@ -18,6 +18,11 @@ current revision with `inspect_pattern_creation` first.
 
 A row of 3 along +X at 20 mm is refused: the third hole would cross the edge.
 
+To change a made pattern, enter the **Number of copies** in its row of the feature
+tree and press **Review count**. A cut row of 3 at `7 mm` goes from 18521.416 to
+18069.027 mm³ with 5 copies. Eight copies are refused, because the last ones miss the
+plate or cross its edge.
+
 ```sh
 python tools/test_native_pattern_mcp.py --musubicad target/debug/musubicad
 ```

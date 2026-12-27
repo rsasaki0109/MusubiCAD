@@ -293,7 +293,7 @@ fn tools() -> Vec<Tool> {
         },
         Tool {
             name: "plan_feature_edit",
-            description: "Verify an explicit-unit part feature form on a disposable candidate. create_extrude, set_extent, set_expression, move, suppress. Returns the concrete revision-guarded DesignPatch and SI analytic evidence without writing.",
+            description: "Verify an explicit-unit part feature form on a disposable candidate. create_extrude, set_extent, set_count, set_expression, move, suppress. Returns the concrete revision-guarded DesignPatch and SI analytic evidence without writing.",
             handler: Handler::Agent("opencad.plan_feature_edit"),
             schema: feature_edit_schema,
         },
@@ -509,7 +509,7 @@ fn tools() -> Vec<Tool> {
 
 /// Agent API method behind each delegating tool (for parity checks).
 fn feature_edit_schema() -> Value {
-    json!({"type":"object","properties":{"path":{"type":"string"},"revision":{"type":"string"},"edit":{"type":"object","description":"FeatureEdit: operation create_extrude with id/name/sketch_feature/profile_ref/length_expr and optional mode new_body (default), join or cut, which use the current body (a cut may give through_all true instead of length_expr), and optional reversed true to run the other way from the sketch plane or symmetric true to run the length, or through_all, to each side of it or back_length_expr to also run a second length the other way; set_extent with id and extent {length_expr, or through_all true for a cut, and optional reversed, symmetric or back_length_expr} to change where an existing extrusion or hole runs (a hole takes length_expr, through_all or symmetric with length_expr), starting from the extent list_features returns; set_expression with id/field/expr; move with id/position; suppress with id/suppressed."},"history":{"type":"object"}},"required":["path","revision","edit"],"additionalProperties":false})
+    json!({"type":"object","properties":{"path":{"type":"string"},"revision":{"type":"string"},"edit":{"type":"object","description":"FeatureEdit: operation create_extrude with id/name/sketch_feature/profile_ref/length_expr and optional mode new_body (default), join or cut, which use the current body (a cut may give through_all true instead of length_expr), and optional reversed true to run the other way from the sketch plane or symmetric true to run the length, or through_all, to each side of it or back_length_expr to also run a second length the other way; set_extent with id and extent {length_expr, or through_all true for a cut, and optional reversed, symmetric or back_length_expr} to change where an existing extrusion or hole runs (a hole takes length_expr, through_all or symmetric with length_expr), starting from the extent list_features returns; set_count with id/count (2 to 64, the original included) for a linear or circular pattern; set_expression with id/field/expr; move with id/position; suppress with id/suppressed."},"history":{"type":"object"}},"required":["path","revision","edit"],"additionalProperties":false})
 }
 
 fn selection_edit_schema() -> Value {
