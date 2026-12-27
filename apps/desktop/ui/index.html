@@ -77,6 +77,7 @@
           <select id="sketch-tool" aria-label="Sketch tool"><option value="select">Select / move point</option><option value="curve_edit">Trim / extend</option><option value="offset">Offset independent copy</option><option value="line">Draw line</option><option value="circle">Draw circle</option><option value="rectangle">Draw rectangle</option><option value="arc">Draw arc</option><option value="ellipse">Draw ellipse (centre, major end, point on ellipse)</option></select>
           <label>Arc direction <select id="sketch-arc-direction"><option value="ccw">Counterclockwise</option><option value="cw">Clockwise</option></select></label>
           <label><input id="sketch-arc-sector" type="checkbox" /> Close arc with radii</label>
+          <label title="Constraints such as tangent can then turn the arc. Otherwise it keeps its angles."><input id="sketch-arc-follow" type="checkbox" /> Arc turns with its lines</label>
           <label>View span (mm) <input id="sketch-span" type="number" min="1" max="1000000" value="120" /></label>
           <label>Grid (mm, 0 = off) <input id="sketch-grid" type="number" min="0" max="1000000" step="any" value="1" /></label>
           <svg id="sketch-canvas" viewBox="-60 -40 120 80" aria-label="Sketch in local mm"></svg>

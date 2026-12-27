@@ -727,6 +727,7 @@ fn sketch_edit_schema() -> Value {
     }).collect();
     let mut arc = json!({"type":"object","properties":{"operation":{"const":"arc"},"clockwise":{"type":"boolean"},"close_sector":{"type":"boolean"},"construction":{"type":"boolean"},
         "start_point":{"type":"string","description":"Existing point of this sketch to start from, instead of start_x/start_y. The arc then shares it with the curve that ends there."},
+        "follow_ends":{"type":"boolean","description":"Store no angles, so that constraints such as tangent can turn the arc. Default false: the arc keeps its angles."},
         "end_point":{"type":"string","description":"Existing point on the arc to end at, instead of end_direction_x/end_direction_y."}},
         "required":["operation","id","center_x","center_y","clockwise","close_sector","construction"],
         "allOf":[{"oneOf":[{"required":["start_x","start_y"]},{"required":["start_point"]}]},{"oneOf":[{"required":["end_direction_x","end_direction_y"]},{"required":["end_point"]}]}],

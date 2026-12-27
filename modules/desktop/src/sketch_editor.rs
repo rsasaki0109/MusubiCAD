@@ -134,6 +134,9 @@ pub enum SketchForm {
         /// Existing authored point on the arc to end at (ADR-127).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         end_point: Option<String>,
+        /// Store no angles, so that the arc turns with the curves at its ends (ADR-143).
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        follow_ends: bool,
         clockwise: bool,
         close_sector: bool,
         construction: bool,

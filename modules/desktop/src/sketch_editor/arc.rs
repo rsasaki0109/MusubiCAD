@@ -1,4 +1,5 @@
 //! ADR-104: constant three-click intent expands to existing exact source.
+//! ADR-143: an arc may store no angles and follow its ends.
 //! ADR-127: either end may be an existing point instead of a new one.
 use super::*;
 use opencad_geometry::{ProfileSegment, SolvedSketch, POSITION_TOLERANCE_M, ROTATION_TOLERANCE};
@@ -73,6 +74,7 @@ pub(super) fn entities(
         end_direction_x,
         end_direction_y,
         end_point,
+        follow_ends,
         clockwise,
         close_sector,
         construction,
@@ -186,12 +188,18 @@ pub(super) fn entities(
             y: length(projected_end[1])?,
         }));
     }
+    let angle = |value: f64| -> Result<Option<Coord>> {
+        if *follow_ends {
+            return Ok(None);
+        }
+        Coord::expr(format!("{value:.17} rad")).map(Some)
+    };
     result.push(SketchEntity::Arc(ArcEntity {
         base: base(id, *construction)?,
         center: center_id.clone(),
         radius: length(r)?,
-        start_angle: Some(Coord::expr(format!("{canonical_start:.17} rad"))?),
-        end_angle: Some(Coord::expr(format!("{canonical_end:.17} rad"))?),
+        start_angle: angle(canonical_start)?,
+        end_angle: angle(canonical_end)?,
         start_point: Some(arc_start.clone()),
         end_point: Some(arc_end.clone()),
         resolved_angles_rad: None,

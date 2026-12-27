@@ -39,6 +39,6 @@ old opening without an error. They refuse an arc without angles.
   four round corners.
 - Corners that were rounded before keep their stored angles. Undo the rounding and
   round again to let them follow.
-- The arc tool, offset and DXF import still store angles.
+- Offset and DXF import still store angles. The arc tool does so by default (ADR-143).
 - The change is additive: existing files are read, solved and written unchanged, and
   no migration is needed. Files with such an arc need this version.

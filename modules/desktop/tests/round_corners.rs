@@ -471,3 +471,65 @@ fn a_trimmed_arc_follows_its_new_end() {
         "{start} {end}"
     );
 }
+
+/// ADR-143: an arc drawn between two lines turns until it meets both smoothly.
+#[test]
+fn a_drawn_arc_turns_with_its_lines() {
+    let bend = |follow: bool, lean: f64| {
+        let mut part = Part::new();
+        part.draw(json!([
+            point("ent:a", 0., 0.),
+            point("ent:b", 0., 30.),
+            line("ent:up", "ent:a", "ent:b"),
+        ]))
+        .unwrap();
+        let mut arc = json!({"operation": "arc", "id": "ent:arc", "center_x": "20 mm", "center_y": "30 mm", "start_point": "ent:b",
+            "end_direction_x": "20 mm", "end_direction_y": "50 mm", "clockwise": true, "close_sector": false, "construction": false});
+        if follow {
+            arc["follow_ends"] = json!(true);
+        }
+        part.draw(json!([arc])).unwrap();
+        let (x, y) = lean.to_radians().sin_cos();
+        part.draw(json!([
+            point("ent:far", 20. + 40. * x, 50. + 40. * y),
+            line("ent:last", "ent:arc_end", "ent:far"),
+        ]))
+        .unwrap();
+        part.draw(json!([{"operation": "vertical", "id": "con:up", "line": "ent:up"}]))
+            .unwrap();
+        let radius = json!({"operations": [{"type": "add_sketch_constraint", "sketch_id": part.sketch,
+            "constraint": {"type": "radius", "id": "con:r", "target": "ent:arc", "expr": "20 mm"}}]});
+        opencad_file::apply_patch_to_document(
+            &mut part.doc,
+            &serde_json::from_value(radius).unwrap(),
+        )
+        .unwrap();
+        part.draw(json!([{"operation": "angle", "id": "con:lean", "a": "ent:up", "b": "ent:last", "expr": format!("{lean} deg")}]))
+            .unwrap();
+        for (id, line) in [("con:t1", "ent:up"), ("con:t2", "ent:last")] {
+            part.draw(
+                json!([{"operation": "tangent", "id": id, "line": line, "curve": "ent:arc"}]),
+            )?;
+        }
+        Ok::<_, String>(part)
+    };
+    for lean in [90_f64, 75., 60., 45., 110., 130.] {
+        let part = bend(true, lean).unwrap();
+        let row = part.row();
+        let Some(SketchEntity::Arc(arc)) = row.source.find_entity("ent:arc") else {
+            panic!("arc")
+        };
+        assert!(arc.start_angle.is_none() && arc.end_angle.is_none());
+        let (start, end) = opencad_sketch::solve::arc_angles(&row.solved, arc).unwrap();
+        // It begins straight up and has turned by the lean at its end.
+        assert!(
+            (end - PI).abs() < 1e-6 || (end + PI).abs() < 1e-6,
+            "{lean}: {end}"
+        );
+        let turn = (end - start).rem_euclid(2. * PI).to_degrees();
+        assert!((turn - lean).abs() < 1e-4, "{lean}: {turn}");
+    }
+    // With stored angles of a quarter turn only a right angle fits.
+    assert!(bend(false, 90.).is_ok());
+    assert!(bend(false, 60.).is_err());
+}

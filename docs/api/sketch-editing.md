@@ -194,6 +194,10 @@ source. Refuse zero/full/ambiguous turns, collapsed points, bad units, stale
 source/identity, any generated-ID collision or unsupported values. No shortest
 arc guess, snapping tolerance, new sampler or spline/NURBS admission is added.
 
+`"follow_ends": true` stores the arc without angles, so that `tangent` constraints turn
+it with the lines at its ends ([ADR-143](../adr/ADR-143-drawn-arcs-can-follow-their-lines.md)).
+By default the arc keeps its angles.
+
 One patch creates `_center`, `_start`, `_end` points and the Arc at `id`.
 Centre/start expressions are preserved; endpoint/radius use fixed explicit-mm
 strings and angles explicit radians. For `clockwise:true`, the existing CCW
