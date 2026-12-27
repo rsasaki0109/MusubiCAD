@@ -715,6 +715,7 @@ async function loadDocument(path, options = {}) {
   libraryControls.render(null);
   versionControls.render(null);
   conditionControls.render(null);
+  proposalControls.render(null);
   renderWarnings([]);
   cancelFeatureReview();
   clearSketchDraft();
@@ -764,6 +765,7 @@ async function loadDocument(path, options = {}) {
   renderSketchCreation(sketchCreationResult.status === "fulfilled" && sketchCreationResult.value.document_id === inspect.id ? sketchCreationResult.value : null);
   // Part and drawing documents are refused by the backend, which hides the panel.
   const inspected = regenerationResult.status === "fulfilled" ? regenerationResult.value : null;
+  proposalControls.render(featureTree ? {document_id: inspect.id, revision: featureTree.revision} : null);
   conditionControls.render(inspected && featureTree ? {
     document_id: inspect.id, revision: featureTree.revision, conditions: inspected.conditions ?? [],
     parameters: (parametersResult.value ?? parameterRows).filter(row => row.value_deg == null).map(row => row.name),
@@ -1211,6 +1213,16 @@ const chamferControls = createEdgeControls({
 
 const conditionControls = createConditionControls({
   plan: args => invoke("plan_condition_edit_cmd", args), apply: args => invoke("apply_condition_edit_cmd", args),
+  context: () => ({path: currentPath, revision: featureTree?.revision, loadSequence: documentLoadSequence,
+    busy: documentMutationBusy || featureBusy || sketchBusy || sketchCreateBusy, history: documentHistoryState?.history ?? null}),
+  clearOtherDrafts: () => { cancelFeatureReview(); clearSketchDraft(); drawSketch(); },
+  acceptHistory: acceptDocumentHistory, reload: loadDocument,
+  setBusy: value => { documentMutationBusy = value; }, setStatus,
+});
+
+const proposalControls = createProposalControls({
+  review: args => invoke("review_proposal_cmd", args), apply: args => invoke("apply_proposal_cmd", args),
+  chooseFile: () => open({multiple: false, filters: [{name: "Proposal (DesignPatch JSON)", extensions: ["json"]}]}),
   context: () => ({path: currentPath, revision: featureTree?.revision, loadSequence: documentLoadSequence,
     busy: documentMutationBusy || featureBusy || sketchBusy || sketchCreateBusy, history: documentHistoryState?.history ?? null}),
   clearOtherDrafts: () => { cancelFeatureReview(); clearSketchDraft(); drawSketch(); },

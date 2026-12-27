@@ -17,6 +17,7 @@ import {checkNativeRevolves} from './native_revolve_ui_checks.mjs';
 import {checkNativeEdges} from './native_edge_ui_checks.mjs';
 import {checkVersionCompare} from './version_compare_ui_checks.mjs';
 import {checkConditions} from './condition_ui_checks.mjs';
+import {checkProposals} from './proposal_ui_checks.mjs';
 import {checkNativeShell} from './native_shell_ui_checks.mjs';
 import {checkNativePattern} from './native_pattern_ui_checks.mjs';
 import {checkNativeLoft} from './native_loft_ui_checks.mjs';
@@ -137,6 +138,7 @@ try {
   results.push(...await checkLibraryPanel({evaluate,until,partPath}));
   results.push(...await checkVersionCompare({evaluate,until,partPath}));
   results.push(...await checkConditions({evaluate,until,partPath}));
+  results.push(...await checkProposals({evaluate,until,partPath}));
   results.push(...await checkNewPart({evaluate,until,partPath}));
   console.log(JSON.stringify({actual_tauri_editor_interactions_match_verified_backend_results:'passed',results}, null, 2));
 } finally { socket.close(); }

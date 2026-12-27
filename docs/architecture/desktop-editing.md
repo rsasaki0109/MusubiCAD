@@ -1,5 +1,11 @@
 # Desktop editing ownership
 
+P17-074 / [ADR-154](../adr/ADR-154-review-a-proposal-in-the-app.md) reviews a proposed
+DesignPatch before it is applied. `opencad_desktop::proposal` owns the trial, the
+verdict and the write; `effect_checks` owns promised effects, shared with
+`musubicad review`. `proposal-controls.js` holds only the reviewed patch, and
+`comparison-view.js` the chosen view, shared with the comparison with Git.
+
 P17-073 / [ADR-153](../adr/ADR-153-conditions-in-the-app.md) shows and sets conditions a
 part must meet. They are the assertions of the document. `opencad_desktop::conditions`
 owns their words, the admission of limits, and the plan and write through

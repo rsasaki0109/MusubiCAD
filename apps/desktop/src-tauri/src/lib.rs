@@ -85,6 +85,23 @@ fn apply_library_override_cmd(
 }
 
 #[tauri::command]
+fn review_proposal_cmd(
+    path: String,
+    request: opencad_desktop::proposal::ProposalRequest,
+) -> Result<opencad_desktop::proposal::ProposalReview, String> {
+    opencad_desktop::proposal::review_document_proposal(&path, &request).map_err(map_error)
+}
+
+#[tauri::command]
+fn apply_proposal_cmd(
+    path: String,
+    request: opencad_desktop::proposal::ProposalApply,
+    history: Option<DocumentHistory>,
+) -> Result<opencad_desktop::FeatureEditResult, String> {
+    opencad_desktop::proposal::apply_document_proposal(&path, &request, history).map_err(map_error)
+}
+
+#[tauri::command]
 fn plan_condition_edit_cmd(
     path: String,
     request: opencad_desktop::conditions::ConditionRequest,
@@ -676,6 +693,8 @@ fn run_gui() {
             apply_feature_edit_cmd,
             inspect_sketches_cmd,
             inspect_sketch_curve_edit_cmd,
+            review_proposal_cmd,
+            apply_proposal_cmd,
             plan_condition_edit_cmd,
             apply_condition_edit_cmd,
             list_document_versions_cmd,

@@ -46,23 +46,58 @@
         <p id="pick-hint" class="pick-hint">
           Click the preview or 3D viewport to inspect faces and sketch lines.
         </p>
-        <section id="version-compare">
+        <section id="proposals" class="comparison">
+          <h2>Review a proposal</h2>
+          <p>Try a change written by an AI agent or a colleague (a DesignPatch) on this part. Nothing is written until you apply it.</p>
+          <form id="proposal-form">
+            <label>Proposal <textarea id="proposal-text" rows="4" spellcheck="false" placeholder="Paste the JSON here"></textarea></label>
+            <div>
+              <button id="proposal-review" type="submit" disabled>Review pasted proposal</button>
+              <button id="proposal-open" type="button" disabled>Open a file…</button>
+            </div>
+          </form>
+          <div id="proposal-result" class="comparison-result" hidden>
+            <h3 id="proposal-intent"></h3>
+            <p id="proposal-rationale"></p>
+            <p id="proposal-verdict" aria-live="polite"></p>
+            <ul id="proposal-checks" class="verdict-list"></ul>
+            <div id="proposal-shape">
+              <div id="proposal-views" role="group" aria-label="View direction"></div>
+              <label><input id="proposal-only" type="checkbox" /> Only the changes</label>
+              <img id="proposal-picture" alt="" />
+              <p class="version-legend">
+                <span id="proposal-added" class="added"></span>
+                <span id="proposal-removed" class="removed"></span>
+                <span id="proposal-unchanged" class="unchanged"></span>
+              </p>
+            </div>
+            <p id="proposal-no-shape"></p>
+            <ul id="proposal-changes"></ul>
+            <div>
+              <button id="proposal-apply" type="button">Apply proposal</button>
+              <button id="proposal-discard" type="button">Discard</button>
+            </div>
+          </div>
+        </section>
+        <section id="version-compare" class="comparison">
           <h2>Compare with a saved version</h2>
           <p id="version-info"></p>
           <form id="version-form">
             <label>Version in Git <select id="version-select"></select></label>
             <button id="version-compare-btn" type="submit" disabled>Compare</button>
           </form>
-          <div id="version-result" hidden>
+          <div id="version-result" class="comparison-result" hidden>
             <p id="version-title"></p>
-            <div id="version-views" role="group" aria-label="View direction"></div>
-            <label><input id="version-only" type="checkbox" /> Only the changes</label>
-            <img id="version-picture" alt="" />
-            <p class="version-legend">
-              <span id="version-added" class="added"></span>
-              <span id="version-removed" class="removed"></span>
-              <span id="version-unchanged" class="unchanged"></span>
-            </p>
+            <div id="version-shape">
+              <div id="version-views" role="group" aria-label="View direction"></div>
+              <label><input id="version-only" type="checkbox" /> Only the changes</label>
+              <img id="version-picture" alt="" />
+              <p class="version-legend">
+                <span id="version-added" class="added"></span>
+                <span id="version-removed" class="removed"></span>
+                <span id="version-unchanged" class="unchanged"></span>
+              </p>
+            </div>
             <ul id="version-changes"></ul>
             <button id="version-close" type="button">Close comparison</button>
           </div>
@@ -188,7 +223,7 @@
         <section id="conditions">
           <h2>Conditions</h2>
           <p id="condition-info"></p>
-          <ul id="condition-list"></ul>
+          <ul id="condition-list" class="verdict-list"></ul>
           <form id="condition-form">
             <h3>New condition</h3>
             <label>Rule <select id="condition-type"><option value="mass_at_most">Mass at most</option><option value="size_within">Size within</option><option value="length_range">Length parameter in a range</option></select></label>
@@ -429,6 +464,8 @@
     <script src="sweep-controls.js"></script>
     <script src="library-controls.js"></script>
     <script src="condition-controls.js"></script>
+    <script src="comparison-view.js"></script>
+    <script src="proposal-controls.js"></script>
     <script src="version-controls.js"></script>
     <script src="main.js"></script>
   </body>

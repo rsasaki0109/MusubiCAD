@@ -147,7 +147,7 @@ fn words(kind: &AssertionKind, context: &AssertionContext) -> (String, Option<St
     }
 }
 
-fn row(assertion: &Assertion, context: &AssertionContext) -> ConditionRow {
+pub(crate) fn row(assertion: &Assertion, context: &AssertionContext) -> ConditionRow {
     let (rule, measured) = words(&assertion.kind, context);
     ConditionRow {
         id: assertion.id.clone(),

@@ -5,9 +5,7 @@
 
 use opencad_core::{OpenCadError, Result};
 use opencad_file::OcadDocument;
-use opencad_geometry::MeshSet;
-#[cfg(feature = "occt")]
-use opencad_geometry::{BooleanOp, GeometryKernel, KernelBody, TessellationSettings};
+use opencad_geometry::{BooleanOp, GeometryKernel, KernelBody, MeshSet, TessellationSettings};
 
 /// Unchanged, added and removed material in a picture.
 const UNCHANGED_COLOR: [f32; 3] = [0.66, 0.70, 0.76];
@@ -17,7 +15,6 @@ const REMOVED_COLOR: [f32; 3] = [0.90, 0.22, 0.24];
 /// Largest accepted volume imbalance, relative to the larger of the two parts.
 /// The booleans must account for both parts within it, or the comparison is
 /// refused rather than drawn wrong.
-#[cfg(feature = "occt")]
 const VOLUME_BALANCE_TOLERANCE: f64 = 1e-6;
 
 /// Unchanged, added and removed material, in model coordinates, with its volumes
@@ -79,8 +76,8 @@ fn regenerate<K: GeometryKernel>(kernel: &K, doc: &OcadDocument) -> Result<Kerne
         .ok_or_else(|| OpenCadError::validation("document has no solid body to compare"))
 }
 
-#[cfg(feature = "occt")]
-fn compare_bodies(
+/// Compare two bodies of the same kernel.
+pub(crate) fn compare_bodies(
     kernel: &dyn GeometryKernel,
     before: &KernelBody,
     after: &KernelBody,

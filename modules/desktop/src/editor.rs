@@ -791,7 +791,7 @@ pub(crate) fn verified<K: GeometryKernel>(
 }
 
 /// Checks that need no geometry.
-fn source_checks(doc: &OcadDocument) -> Result<()> {
+pub(crate) fn source_checks(doc: &OcadDocument) -> Result<()> {
     part(doc)?;
     opencad_ai::ensure_patch_valid(&opencad_file::dry_run_patch_document(
         doc,
@@ -897,7 +897,7 @@ impl Rebuilt {
     }
 
     /// The active body, if any, must have display triangles.
-    fn has_display_mesh<K: GeometryKernel>(&self, kernel: &K) -> Result<()> {
+    pub fn has_display_mesh<K: GeometryKernel>(&self, kernel: &K) -> Result<()> {
         if let Some(body) = self.model.active_body() {
             let mesh =
                 kernel.tessellate(body, &opencad_geometry::TessellationSettings::default())?;

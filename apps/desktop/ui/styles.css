@@ -205,7 +205,7 @@ button:disabled:hover {
   font-size: 0.8rem;
 }
 
-#condition-list {
+.verdict-list {
   display: grid;
   gap: 0.4rem;
   margin: 0 0 0.5rem;
@@ -213,7 +213,7 @@ button:disabled:hover {
   list-style: none;
 }
 
-#condition-list li {
+.verdict-list li {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0.5rem;
@@ -221,26 +221,29 @@ button:disabled:hover {
   overflow-wrap: anywhere;
 }
 
-#condition-list .met strong {
+.verdict-list .met strong,
+#proposal-verdict.met {
   color: #5fd38d;
 }
 
-#condition-list .unmet strong {
+.verdict-list .unmet strong,
+#proposal-verdict.unmet {
   color: #ff8a8a;
 }
 
-#condition-list .reported strong {
+.verdict-list .reported strong {
   color: #ffb454;
 }
 
-#version-compare {
+.comparison {
   display: grid;
   gap: 0.5rem;
 }
 
-#version-compare h2,
-#version-compare p,
-#version-compare ul {
+.comparison h2,
+.comparison h3,
+.comparison p,
+.comparison ul {
   margin: 0;
 }
 
@@ -260,22 +263,27 @@ button:disabled:hover {
   width: 100%;
 }
 
-#version-result:not([hidden]) {
+.comparison-result:not([hidden]),
+#version-shape:not([hidden]),
+#proposal-shape:not([hidden]) {
   display: grid;
   gap: 0.5rem;
 }
 
-#version-views {
+#version-views,
+#proposal-views {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
 }
 
-#version-views button[aria-pressed="true"] {
+#version-views button[aria-pressed="true"],
+#proposal-views button[aria-pressed="true"] {
   border-color: #7aa7ff;
 }
 
-#version-picture {
+#version-picture,
+#proposal-picture {
   width: 100%;
   border: 1px solid #2a3344;
   border-radius: 8px;
@@ -283,6 +291,21 @@ button:disabled:hover {
 
 #version-close {
   justify-self: start;
+}
+
+#proposal-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+#proposal-text {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+#proposal-result {
+  overflow-wrap: anywhere;
 }
 
 .version-legend {

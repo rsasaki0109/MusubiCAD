@@ -1,7 +1,7 @@
 //! The part on disk beside one of its versions in Git (ADR-152). Read-only.
 
 use crate::git_versions::document_at_version;
-use crate::material_diff::material_diff;
+use crate::material_diff::{material_diff, MaterialDiff};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use opencad_core::{DocumentKind, OpenCadError, Result};
 use opencad_file::{diff_documents, read_ocad, OcadDocument};
@@ -66,6 +66,22 @@ fn compare_documents(
     revision: &str,
 ) -> Result<VersionComparison> {
     let diff = material_diff(before, after)?;
+    let views = comparison_views(&diff)?;
+    let (changes, other_changes) = described_changes(before, after);
+    Ok(VersionComparison {
+        document_id: after.metadata.id.as_str().into(),
+        revision: revision.into(),
+        unchanged_mm3: diff.unchanged_mm3,
+        added_mm3: diff.added_mm3,
+        removed_mm3: diff.removed_mm3,
+        views,
+        changes,
+        other_changes,
+    })
+}
+
+/// The four views of a comparison.
+pub(crate) fn comparison_views(diff: &MaterialDiff) -> Result<Vec<ComparisonView>> {
     let objects = diff.objects();
     let meshes = |skip: &str| -> Vec<PreviewMesh<'_>> {
         objects
@@ -97,7 +113,7 @@ fn compare_documents(
         })
     };
     // Each view is drawn from the same meshes, on a thread of its own.
-    let views = std::thread::scope(|scope| {
+    std::thread::scope(|scope| {
         VIEWS
             .map(|view| scope.spawn(move || drawn(view)))
             .into_iter()
@@ -107,22 +123,14 @@ fn compare_documents(
                     .unwrap_or_else(|_| Err(OpenCadError::Other("drawing a view failed".into())))
             })
             .collect::<Result<Vec<_>>>()
-    })?;
-    let (changes, other_changes) = described_changes(before, after);
-    Ok(VersionComparison {
-        document_id: after.metadata.id.as_str().into(),
-        revision: revision.into(),
-        unchanged_mm3: diff.unchanged_mm3,
-        added_mm3: diff.added_mm3,
-        removed_mm3: diff.removed_mm3,
-        views,
-        changes,
-        other_changes,
     })
 }
 
 /// Parameters and features that differ, by name, and the number of others.
-fn described_changes(before: &OcadDocument, after: &OcadDocument) -> (Vec<String>, usize) {
+pub(crate) fn described_changes(
+    before: &OcadDocument,
+    after: &OcadDocument,
+) -> (Vec<String>, usize) {
     let feature = |id: &str| {
         [after, before]
             .iter()
