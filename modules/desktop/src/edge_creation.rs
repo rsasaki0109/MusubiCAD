@@ -24,6 +24,9 @@ use std::f64::consts::{FRAC_PI_2, FRAC_PI_4};
 
 /// An edge or face must reach the outer side of the body within this distance.
 pub(crate) const POSITION_TOLERANCE_M: f64 = 1e-9;
+/// Largest distance at which a split of a flat face counts as touching an edge.
+/// Same as the kernel's plane tolerance, so a doubtful edge is not tried.
+const SPLIT_TOLERANCE_M: f64 = 1e-6;
 /// Relative to the removed volume: native perimeter mitres are about 3e-6 off the
 /// exact value. The body term covers kernel integration.
 const REMOVAL_TOLERANCE: f64 = 1e-5;
@@ -339,6 +342,19 @@ impl Edges {
         Removal { volume_m3, moment }
     }
 
+    /// Whether `point` lies on a selected edge or its ends. For a perimeter, any
+    /// point in the plane of the face counts.
+    fn touches(&self, point: [f64; 3]) -> bool {
+        let offset: [f64; 3] = std::array::from_fn(|i| point[i] - self.choice.center_m[i]);
+        let along = |d: &[f64; 3]| (0..3).map(|i| offset[i] * d[i]).sum::<f64>().abs();
+        let across = self.inward.iter().all(|d| along(d) <= SPLIT_TOLERANCE_M);
+        let distance = offset.iter().map(|v| v * v).sum::<f64>().sqrt();
+        match self.choice.selection {
+            EdgeSelection::FacePerimeter { .. } => across,
+            _ => across && distance <= self.sides[0] / 2. + SPLIT_TOLERANCE_M,
+        }
+    }
+
     /// Compare a real cut body with the exact removal from its input.
     fn check<K: GeometryKernel>(
         &self,
@@ -530,6 +546,15 @@ pub(crate) fn current_body(doc: &OcadDocument, model: &PartModel) -> Option<(Str
         .find_map(|id| Some((id.clone(), model.outputs.get(id)?.body.clone()?)))
 }
 
+/// End points of the edges that split a flat face of `body`.
+fn split_ends<K: GeometryKernel>(kernel: &K, body: &KernelBody) -> Result<Vec<[f64; 3]>> {
+    let mut points = Vec::new();
+    for id in kernel.flat_face_splits(body)? {
+        points.extend(kernel.edge_endpoints(body, id)?);
+    }
+    Ok(points)
+}
+
 fn admitted<K: GeometryKernel>(
     cut: EdgeCut,
     model: &PartModel,
@@ -545,12 +570,21 @@ fn admitted<K: GeometryKernel>(
         return Ok(Vec::new());
     };
     let before = kernel.mass_properties(body, 1.)?;
+    // ADR-151: next to a split flat face the kernel fails to cut a chamfer, or
+    // never finishes, depending on the size. Such edges must not be tried.
+    let splits = match cut {
+        EdgeCut::Bevel => split_ends(kernel, body)?,
+        EdgeCut::Round => Vec::new(),
+    };
     let mut found = Vec::new();
     for selection in wanted {
         let Some(mut item) = edges(cut, kernel, body, &bounds, &faces, &edge_roles, *selection)
         else {
             continue;
         };
+        if splits.iter().any(|point| item.touches(*point)) {
+            continue;
+        }
         // A small trial shows whether these are plain right-angled edges that
         // this kernel can cut. Its result is discarded.
         let trial = item.choice.limit_m / 100.;

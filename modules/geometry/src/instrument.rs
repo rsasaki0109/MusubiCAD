@@ -248,6 +248,11 @@ impl<K: GeometryKernel> GeometryKernel for CountingGeometryKernel<'_, K> {
         self.inner.straight_edge_endpoints(body, edge_id)
     }
 
+    fn flat_face_splits(&self, body: &KernelBody) -> Result<Vec<u64>> {
+        self.record();
+        self.inner.flat_face_splits(body)
+    }
+
     fn fillet_edges(
         &self,
         body: KernelBody,

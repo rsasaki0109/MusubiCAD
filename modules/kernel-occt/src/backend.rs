@@ -74,6 +74,49 @@ const FACE_PICK_PLANE_TOLERANCE_M: f64 = 1e-6;
 #[cfg(feature = "occt")]
 const FACE_PICK_SAMPLE_DEFLECTION_M: f64 = 1e-5;
 
+/// Points along the boundary of a face.
+#[cfg(feature = "occt")]
+fn boundary_samples(face: &cadrum::Face) -> Vec<DVec3> {
+    let sampling = cadrum::Tessellation {
+        deflection_linear: FACE_PICK_SAMPLE_DEFLECTION_M,
+        deflection_angular: 0.1,
+        relative_linear: false,
+    };
+    face.iter_edge()
+        .flat_map(|edge| {
+            let mut points = edge.approximation_segments(sampling);
+            points.push(edge.start_point());
+            points.push(edge.end_point());
+            points
+        })
+        .collect()
+}
+
+/// Point and unit normal of the plane that holds all `samples`, if they span one
+/// within `FACE_PICK_PLANE_TOLERANCE_M`.
+#[cfg(feature = "occt")]
+fn sampled_plane(samples: &[DVec3]) -> Option<(DVec3, DVec3)> {
+    let origin = *samples.first()?;
+    let longest = |vectors: &mut dyn Iterator<Item = DVec3>| {
+        vectors.max_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))
+    };
+    let along = longest(&mut samples.iter().map(|p| *p - origin))?.normalize_or_zero();
+    let across = longest(&mut samples.iter().map(|p| along.cross(*p - origin)))?;
+    // Boundaries on one line, within the tolerance, do not define a plane.
+    if across.length() <= FACE_PICK_PLANE_TOLERANCE_M {
+        return None;
+    }
+    let plane = (origin, across.normalize());
+    in_plane(samples, plane).then_some(plane)
+}
+
+#[cfg(feature = "occt")]
+fn in_plane(samples: &[DVec3], (point, normal): (DVec3, DVec3)) -> bool {
+    samples
+        .iter()
+        .all(|sample| (*sample - point).dot(normal).abs() <= FACE_PICK_PLANE_TOLERANCE_M)
+}
+
 /// Find the one face of `solid` matching `pick`.
 ///
 /// A face matches when every sampled point of its boundary edges lies within
@@ -91,28 +134,11 @@ pub(crate) fn pick_face<'a>(solid: &'a Solid, pick: &FacePick) -> Result<&'a cad
             "face pick normal must be non-zero",
         ));
     }
-    let sampling = cadrum::Tessellation {
-        deflection_linear: FACE_PICK_SAMPLE_DEFLECTION_M,
-        deflection_angular: 0.1,
-        relative_linear: false,
-    };
     let mut best: Option<(f64, &cadrum::Face)> = None;
     let mut tied = false;
     for face in solid.iter_face() {
-        let samples: Vec<DVec3> = face
-            .iter_edge()
-            .flat_map(|edge| {
-                let mut points = edge.approximation_segments(sampling);
-                points.push(edge.start_point());
-                points.push(edge.end_point());
-                points
-            })
-            .collect();
-        if samples.is_empty()
-            || samples
-                .iter()
-                .any(|sample| (*sample - point).dot(normal).abs() > FACE_PICK_PLANE_TOLERANCE_M)
-        {
+        let samples = boundary_samples(face);
+        if samples.is_empty() || !in_plane(&samples, (point, normal)) {
             continue;
         }
         let centroid = samples.iter().copied().sum::<DVec3>() / samples.len() as f64;
@@ -1854,6 +1880,48 @@ impl GeometryKernel for OcctGeometryKernel {
             }
         }
         Ok(endpoints)
+    }
+
+    fn flat_face_splits(&self, body: &KernelBody) -> Result<Vec<u64>> {
+        #[cfg(feature = "occt")]
+        {
+            let store = self.store.borrow();
+            let solid = store
+                .body(body.0)
+                .ok_or_else(|| OpenCadError::not_found(format!("body {}", body.0)))?;
+            let faces: Vec<_> = solid
+                .iter_face()
+                .map(|face| {
+                    let samples = boundary_samples(face);
+                    let plane = sampled_plane(&samples);
+                    (samples, plane)
+                })
+                .collect();
+            let mut beside: std::collections::BTreeMap<u64, Vec<usize>> = Default::default();
+            for (index, face) in solid.iter_face().enumerate() {
+                for edge in face.iter_edge() {
+                    beside.entry(edge.id()).or_default().push(index);
+                }
+            }
+            Ok((1..)
+                .zip(solid.iter_edge())
+                .filter(
+                    |(_, edge)| match beside.get(&edge.id()).map(Vec::as_slice) {
+                        Some([a, b]) if a != b => {
+                            let ((_, plane), (samples, other)) = (&faces[*a], &faces[*b]);
+                            other.is_some() && plane.is_some_and(|plane| in_plane(samples, plane))
+                        }
+                        _ => false,
+                    },
+                )
+                .map(|(id, _)| id)
+                .collect())
+        }
+        #[cfg(not(feature = "occt"))]
+        {
+            let _ = body;
+            Err(OpenCadError::Other("OCCT backend disabled".into()))
+        }
     }
 
     fn fillet_edges(

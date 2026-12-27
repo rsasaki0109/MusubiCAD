@@ -36,4 +36,5 @@ build the part themselves.
 
 Eleven example parts could not be compared. For ten of them the kernel does not
 finish the trial chamfer, with this build and with the previous one; the app does not
-finish loading such a part. `faceted_circular_fillet` was left out because it is slow.
+finish loading such a part.
+[ADR-151](ADR-151-do-not-try-chamfers-beside-split-flat-faces.md) fixes this. `faceted_circular_fillet` was left out because it is slow.

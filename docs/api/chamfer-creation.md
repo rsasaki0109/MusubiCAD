@@ -41,7 +41,9 @@ rejected.
 
 Not offered: single bottom edges, inner corners, corners split by a slot, edges that touch an earlier
 fillet or chamfer, faces with holes, walls that are not at right angles, and
-edges of a plate below a higher boss.
+edges of a plate below a higher boss. Also not offered: edges that meet a line splitting a
+flat face in two, as in imported meshes and some joined bodies
+([ADR-151](../adr/ADR-151-do-not-try-chamfers-beside-split-flat-faces.md)).
 
 Creation needs native OCCT. See the
 [runnable example](../../examples/native_hole_stock.md#cutting-an-edge).

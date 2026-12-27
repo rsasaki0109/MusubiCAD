@@ -645,6 +645,14 @@ pub trait GeometryKernel {
         ))
     }
 
+    /// Edges between two faces that lie in one plane, by kernel edge id (1-based,
+    /// ADR-018). They split a flat face without changing the shape (ADR-151).
+    fn flat_face_splits(&self, _body: &KernelBody) -> Result<Vec<u64>> {
+        Err(OpenCadError::validation(
+            "kernel does not report split flat faces",
+        ))
+    }
+
     fn fillet_edges(
         &self,
         body: KernelBody,
