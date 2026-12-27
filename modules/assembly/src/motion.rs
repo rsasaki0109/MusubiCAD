@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use opencad_core::{
     OpenCadError, Result, MAX_MOTION_SAMPLES_PER_JOINT, MIN_MOTION_SAMPLES_PER_JOINT,
 };
-use opencad_geometry::{GeometryKernel, KernelBody, RigidTransform};
+use opencad_geometry::{BoundingBox, GeometryKernel, KernelBody, RigidTransform};
 use serde::{Deserialize, Serialize};
 
 use crate::kinematics::{kinematic_tree, JointKind, KinematicTree};
@@ -144,7 +144,7 @@ pub fn sample_motion_interference<K: GeometryKernel>(
     let solved = solved_model(model)?;
     let tree = kinematic_tree(&solved)?;
 
-    let mut bodies: BTreeMap<String, &KernelBody> = BTreeMap::new();
+    let mut bodies: BTreeMap<String, PlacedBody> = BTreeMap::new();
     for instance in &scene.instances {
         let body = instance.body.as_ref().ok_or_else(|| {
             OpenCadError::validation(format!(
@@ -152,7 +152,10 @@ pub fn sample_motion_interference<K: GeometryKernel>(
                 instance.instance_id
             ))
         })?;
-        bodies.insert(instance.instance_id.as_str().to_string(), body);
+        bodies.insert(
+            instance.instance_id.as_str().to_string(),
+            PlacedBody::new(kernel, body.clone())?,
+        );
     }
     let mut inverse_placements: BTreeMap<String, RigidTransform> = BTreeMap::new();
     for instance in &solved.instances {
@@ -166,7 +169,7 @@ pub fn sample_motion_interference<K: GeometryKernel>(
     let mut rest_pairs: BTreeSet<[String; 2]> = BTreeSet::new();
     for (index, first) in ids.iter().enumerate() {
         for second in &ids[index + 1..] {
-            if interference_volume(kernel, bodies[*first], bodies[*second], tolerance)?.is_some() {
+            if bodies[*first].interferes(kernel, &bodies[*second], tolerance)? {
                 rest_pairs.insert([(*first).clone(), (*second).clone()]);
             }
         }
@@ -216,6 +219,38 @@ pub fn sample_motion_interference<K: GeometryKernel>(
     Ok(report)
 }
 
+/// A body with its bounds, computed once for all pairs it is in (MCAD-P17-060).
+struct PlacedBody {
+    body: KernelBody,
+    bounds: BoundingBox,
+}
+
+impl PlacedBody {
+    fn new<K: GeometryKernel>(kernel: &K, body: KernelBody) -> Result<Self> {
+        let bounds = kernel.bounding_box(&body)?;
+        Ok(Self { body, bounds })
+    }
+
+    fn moved<K: GeometryKernel>(&self, kernel: &K, by: RigidTransform) -> Result<Self> {
+        Self::new(kernel, kernel.transform_body(self.body.clone(), by)?)
+    }
+
+    fn interferes<K: GeometryKernel>(
+        &self,
+        kernel: &K,
+        other: &Self,
+        tolerance: AssemblyInterferenceTolerance,
+    ) -> Result<bool> {
+        interference_volume(
+            kernel,
+            (&self.body, &self.bounds),
+            (&other.body, &other.bounds),
+            tolerance,
+        )
+        .map(|volume| volume.is_some())
+    }
+}
+
 /// `model` with patterns expanded and instances placed by the mate solver,
 /// as assembly regeneration places them.
 fn solved_model(model: &AssemblyModel) -> Result<AssemblyModel> {
@@ -251,7 +286,7 @@ fn pose_pairs<K: GeometryKernel>(
     tree: &KinematicTree,
     pose: &MotionPose,
     moving: &BTreeSet<String>,
-    bodies: &BTreeMap<String, &KernelBody>,
+    bodies: &BTreeMap<String, PlacedBody>,
     inverse_placements: &BTreeMap<String, RigidTransform>,
     rest_pairs: &BTreeSet<[String; 2]>,
     tolerance: AssemblyInterferenceTolerance,
@@ -269,18 +304,13 @@ fn pose_pairs<K: GeometryKernel>(
             let inverse = inverse_placements
                 .get(key)
                 .ok_or_else(|| OpenCadError::validation("coupled motion missing placement"))?;
-            posed.insert(
-                key.to_owned(),
-                kernel.transform_body((*body).clone(), world.compose(*inverse))?,
-            );
+            posed.insert(key.to_owned(), body.moved(kernel, world.compose(*inverse))?);
         }
         let mut pairs = Vec::new();
         let ids: Vec<_> = posed.keys().collect();
         for (index, first) in ids.iter().enumerate() {
             for second in &ids[index + 1..] {
-                if interference_volume(kernel, &posed[*first], &posed[*second], tolerance)?
-                    .is_some()
-                {
+                if posed[*first].interferes(kernel, &posed[*second], tolerance)? {
                     pairs.push([(*first).clone(), (*second).clone()]);
                 }
             }
@@ -295,7 +325,7 @@ fn pose_pairs<K: GeometryKernel>(
         .collect();
 
     let positions = BTreeMap::from([(pose.joint_instance.clone(), pose.position)]);
-    let mut moved: BTreeMap<String, KernelBody> = BTreeMap::new();
+    let mut moved: BTreeMap<String, PlacedBody> = BTreeMap::new();
     for (instance, world) in tree.pose(&positions)? {
         let key = instance.as_str();
         if !moving.contains(key) {
@@ -306,7 +336,7 @@ fn pose_pairs<K: GeometryKernel>(
         };
         moved.insert(
             key.to_string(),
-            kernel.transform_body((*body).clone(), world.compose(*inverse))?,
+            body.moved(kernel, world.compose(*inverse))?,
         );
     }
     for (moving_id, moving_body) in &moved {
@@ -314,7 +344,7 @@ fn pose_pairs<K: GeometryKernel>(
             if moving.contains(other_id) {
                 continue;
             }
-            if interference_volume(kernel, moving_body, other_body, tolerance)?.is_some() {
+            if moving_body.interferes(kernel, other_body, tolerance)? {
                 let mut pair = [moving_id.clone(), other_id.clone()];
                 pair.sort();
                 pairs.insert(pair);
@@ -329,6 +359,24 @@ mod tests {
     use super::*;
 
     const LIMIT_TOLERANCE: f64 = 1e-12;
+
+    #[test]
+    fn pairs_reuse_the_bounds_of_their_bodies() -> Result<()> {
+        let mock = opencad_geometry::MockGeometryKernel::new();
+        let kernel = opencad_geometry::CountingGeometryKernel::new(&mock);
+        let bodies = [3, 5, 7]
+            .map(|id| PlacedBody::new(&kernel, KernelBody::new(id)))
+            .into_iter()
+            .collect::<Result<Vec<_>>>()?;
+        assert_eq!(kernel.call_count(), 3);
+        for (first, second) in [(0, 1), (0, 2), (1, 2)] {
+            let tolerance = AssemblyInterferenceTolerance::default();
+            assert!(bodies[first].interferes(&kernel, &bodies[second], tolerance)?);
+        }
+        // One exact check for each pair, and no further bounds.
+        assert_eq!(kernel.call_count(), 6);
+        Ok(())
+    }
 
     #[test]
     fn limited_joints_sample_both_limits_evenly() {

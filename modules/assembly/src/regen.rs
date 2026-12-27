@@ -219,7 +219,7 @@ pub fn detect_interferences_with_tolerance<K: GeometryKernel>(
         for second_index in first_index + 1..bodies.len() {
             let (first, first_body) = &bodies[first_index];
             let (second, second_body) = &bodies[second_index];
-            if let Some(volume) = interference_volume_within(
+            if let Some(volume) = interference_volume(
                 kernel,
                 (first_body, &bounds[first_index]),
                 (second_body, &bounds[second_index]),
@@ -240,25 +240,9 @@ pub fn detect_interferences_with_tolerance<K: GeometryKernel>(
 
 /// Common volume of two placed bodies when it exceeds the tolerance, or
 /// `None` when they are separated or only touch.  Bounds that overlap by no
-/// more than `bounds_tolerance_m` skip the exact Boolean.
+/// more than `bounds_tolerance_m` skip the exact Boolean.  Callers pass the
+/// bounds so that they compute them once for each body.
 pub(crate) fn interference_volume<K: GeometryKernel>(
-    kernel: &K,
-    first: &KernelBody,
-    second: &KernelBody,
-    tolerance: AssemblyInterferenceTolerance,
-) -> Result<Option<f64>> {
-    let first_bounds = kernel.bounding_box(first)?;
-    let second_bounds = kernel.bounding_box(second)?;
-    interference_volume_within(
-        kernel,
-        (first, &first_bounds),
-        (second, &second_bounds),
-        tolerance,
-    )
-}
-
-/// [`interference_volume`] of bodies whose bounds are known.
-fn interference_volume_within<K: GeometryKernel>(
     kernel: &K,
     (first, first_bounds): (&KernelBody, &BoundingBox),
     (second, second_bounds): (&KernelBody, &BoundingBox),
