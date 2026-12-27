@@ -1133,7 +1133,8 @@ ADR rather than silently broadening a UI task.
 | MCAD-P17-064 | Change the depth of a hole | An existing hole without a seat can change between a depth and through all | Complete: PR #240 |
 | MCAD-P17-065 | Edit the seat of a hole | The depth, diameter and angle of a counterbore or countersink can be edited in the feature tree | Complete: PR #241 |
 | MCAD-P17-066 | Change the count of a pattern | The number of copies of an existing row or ring can be changed in the feature tree, the Agent API and MCP | Complete: PR #242 |
-| MCAD-P17-067 | Edit revolve and draft angles | The angle of an existing revolve, planar draft or cylindrical draft can be edited in the feature tree | In review |
+| MCAD-P17-067 | Edit revolve and draft angles | The angle of an existing revolve, planar draft or cylindrical draft can be edited in the feature tree | Complete: PR #243 |
+| MCAD-P17-068 | Edit rib and helix sizes | The sizes of an existing rib, tapered rib or helical sweep can be edited in the feature tree | In review |
 | MCAD-P17-014 | Create admitted lofts through native controls | Explicit ordered source sections and existing compatible section/operation admission; independently checked section contacts/volume, reorder and invalid-section refusal | Complete: PR #199 |
 | MCAD-P17-015 | Create admitted sweeps through native controls | Explicit admitted profile/path/frame and existing backend representation; independent path/contact/dimension/volume evidence and unsupported path refusal | Complete: PR #201 |
 | MCAD-P17-016 | Create admitted shells through native controls | Body-owned face selection and explicit thickness with backend admission; independent wall/removal measurements and protected failure/history | Complete: PR #196 |

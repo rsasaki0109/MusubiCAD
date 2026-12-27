@@ -41,6 +41,12 @@ def main():
                 response=agent.call(f'opencad.history_{mode}_document',{'path':str(doc),'history':history});assert 'error' not in response,response
                 history=response['result']['history'];regenerate(binary,doc,expected);assert canonical_digest(doc)==source
             edited=digest(doc);badfile=root/'wrong.json';badfile.write_text(json.dumps(wrong));result=subprocess.run([str(binary),'patch',str(doc),str(badfile),'--no-verify'],capture_output=True,text=True,timeout=60);assert result.returncode!=0;assert digest(doc)==edited
+            # MCAD-P17-068: the feature editor offers the same sizes.
+            tree=mcp.tool('list_features',{'path':str(doc)});row=next(r for r in tree['rows'] if r['id']=='feature:rib')
+            assert [f['field'] for f in row['fields']]==['base_thickness','rib_height','draft_angle']
+            resize={'path':str(doc),'revision':tree['revision'],'edit':{'operation':'set_expression','id':'feature:rib','field':'base_thickness','expr':'6 mm'}}
+            mcp.tool('apply_feature_edit',{**resize,'edit':{**resize['edit'],'expr':'6 deg'}},error=True);assert digest(doc)==edited
+            mcp.tool('apply_feature_edit',{**resize,'history':history});regenerate(binary,doc,13944)
             report={'mcp_requests':mcp.count,'agent_requests':agent.count,'model_turns':0,'volume_before_mm3':13800,'volume_after_mm3':13224,'forced_verification':True,'readonly_preview_review':True,'typed_angle_thickness_preview':True,'suppression_preview':True,'failure_preserved_source':True,'canonical_undo_redo':True,'independent_eval_passed':True}
             if args.out:args.out.write_text(json.dumps(report,indent=2)+'\n')
             print(json.dumps(report))

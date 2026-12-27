@@ -29,6 +29,9 @@ reference, feature order and other parameters. Matching mass with a plain rib
 or altered geometry cannot pass. Typed expression fields are `base_thickness`,
 `rib_height` and `draft_angle`; `face_ref` edits the owned end.
 
+In the desktop app these sizes are in the row of the rib in the feature tree. With the
+height at 12 mm, a `base_thickness` of `6 mm` gives 13944 mm³.
+
 Actual stdio creates/previews/reviews/edits with native forced verification,
 read-only angle/thickness previews, wrong-end/range/unit refusal, CLI no-verify
 refusal and canonical Agent Undo/Redo. It makes zero model calls. End identity

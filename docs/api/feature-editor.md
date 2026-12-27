@@ -110,7 +110,9 @@ or network collaboration is introduced.
 - Editing: extrusion length, direction and extent; hole/standard-hole depth;
   counterbore and countersink `bore_depth`, `seat_diameter`, and `seat_depth` or
   `seat_included_angle` (an angle); `revolve_angle` of a revolve; `draft_angle` of a
-  planar or cylindrical draft; fillet
+  planar or cylindrical draft; `thickness_expr` and `length_expr` (height) of a rib;
+  `base_thickness`, `rib_height` and `draft_angle` of a tapered rib; `pitch_expr` and
+  `height_expr` of a helical sweep; fillet
   radius; chamfer distance; linear pattern spacing and the count of
   linear and circular patterns; shell thickness. Fields with
   stored numbers show an explicit mm or deg expression. Other definitions remain visible

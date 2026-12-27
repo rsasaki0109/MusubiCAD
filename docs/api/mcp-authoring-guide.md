@@ -8,6 +8,8 @@ MCAD-P17-032 `symmetric` (the length to each side). MCAD-P17-061 adds
 `set_extent`, which changes these on an existing extrusion. MCAD-P17-064 extends it to holes, between a
 depth and through all. MCAD-P17-066 adds `set_count` for the copies of a pattern.
 MCAD-P17-067 adds the fields `revolve_angle` and, for planar drafts, `draft_angle`.
+MCAD-P17-068 adds `pitch_expr` and `height_expr` for helical sweeps, and `thickness_expr`
+and `length_expr` for ribs.
 In a patch these are the extrude extents `through_all`, `reversed` and
 `symmetric` (with `length`), `reversed_through_all`, `through_all_both_sides`, and `two_sided` with `length`,
 `back_length` and optional `back_length_expr`.

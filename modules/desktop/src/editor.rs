@@ -262,6 +262,30 @@ fn editable_fields(definition: &FeatureDefinition) -> Vec<(&str, String)> {
             }
             return fields;
         }
+        FeatureDefinition::Rib(d) => {
+            let mut fields = vec![(
+                "thickness_expr",
+                millimetres(&d.thickness_expr, d.thickness.meters()),
+            )];
+            fields.extend(extent_field("length_expr", &d.length_expr, &d.extent));
+            return fields;
+        }
+        FeatureDefinition::TaperedRib(d) => {
+            return vec![
+                (
+                    "base_thickness",
+                    millimetres(&d.base_thickness_expr, d.base_thickness.meters()),
+                ),
+                ("rib_height", millimetres(&d.height_expr, d.height.meters())),
+                ("draft_angle", degrees(&d.angle_expr, d.angle.radians())),
+            ]
+        }
+        FeatureDefinition::HelixSweep(d) => {
+            return vec![
+                ("pitch_expr", millimetres(&d.pitch_expr, d.pitch_m)),
+                ("height_expr", millimetres(&d.height_expr, d.height_m)),
+            ]
+        }
         FeatureDefinition::Revolve(d) => {
             return vec![("revolve_angle", degrees(&d.angle_expr, d.angle_rad))]
         }
