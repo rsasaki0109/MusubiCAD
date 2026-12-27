@@ -80,7 +80,7 @@ runtime command or `.ocad` field is introduced by this ADR.
 | Function | Contract |
 |---|---|
 | `inspect_document(path)` | Open and summarize document metadata, graph counts, and semantic references |
-| `preview_document(path)` | Regenerate, tessellate, and render a deterministic offscreen PNG preview |
+| `preview_document(path)` | Regenerate, tessellate, and render a deterministic offscreen PNG preview; for an assembly, `warnings` names cuts that miss in its parts |
 | `regenerate_document(path)` | Read-only OCCT regeneration report and triangle count for a part document |
 | `inspect_document_regeneration(path)` | Read-only `RegenInspectionResult`: where a part stops regenerating, which features the failure blocks, and the body it was building on (MCAD-P6-006) |
 | `inspect_parameter_intent(path, id)` | `ParameterIntent`: what drives a parameter and which features an edit to it regenerates |
@@ -115,7 +115,7 @@ regeneration }`; the compatibility helper retains its `RegenReport` return.
 | Preview | `preview_document_cmd` | `screenshot` | — (CLI provides parity) |
 | Refresh | `inspect_document_cmd` + `preview_document_cmd` | `inspect`, `screenshot` | — (CLI provides parity) |
 | List parameters | `list_document_parameters_cmd` | `params [--json]` | `opencad.query_document` / document inspection |
-| Warnings (on Open/Refresh and after every edit) | `list_document_warnings_cmd` | `validate`; `regen` for the parts of an assembly | `opencad.validate`, `opencad.regen_document` (`warnings`) |
+| Warnings (on Open/Refresh and after every edit) | `list_document_warnings_cmd`; for the parts of an assembly `warnings` of `preview_document_cmd` | `validate`; `regen` for the parts of an assembly | `opencad.validate`, `opencad.regen_document` (`warnings`) |
 | Edit parameter | `set_document_parameter_cmd` | `patch` with `set_parameter` | `opencad.patch_apply_document` |
 | Undo document edit | `undo_document_cmd` | — | `opencad.history_undo_document` |
 | Redo document edit | `redo_document_cmd` | — | `opencad.history_redo_document` |

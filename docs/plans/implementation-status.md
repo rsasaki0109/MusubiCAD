@@ -11,8 +11,9 @@ are defined in the [canonical roadmap](roadmap.md).
 | Area | Status | Current evidence | Remaining work |
 |---|---|---|---|
 | README hero gallery (MCAD-P15-010) | Implemented; complete upon qualifying main merge | Ten new 600 × 400 looping native CLI GIFs (5,892,465 bytes combined), opening two-column gallery with source links and early Install navigation; reproducible generator and source/output hash, command, frame and timing manifest | Existing rendering/features only; no new CAD or host evidence and no maturity increment |
-| Copies mirrored at a face (MCAD-P17-056) | Implemented; complete upon qualifying main merge | `copy_removes_nothing` with the plane the pattern used | None known |
-| Cuts that miss in assemblies (MCAD-P17-055) | Complete: PR #231 | Warnings by instance in `regen`, verified patches, library reviews and the editor | The warnings panel regenerates the assembly once more |
+| No second regeneration for warnings (MCAD-P17-057) | Implemented; complete upon qualifying main merge | The preview of an assembly returns the warnings of its parts | Without a preview, an assembly shows none of them |
+| Copies mirrored at a face (MCAD-P17-056) | Complete: PR #232 | `copy_removes_nothing` with the plane the pattern used | None known |
+| Cuts that miss in assemblies (MCAD-P17-055) | Complete: PR #231 | Warnings by instance in `regen`, verified patches, library reviews and the editor | The second regeneration for the panel is removed in P17-057 |
 | Name copies that miss (MCAD-P17-054) | Complete: PR #230 | `copy_removes_nothing` for linear, circular and mirror cuts | Copies mirrored at a face are P17-056 |
 | Sizes in 3D do not overlap (MCAD-P17-053) | Complete: PR #229 | Screen-space placement in `modules/render/src/label_layout.rs` | Labels can cover lines; they may change place while the view turns |
 | Warn about cuts that miss (MCAD-P17-052) | Complete: PR #228 | `cut_removes_nothing` in verified patches, regeneration inspection and the editor | Patterns with some misses are P17-054, assemblies P17-055 |

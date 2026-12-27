@@ -82,6 +82,8 @@ pub struct ViewData {
     pub semantic_refs: Vec<TopoRef>,
     pub face_history: Vec<FaceDerivation>,
     pub parameter_ids: Vec<String>,
+    /// Findings of the parts of an assembly, such as cuts that miss their body.
+    pub warnings: Vec<opencad_core::ValidationMessage>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -97,6 +99,10 @@ pub struct DocumentPreview {
     pub sketch_count: usize,
     pub feature_count: usize,
     pub png_base64: String,
+    /// Findings of the parts of an assembly, from the same regeneration as the
+    /// picture (MCAD-P17-057). Those of a part are in its regeneration inspection.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<opencad_core::ValidationMessage>,
 }
 
 pub fn load_view_data(input: &str) -> Result<ViewData> {
@@ -145,6 +151,7 @@ pub fn load_view_data(input: &str) -> Result<ViewData> {
         semantic_refs,
         face_history: tessellated.face_history,
         parameter_ids,
+        warnings: Vec::new(),
     })
 }
 
@@ -162,10 +169,11 @@ fn load_assembly_view_data(input: &str, doc: OcadDocument, name: String) -> Resu
 
     #[cfg(feature = "occt")]
     {
-        let (scene, _) = load_assembly_scene_from_document(input, &doc)?;
+        let evidence = load_assembly_evidence_from_document(input, &doc)?;
+        let warnings = crate::library_insert::assembly_part_warnings(&evidence.report).messages();
         Ok(ViewData {
             selection_frame: None,
-            scene,
+            scene: evidence.scene,
             overlay: SketchOverlay::default(),
             name,
             feature_nodes: Vec::new(),
@@ -174,6 +182,7 @@ fn load_assembly_view_data(input: &str, doc: OcadDocument, name: String) -> Resu
             semantic_refs: Vec::new(),
             face_history: Vec::new(),
             parameter_ids,
+            warnings,
         })
     }
 
@@ -372,6 +381,7 @@ pub fn preview_document(path: &str) -> Result<DocumentPreview> {
             .count(),
         feature_count: data.feature_nodes.len(),
         png_base64,
+        warnings: data.warnings,
     })
 }
 
