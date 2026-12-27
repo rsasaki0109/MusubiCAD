@@ -147,6 +147,14 @@ def exercise(binary,root,case):
                 request=corner([{**item,'id':'con:pair'}])[1];result=mcp.tool('plan_sketch_edit',request,error=error)
                 assert error or result==agent.call('opencad.plan_sketch_edit',request)['result']
                 assert digest(part)==stable
+            path=part/'graph/sketches.json';drawn=path.read_text()
+            request=corner([{'operation':'arc','id':'ent:bow','center_x':'0 mm','center_y':'-40 mm','start_x':'10 mm','start_y':'-40 mm','end_direction_x':'0 mm','end_direction_y':'-20 mm','clockwise':False,'close_sector':False,'construction':True}])[1];mcp.tool('apply_sketch_edit',request)
+            for kind,size in [('radius','12 mm'),('diameter','24 mm')]:
+                request=corner([{'operation':kind,'id':'con:bow','target':'ent:bow','expr':size}])[1];result=mcp.tool('plan_sketch_edit',request)
+                assert result==agent.call('opencad.plan_sketch_edit',request)['result']
+                row=next(r for r in result['state']['sketches'] if r['source']['id']==create['sketch_id'])
+                assert abs(next(e for e in row['solved']['entities'] if e['id']=='ent:bow')['radius']-.012)<1e-9
+            path.write_text(drawn)
             form={'operation':'round_corner','id':'ent:round_1','corner':'ent:box_p1','radius':'4 mm'}
             before=digest(part)
             for bad in [{**form,'radius':'20 mm'},{**form,'corner':'ent:a'},{**form,'extra':1}]:

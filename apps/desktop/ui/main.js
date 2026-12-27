@@ -1526,7 +1526,7 @@ function renderSketchConstraintControls(row) {
   const kind=document.getElementById("constraint-kind").value,tangent=kind==="tangent",lines=LINE_PAIRS.includes(kind),radii=kind==="equal_radius",middle=["midpoint","point_on_line"].includes(kind),mirror=kind==="symmetric",pair=kind==="distance"||kind==="coincident"||tangent||lines||radii||middle||mirror,remove=kind==="remove_constraint";
   const targets=row?.constraint_targets;
   const curves=[...targets?.circles??[],...targets?.arcs??[]];
-  const ids=remove?[]:(tangent||lines?targets?.lines:radii?curves:pair?targets?.points:["radius","diameter"].includes(kind)?targets?.circles:targets?.lines)??[];
+  const ids=remove?[]:(tangent||lines?targets?.lines:radii?curves:pair?targets?.points:["radius","diameter"].includes(kind)?curves:targets?.lines)??[];
   const label=id=>{
     const entity=row.solved.entities.find(e=>e.id===id);
     return entity?.type==="point"?`${id} · (${(entity.x*1000).toFixed(3)}, ${(entity.y*1000).toFixed(3)}) mm`:id;
@@ -1579,7 +1579,7 @@ function selectSketchConstraintTarget(id,extend) {
     document.getElementById("constraint-target-b").value=first?id:"";
     drawSketch();return;
   }
-  if(targets.circles.includes(id)){if(kind.value!=="diameter")kind.value="radius";}
+  if(isCurve(id)){if(kind.value!=="diameter")kind.value="radius";}
   else if(targets.lines.includes(id)){if(!["horizontal","vertical"].includes(kind.value))kind.value="horizontal";}
   else if(targets.points.includes(id)){if(!["distance","coincident"].includes(kind.value))kind.value="distance";}
   else {clearSketchDraft();drawSketch();return;}

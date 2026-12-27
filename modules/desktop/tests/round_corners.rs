@@ -497,11 +497,8 @@ fn a_drawn_arc_turns_with_its_lines() {
         .unwrap();
         part.draw(json!([{"operation": "vertical", "id": "con:up", "line": "ent:up"}]))
             .unwrap();
-        let radius = json!({"operations": [{"type": "add_sketch_constraint", "sketch_id": part.sketch,
-            "constraint": {"type": "radius", "id": "con:r", "target": "ent:arc", "expr": "20 mm"}}]});
-        opencad_file::apply_patch_to_document(
-            &mut part.doc,
-            &serde_json::from_value(radius).unwrap(),
+        part.draw(
+            json!([{"operation": "radius", "id": "con:r", "target": "ent:arc", "expr": "20 mm"}]),
         )
         .unwrap();
         part.draw(json!([{"operation": "angle", "id": "con:lean", "a": "ent:up", "b": "ent:last", "expr": format!("{lean} deg")}]))
@@ -532,4 +529,47 @@ fn a_drawn_arc_turns_with_its_lines() {
     // With stored angles of a quarter turn only a right angle fits.
     assert!(bend(false, 90.).is_ok());
     assert!(bend(false, 60.).is_err());
+}
+
+/// Radius and diameter dimensions size an arc, also from a parameter.
+#[test]
+fn an_arc_takes_a_radius_or_diameter() {
+    for (operation, factor) in [("radius", 1.), ("diameter", 2.)] {
+        for follow in [false, true] {
+            let mut part = Part::new();
+            let entry = ParameterEntry::new("param:size", "size", format!("{} mm", 10. * factor));
+            part.doc.parameters.add_parameter(entry).unwrap();
+            let mut arc = json!({"operation": "arc", "id": "ent:arc", "center_x": "0 mm", "center_y": "0 mm", "start_x": "10 mm", "start_y": "0 mm",
+                "end_direction_x": "0 mm", "end_direction_y": "10 mm", "clockwise": false, "close_sector": true, "construction": false});
+            if follow {
+                arc["follow_ends"] = json!(true);
+            }
+            part.draw(json!([arc])).unwrap();
+            let size = json!({"operation": operation, "id": "con:size", "target": "ent:arc", "expr": "size"});
+            part.draw(json!([size])).unwrap();
+            // Stored angles already hold the directions of both sides.
+            if follow {
+                part.draw(json!([
+                    {"operation": "horizontal", "id": "con:h", "line": "ent:arc_start_ray"},
+                    {"operation": "vertical", "id": "con:v", "line": "ent:arc_end_ray"},
+                ]))
+                .unwrap();
+            }
+            for radius in [10., 25., 4.] {
+                part.set("size", &format!("{} mm", radius * factor));
+                near(part.area(), PI / 4. * radius * radius);
+            }
+            let before = part.doc.clone();
+            for expr in ["0 mm", "-3 mm", "5", "5 deg"] {
+                let wrong = json!({"operation": operation, "id": "con:wrong", "target": "ent:arc", "expr": expr});
+                assert!(part.draw(json!([wrong])).is_err(), "{expr}");
+            }
+            let other = json!({"operation": operation, "id": "con:wrong", "target": "ent:arc", "expr": "3 mm"});
+            assert!(part
+                .draw(json!([other]))
+                .unwrap_err()
+                .contains("contradictory"));
+            assert_eq!(part.doc.sketches, before.sketches);
+        }
+    }
 }
