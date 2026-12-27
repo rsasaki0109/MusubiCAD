@@ -105,14 +105,7 @@ impl Feature for LinearPatternFeatureExecutor {
                 spacing_m,
                 direction: normalize_direction(def.direction_m)?,
             },
-            |ctx, source, index, spacing_m, direction| {
-                let offset = [
-                    direction[0] * spacing_m * f64::from(index),
-                    direction[1] * spacing_m * f64::from(index),
-                    direction[2] * spacing_m * f64::from(index),
-                ];
-                ctx.kernel().translate_body(source, offset)
-            },
+            |ctx, source, index, _spacing_m, _direction| def.copy_at(ctx.kernel(), source, index),
         )
     }
 }
@@ -140,11 +133,7 @@ impl Feature for CircularPatternFeatureExecutor {
                 spacing_m: 0.0,
                 direction: axis_direction,
             },
-            |ctx, source, index, _spacing_m, _direction| {
-                let angle = TAU * f64::from(index) / f64::from(def.count);
-                ctx.kernel()
-                    .rotate_body(source, def.axis_origin_m, axis_direction, angle)
-            },
+            |ctx, source, index, _spacing_m, _direction| def.copy_at(ctx.kernel(), source, index),
         )
     }
 }
@@ -276,9 +265,35 @@ fn execute_pattern(
     }
 }
 
-use opencad_geometry::KernelBody;
+use opencad_geometry::{GeometryKernel, KernelBody};
+
+impl CircularPatternFeature {
+    /// Copy `index` of `source`; 0 is the original place.
+    pub(crate) fn copy_at(
+        &self,
+        kernel: &dyn GeometryKernel,
+        source: KernelBody,
+        index: u32,
+    ) -> Result<KernelBody> {
+        let axis = normalize_direction(self.axis_direction_m)?;
+        let angle = TAU * f64::from(index) / f64::from(self.count);
+        kernel.rotate_body(source, self.axis_origin_m, axis, angle)
+    }
+}
 
 impl LinearPatternFeature {
+    /// Copy `index` of `source`; 0 is the original place.
+    pub(crate) fn copy_at(
+        &self,
+        kernel: &dyn GeometryKernel,
+        source: KernelBody,
+        index: u32,
+    ) -> Result<KernelBody> {
+        let direction = normalize_direction(self.direction_m)?;
+        let distance = self.spacing.meters() * f64::from(index);
+        kernel.translate_body(source, direction.map(|d| d * distance))
+    }
+
     pub fn new(
         source_feature: impl Into<String>,
         direction_m: [f64; 3],
@@ -447,7 +462,7 @@ impl MirrorPatternFeature {
     }
 }
 
-fn normalize_direction(direction_m: [f64; 3]) -> Result<[f64; 3]> {
+pub(crate) fn normalize_direction(direction_m: [f64; 3]) -> Result<[f64; 3]> {
     let length = (direction_m[0] * direction_m[0]
         + direction_m[1] * direction_m[1]
         + direction_m[2] * direction_m[2])

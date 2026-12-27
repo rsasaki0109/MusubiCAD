@@ -241,7 +241,9 @@ a result rather than an error. It returns `RegenInspectionResult`:
 - `body_feature`, `volume_m3`, `mass_kg` (at `density_kg_per_m3`): the final
   body on success, or the body the failing feature was building on;
 - `warnings`: `cut_removes_nothing` for each active cut that leaves the volume of its
-  body unchanged, within a share of 1e-10. Absent when there are none.
+  body unchanged, within a share of 1e-10, and `copy_removes_nothing` for a cut pattern
+  of which some copies do not reach the body. A copy mirrored at a face is not checked.
+  Absent when there are none.
 
 Only part documents are accepted. The CLI equivalent is
 `musubicad intent <path> regen [--json]`, and the MCP tool is
@@ -700,7 +702,8 @@ Rules shared by every structural operation:
   of the cut or join.
 - **Cuts that miss.** A verified patch adds a `cut_removes_nothing` warning, targeting
   the feature ID, for a hole or other cut that no longer changes the volume of its body:
-  for example, a plate shrinks and leaves its hole outside. The patch is not rejected.
+  for example, a plate shrinks and leaves its hole outside. If only some copies of a cut
+  pattern miss, `copy_removes_nothing` names them; copy 1 is the original. The patch is not rejected.
   The warning is in `verification.warnings`, and for `opencad.patch_apply_document` in
   `warnings` too. Cuts that already missed before the patch are not repeated;
   `opencad.inspect_regeneration_document` lists all of them.

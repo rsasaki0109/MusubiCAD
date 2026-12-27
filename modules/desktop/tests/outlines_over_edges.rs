@@ -2,7 +2,9 @@
 //! feature is its own boolean operation (integration test: requires OCCT).
 use opencad_desktop::editor::verify_editor_document_native;
 use opencad_desktop::{inspect_ocad_regeneration, new_regeneration_warnings};
+use opencad_feature::FeatureDefinition;
 use opencad_file::OcadDocument;
+use opencad_geometry::ExtrudeOperation;
 use serde_json::{json, Value};
 use std::f64::consts::PI;
 
@@ -156,4 +158,74 @@ fn a_cut_that_misses_the_body_warns() {
             assert_eq!(warnings(&doc), []);
         }
     }
+}
+
+/// The plate with a cut pattern of a disc of 4 mm radius at `x`, 20 mm.
+fn punched(x: f64, mut pattern: Value) -> OcadDocument {
+    let mut doc = plate(circle(x, 20., 4.), "cut");
+    let tool = doc
+        .feature_nodes
+        .iter_mut()
+        .find(|n| n.id == "feature:tool");
+    let FeatureDefinition::Extrude(tool) = &mut tool.unwrap().definition else {
+        panic!("extrude");
+    };
+    (tool.operation, tool.target_feature) = (ExtrudeOperation::NewBody, None);
+    pattern["source_feature"] = json!("feature:tool");
+    pattern["target_feature"] = json!("feature:plate");
+    pattern["operation"] = json!("cut");
+    let patch = json!({"operations": [{"type": "add_feature", "position": {"at": "end"},
+        "node": {"id": "feature:row", "name": "Row", "definition": pattern}}]});
+    opencad_file::apply_patch_to_document(&mut doc, &serde_json::from_value(patch).unwrap())
+        .unwrap();
+    doc
+}
+
+/// MCAD-P17-054: some copies of a cut pattern miss the plate.
+#[test]
+fn copies_that_miss_the_body_are_named() {
+    let row = |pitch: f64, count: u32| {
+        json!({"type": "linear_pattern", "direction_m": [1., 0., 0.],
+            "spacing": {"value_si": pitch / 1000.}, "count": count})
+    };
+    let ring = json!({"type": "circular_pattern", "axis_origin_m": [0.03, 0.02, 0.],
+        "axis_direction_m": [0., 0., 1.], "count": 4});
+    let mirror = json!({"type": "mirror_pattern", "plane_origin_m": [0.06, 0., 0.],
+        "plane_normal_m": [2., 0., 0.]});
+    for (x, pattern, wanted) in [
+        (10., row(20., 3), None),
+        // The third hole crosses the edge, which is no miss.
+        (10., row(25., 3), None),
+        (
+            10.,
+            row(20., 4),
+            Some("copy 4 of pattern 'feature:row' removes nothing"),
+        ),
+        (
+            10.,
+            row(20., 5),
+            Some("copies 4, 5 of pattern 'feature:row' remove nothing"),
+        ),
+        // Copies that lie on each other all reach the plate.
+        (30., ring.clone(), None),
+        (55., ring, Some("copies 2, 4 of pattern")),
+        (57., mirror.clone(), None),
+        (50., mirror.clone(), Some("copy 2 of pattern")),
+        (70., mirror, Some("copy 1 of pattern")),
+    ] {
+        let doc = punched(x, pattern);
+        let found = inspect_ocad_regeneration(&doc).unwrap().warnings;
+        assert_eq!(found.len(), usize::from(wanted.is_some()), "{found:?}");
+        if let Some(wanted) = wanted {
+            assert_eq!(found[0].code, "copy_removes_nothing");
+            assert_eq!(found[0].target_id.as_deref(), Some("feature:row"));
+            assert!(found[0].message.starts_with(wanted), "{found:?}");
+        }
+    }
+    // One warning, not two, if the whole pattern misses.
+    let found = inspect_ocad_regeneration(&punched(100., row(20., 2)))
+        .unwrap()
+        .warnings;
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].code, "cut_removes_nothing");
 }
