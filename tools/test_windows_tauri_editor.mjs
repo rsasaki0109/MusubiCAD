@@ -14,6 +14,7 @@ import {checkSelectedOffsets} from './selected_offset_ui_checks.mjs';
 import {checkNativeHoles} from './native_hole_ui_checks.mjs';
 import {checkNativeRevolves} from './native_revolve_ui_checks.mjs';
 import {checkNativeEdges} from './native_edge_ui_checks.mjs';
+import {checkVersionCompare} from './version_compare_ui_checks.mjs';
 import {checkNativeShell} from './native_shell_ui_checks.mjs';
 import {checkNativePattern} from './native_pattern_ui_checks.mjs';
 import {checkNativeLoft} from './native_loft_ui_checks.mjs';
@@ -151,6 +152,7 @@ try {
   results.push(...await checkNativeExtrude({evaluate,until,source,logicalSource,partPath}));
   results.push(...await checkSharedPoints({evaluate,until,source,logicalSource,partPath}));
   results.push(...await checkLibraryPanel({evaluate,until,partPath}));
+  results.push(...await checkVersionCompare({evaluate,until,partPath}));
   results.push(...await checkNewPart({evaluate,until,partPath}));
   console.log(JSON.stringify({actual_windows_tauri_webview2_forms:'passed',webview_url:pages[0].url,results}, null, 2));
 } finally { socket.close(); }

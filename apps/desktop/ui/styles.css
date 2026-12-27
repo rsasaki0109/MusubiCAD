@@ -205,6 +205,82 @@ button:disabled:hover {
   font-size: 0.8rem;
 }
 
+#version-compare {
+  display: grid;
+  gap: 0.5rem;
+}
+
+#version-compare h2,
+#version-compare p,
+#version-compare ul {
+  margin: 0;
+}
+
+#version-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+#version-form label {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+#version-select {
+  width: 100%;
+}
+
+#version-result:not([hidden]) {
+  display: grid;
+  gap: 0.5rem;
+}
+
+#version-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+#version-views button[aria-pressed="true"] {
+  border-color: #7aa7ff;
+}
+
+#version-picture {
+  width: 100%;
+  border: 1px solid #2a3344;
+  border-radius: 8px;
+}
+
+#version-close {
+  justify-self: start;
+}
+
+.version-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+}
+
+.version-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  margin-right: 0.4em;
+  border-radius: 2px;
+  background: #a8b3c2;
+}
+
+.version-legend .added::before {
+  background: #21b35e;
+}
+
+.version-legend .removed::before {
+  background: #e6383d;
+}
+
 .status {
   margin: 0;
   color: #9aa8bd;

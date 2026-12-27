@@ -47,6 +47,7 @@ on:
       - tools/shared_point_ui_checks.mjs
       - tools/new_part_ui_checks.mjs
       - tools/library_panel_ui_checks.mjs
+      - tools/version_compare_ui_checks.mjs
   push:
     branches: [main]
     tags:

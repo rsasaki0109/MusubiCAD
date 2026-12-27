@@ -9,10 +9,10 @@
 
 use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
 
 use opencad_ai::SemanticConflict;
 use opencad_core::{OpenCadError, Result};
+use opencad_desktop::git_versions::{document_files_at, git, git_line};
 use opencad_file::expanded_dir::{parse_document_files, serialize_document_files};
 use opencad_file::OcadDocument;
 use serde_json::Value;
@@ -28,28 +28,6 @@ pub enum DriverOutcome {
     Conflict(String),
 }
 
-fn git(repo: &Path, args: &[&str]) -> Result<Vec<u8>> {
-    let output = Command::new("git")
-        .current_dir(repo)
-        .args(args)
-        .output()
-        .map_err(|error| OpenCadError::Other(format!("failed to run git: {error}")))?;
-    if !output.status.success() {
-        return Err(OpenCadError::Other(format!(
-            "git {} failed: {}",
-            args.join(" "),
-            String::from_utf8_lossy(&output.stderr).trim()
-        )));
-    }
-    Ok(output.stdout)
-}
-
-fn git_line(repo: &Path, args: &[&str]) -> Result<String> {
-    Ok(String::from_utf8_lossy(&git(repo, args)?)
-        .trim()
-        .to_string())
-}
-
 /// Split a repository-relative path into its `*.ocad.d` document directory
 /// and the file path inside it (both with `/` separators).
 pub fn split_document_path(path: &str) -> Option<(String, String)> {
@@ -63,41 +41,6 @@ pub fn split_document_path(path: &str) -> Option<(String, String)> {
     let index = parts.iter().rposition(|part| part.ends_with(".ocad.d"))?;
     let (document, file) = parts.split_at(index + 1);
     (!file.is_empty()).then(|| (document.join("/"), file.join("/")))
-}
-
-/// Read every file of `document` at `revision` into a map keyed by the path
-/// inside the document.
-fn document_files_at(
-    repo: &Path,
-    revision: &str,
-    document: &str,
-) -> Result<BTreeMap<String, Vec<u8>>> {
-    let listing = git(
-        repo,
-        &[
-            "ls-tree",
-            "-r",
-            "-z",
-            "--name-only",
-            revision,
-            "--",
-            document,
-        ],
-    )?;
-    let prefix = format!("{document}/");
-    let mut files = BTreeMap::new();
-    for path in listing
-        .split(|byte| *byte == 0)
-        .filter(|path| !path.is_empty())
-    {
-        let path = String::from_utf8_lossy(path).to_string();
-        let Some(relative) = path.strip_prefix(&prefix) else {
-            continue;
-        };
-        let bytes = git(repo, &["show", &format!("{revision}:{path}")])?;
-        files.insert(relative.to_string(), bytes);
-    }
-    Ok(files)
 }
 
 /// Parsed JSON of a file, or `Null` when absent/empty, for semantic comparison.

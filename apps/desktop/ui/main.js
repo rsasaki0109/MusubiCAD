@@ -713,6 +713,7 @@ async function loadDocument(path, options = {}) {
   planeControls.render(null);
   sweepControls.render(null);
   libraryControls.render(null);
+  versionControls.render(null);
   renderWarnings([]);
   cancelFeatureReview();
   clearSketchDraft();
@@ -724,7 +725,7 @@ async function loadDocument(path, options = {}) {
 
   // A document that no longer regenerates has no preview, but its info,
   // parameters, and regeneration inspection still load so it can be repaired.
-  const [inspectResult, previewResult, regenerationResult, parametersResult, featuresResult, sketchesResult, sketchCreationResult, formsResult, planesResult, librariesResult, warningsResult] =
+  const [inspectResult, previewResult, regenerationResult, parametersResult, featuresResult, sketchesResult, sketchCreationResult, formsResult, planesResult, librariesResult, warningsResult, versionsResult] =
     await Promise.allSettled([
       invoke("inspect_document_cmd", { path }),
       invoke("preview_document_cmd", { path }),
@@ -739,6 +740,7 @@ async function loadDocument(path, options = {}) {
       invoke("inspect_plane_creation_cmd", { path }),
       invoke("inspect_libraries_cmd", { path }),
       invoke("list_document_warnings_cmd", { path }),
+      invoke("list_document_versions_cmd", { path }),
     ]);
   if (loadSequence !== documentLoadSequence || currentPath !== path) return;
   renderSketchEditor(sketchesResult.status === "fulfilled" ? sketchesResult.value : null);
@@ -760,6 +762,7 @@ async function loadDocument(path, options = {}) {
   sweepControls.render(form(forms.sweep));
   renderSketchCreation(sketchCreationResult.status === "fulfilled" && sketchCreationResult.value.document_id === inspect.id ? sketchCreationResult.value : null);
   // Part and drawing documents are refused by the backend, which hides the panel.
+  versionControls.render(versionsResult.status === "fulfilled" ? versionsResult.value : null);
   libraryControls.render(librariesResult.status === "fulfilled" ? librariesResult.value : null, path, loadSequence);
 
   renderInfo(docInfo, [
@@ -1198,6 +1201,11 @@ const chamferControls = createEdgeControls({
   clearOtherDrafts: () => { cancelFeatureReview(); clearSketchDraft(); drawSketch(); },
   acceptHistory: acceptDocumentHistory, reload: loadDocument,
   setBusy: value => { documentMutationBusy = value; }, setStatus,
+});
+
+const versionControls = createVersionControls({
+  compare: args => invoke("compare_document_version_cmd", args),
+  context: () => ({path: currentPath, loadSequence: documentLoadSequence, busy: documentMutationBusy}), setStatus,
 });
 
 const shellControls = createShellControls({

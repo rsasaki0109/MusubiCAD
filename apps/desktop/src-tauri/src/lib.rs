@@ -85,6 +85,21 @@ fn apply_library_override_cmd(
 }
 
 #[tauri::command]
+fn list_document_versions_cmd(
+    path: String,
+) -> Result<opencad_desktop::git_versions::DocumentVersions, String> {
+    opencad_desktop::git_versions::list_document_versions(&path).map_err(map_error)
+}
+
+#[tauri::command]
+fn compare_document_version_cmd(
+    path: String,
+    revision: String,
+) -> Result<opencad_desktop::version_compare::VersionComparison, String> {
+    opencad_desktop::version_compare::compare_document_version(&path, &revision).map_err(map_error)
+}
+
+#[tauri::command]
 fn inspect_creation_forms_cmd(
     path: String,
 ) -> Result<opencad_desktop::creation_forms::CreationForms, String> {
@@ -643,6 +658,8 @@ fn run_gui() {
             apply_feature_edit_cmd,
             inspect_sketches_cmd,
             inspect_sketch_curve_edit_cmd,
+            list_document_versions_cmd,
+            compare_document_version_cmd,
             inspect_creation_forms_cmd,
             inspect_hole_creation_cmd,
             plan_hole_create_cmd,

@@ -1,5 +1,11 @@
 # Desktop editing ownership
 
+P17-072 / [ADR-152](../adr/ADR-152-compare-with-a-version-in-git.md) compares a part
+with a version in Git. `opencad_desktop::git_versions` reads commits and documents
+from Git, `material_diff` owns the exact comparison and `version_compare` its pictures
+and words; the CLI uses the first two. `version-controls.js` holds only the chosen
+version and view.
+
 P19-005 / [ADR-114](../adr/ADR-114-desktop-part-library-panel.md) adds the
 Libraries panel for assemblies. `library-controls.js` holds only disposable
 form, search and review state. `opencad_desktop::libraries`,

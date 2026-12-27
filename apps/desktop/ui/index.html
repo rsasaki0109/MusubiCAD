@@ -46,6 +46,27 @@
         <p id="pick-hint" class="pick-hint">
           Click the preview or 3D viewport to inspect faces and sketch lines.
         </p>
+        <section id="version-compare">
+          <h2>Compare with a saved version</h2>
+          <p id="version-info"></p>
+          <form id="version-form">
+            <label>Version in Git <select id="version-select"></select></label>
+            <button id="version-compare-btn" type="submit" disabled>Compare</button>
+          </form>
+          <div id="version-result" hidden>
+            <p id="version-title"></p>
+            <div id="version-views" role="group" aria-label="View direction"></div>
+            <label><input id="version-only" type="checkbox" /> Only the changes</label>
+            <img id="version-picture" alt="" />
+            <p class="version-legend">
+              <span id="version-added" class="added"></span>
+              <span id="version-removed" class="removed"></span>
+              <span id="version-unchanged" class="unchanged"></span>
+            </p>
+            <ul id="version-changes"></ul>
+            <button id="version-close" type="button">Close comparison</button>
+          </div>
+        </section>
         <section id="sketch-editor">
           <h2>Sketch editor</h2>
           <form id="plane-form">
@@ -377,6 +398,7 @@
     <script src="plane-controls.js"></script>
     <script src="sweep-controls.js"></script>
     <script src="library-controls.js"></script>
+    <script src="version-controls.js"></script>
     <script src="main.js"></script>
   </body>
 </html>

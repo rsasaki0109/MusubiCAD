@@ -43,8 +43,16 @@ pub fn write_ocad_zip(path: impl AsRef<Path>, doc: &OcadDocument) -> Result<()> 
 /// Read a `.ocad` zip archive.
 pub fn read_ocad_zip(path: impl AsRef<Path>) -> Result<OcadDocument> {
     let path = path.as_ref();
-    let file = File::open(path).map_err(io_error)?;
-    let mut archive = ZipArchive::new(file).map_err(zip_error)?;
+    read_archive(File::open(path).map_err(io_error)?)
+}
+
+/// As [`read_ocad_zip`], from the bytes of the archive.
+pub fn read_ocad_zip_bytes(bytes: &[u8]) -> Result<OcadDocument> {
+    read_archive(std::io::Cursor::new(bytes))
+}
+
+fn read_archive(source: impl Read + std::io::Seek) -> Result<OcadDocument> {
+    let mut archive = ZipArchive::new(source).map_err(zip_error)?;
     let mut files = BTreeMap::new();
 
     for i in 0..archive.len() {

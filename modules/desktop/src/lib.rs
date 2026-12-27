@@ -8,6 +8,7 @@ pub mod export;
 mod extrude_combination;
 pub mod fillet_creation;
 pub mod fixture;
+pub mod git_versions;
 pub mod hole_creation;
 pub mod inspect;
 pub mod intent;
@@ -16,6 +17,7 @@ pub mod library_insert;
 pub mod library_override;
 pub mod loft_creation;
 mod loft_shape;
+pub mod material_diff;
 pub mod new_document;
 pub mod parameters;
 pub mod patch;
@@ -34,6 +36,7 @@ pub mod shell_creation;
 pub mod smoke;
 pub mod sweep_creation;
 pub mod template;
+pub mod version_compare;
 pub mod viewport;
 
 pub use editor::{

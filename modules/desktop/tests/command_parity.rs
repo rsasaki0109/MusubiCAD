@@ -54,6 +54,16 @@ fn every_ui_model_command_has_a_tauri_handler_and_cli_or_agent_route() {
             "opencad.apply_library_override",
         ),
         (
+            "list_document_versions_cmd",
+            "list_document_versions_cmd",
+            "opencad.list_document_versions",
+        ),
+        (
+            "compare_document_version_cmd",
+            "compare_document_version_cmd",
+            "opencad.compare_document_version",
+        ),
+        (
             "inspect_creation_forms_cmd",
             "inspect_creation_forms_cmd",
             "opencad.inspect_creation_forms",

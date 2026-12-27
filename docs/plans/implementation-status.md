@@ -11,7 +11,8 @@ are defined in the [canonical roadmap](roadmap.md).
 | Area | Status | Current evidence | Remaining work |
 |---|---|---|---|
 | README hero gallery (MCAD-P15-010) | Implemented; complete upon qualifying main merge | Ten new 600 × 400 looping native CLI GIFs (5,892,465 bytes combined), opening two-column gallery with source links and early Install navigation; reproducible generator and source/output hash, command, frame and timing manifest | Existing rendering/features only; no new CAD or host evidence and no maturity increment |
-| Do not try chamfers beside split flat faces (MCAD-P17-071) | Implemented; complete upon qualifying main merge | Ten example parts that never loaded answer in 0.2 s; 84 others unchanged; ADR-151 | Such a chamfer written directly in a patch or file can still run without end |
+| Compare with a version in Git in the app (MCAD-P17-072) | Implemented; complete upon qualifying main merge | Volumes against exact values for `.ocad` and `.ocad.d`; UI checks; ADR-152 | Parts only; renamed files start a new list; views cannot be turned |
+| Do not try chamfers beside split flat faces (MCAD-P17-071) | Complete: PR #247 | Ten example parts that never loaded answer in 0.2 s; 84 others unchanged; ADR-151 | Such a chamfer written directly in a patch or file can still run without end |
 | Fill the creation forms from one build (MCAD-P17-070) | Complete: PR #246 | Forms of 84 example documents identical to the separate requests; ADR-150 | Preview, warnings and offset plane form still build the part |
 | Build an edited part once (MCAD-P17-069) | Complete: PR #245 | Kernel calls counted; plans of 411 edits identical to the previous build; ADR-149 | Creation forms still rebuild the part after each edit |
 | Edit rib and helix sizes (MCAD-P17-068) | Complete: PR #244 | Volumes of ribs, tapered ribs and coils after each change; wrong units and sizes refused | These features still have no creation form in the app |
