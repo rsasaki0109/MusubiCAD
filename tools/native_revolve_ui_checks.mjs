@@ -50,6 +50,20 @@ export async function checkNativeRevolves({evaluate,until,source,logicalSource,p
   assert.equal(created.type,'revolve');assert.equal(created.axis_feature,'feature:revolve_axis');assert.equal(created.angle_expr,'turn_angle');assert.equal(created.operation,'new_body');
   checks.push('native Create appends one revolve with live datum-axis and angle sources and supports canonical Undo/Redo');
 
+  // The made revolve goes from a quarter turn to 120 deg: 2000*pi mm3.
+  await history('redo');const quarter=logicalSource();
+  const angle=`document.querySelector('[data-feature-id="feature:revolve_1"] [data-field="revolve_angle"]')`;
+  const setAngle=value=>evaluate(`(()=>{const e=${angle};e.value=${JSON.stringify(value)};e.dispatchEvent(new Event("input",{bubbles:true}));e.closest('label').nextElementSibling.click();})()`);
+  assert.equal(await evaluate(`${angle}.value`),'turn_angle');assert.match(await evaluate(`${angle}.closest('label').textContent`),/deg, rad, or angle parameter names/);
+  await setAngle('120 deg');await until('!featureBusy && !document.getElementById("feature-review").hidden','Angle review');assert.deepEqual(logicalSource(),quarter);
+  assert.match(await text('feature-effect'),/revolve_angle = 120 deg\. Result: 6283\.185 mm³/);
+  await evaluate('setStatus("applying");document.getElementById("feature-apply").click()');
+  await until('!featureBusy && !documentMutationBusy && document.getElementById("status").textContent==="Applied verified feature edit."','Angle apply');
+  assert.equal(feature().definition.angle_expr,'120 deg');
+  for(const wrong of ['120 mm','361 deg']){const before=logicalSource();await evaluate('setStatus("ready")');await setAngle(wrong);await until('!featureBusy && document.getElementById("status").textContent.startsWith("Edit refused:")','Angle refusal');assert.deepEqual(logicalSource(),before);}
+  await history('undo');assert.deepEqual(logicalSource(),quarter);await history('undo');assert.deepEqual(logicalSource(),initial);
+  checks.push('a made revolve changes its angle in the feature tree, refuses wrong units and more than a turn, and Undo restores it');
+
   await choose(down,'360 deg');await review();
   // Radii 15/25 mm, height 20 mm, full turn: 8000*pi mm3.
   assert.match(await text('revolve-effect'),/full turn about Global -Y/);assert.match(await text('revolve-effect'),/25132\.741229 mm³/);

@@ -17,6 +17,9 @@ current revision with `inspect_revolve_creation` first.
 | Datum axis | 360 deg | 10 / 20 | 6000π = 18849.556 |
 | Global ±Y | 360 deg | 15 / 25 | 8000π = 25132.741 |
 
+To change a made revolve, edit `revolve_angle` in its row of the feature tree. About the
+datum axis, `120 deg` gives 2000π = 6283.185 mm³.
+
 ```sh
 python tools/test_native_revolve_mcp.py --musubicad target/debug/musubicad
 ```

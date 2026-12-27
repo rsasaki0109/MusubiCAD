@@ -527,3 +527,118 @@ fn packed_and_expanded_files_review_read_only_and_undo_exactly() {
         );
     }
 }
+
+fn set_angle(
+    doc: &mut OcadDocument,
+    (id, field): (&str, &str),
+    expr: &str,
+) -> opencad_core::Result<FeatureEditResult> {
+    let revision = feature_tree(doc).unwrap().revision;
+    let edit = FeatureEdit::SetExpression {
+        id: id.into(),
+        field: field.into(),
+        expr: expr.into(),
+    };
+    let history = &mut DocumentHistory::default();
+    apply_feature_edit_with_kernel(doc, &revision, edit, history, &OcctGeometryKernel::new())
+}
+
+fn offered(doc: &OcadDocument, (id, field): (&str, &str)) -> String {
+    let tree = feature_tree(doc).unwrap();
+    let row = tree.rows.into_iter().find(|r| r.id == id).unwrap();
+    let field = row.fields.into_iter().find(|f| f.field == field).unwrap();
+    assert!(field.unit_hint.contains("deg"));
+    field.expr
+}
+
+fn example(name: &str) -> OcadDocument {
+    let root = env!("CARGO_MANIFEST_DIR");
+    opencad_file::read_ocad(format!("{root}/../../examples/{name}.ocad.d")).unwrap()
+}
+
+#[test]
+fn a_made_revolve_can_change_its_angle() {
+    let kernel = OcctGeometryKernel::new();
+    let angle = ("feature:revolve_1", "revolve_angle");
+    let mut doc = fixture();
+    let create = intent(&doc);
+    let history = &mut DocumentHistory::default();
+    apply_revolve_create_with_kernel(&mut doc, &create, history, &kernel).unwrap();
+    assert_eq!(offered(&doc, angle), "turn_angle");
+    for (expr, degrees) in [
+        ("120 deg", 120_f64),
+        ("turn_angle * 3", 270.),
+        ("1 rad", 1_f64.to_degrees()),
+        ("360 deg", 360.),
+        ("turn_angle", 90.),
+    ] {
+        set_angle(&mut doc, angle, expr).unwrap();
+        assert_eq!(offered(&doc, angle), expr);
+        let sector = Sector {
+            a: 10.,
+            b: 20.,
+            h: 20.,
+            t: degrees.to_radians(),
+            origin: [5., -7., 0.],
+            x: [1., 0., 0.],
+            z: [0., 1., 0.],
+        };
+        measure(&doc, &kernel, &sector);
+    }
+    assert!(
+        set_angle(&mut doc, angle, "turn_angle")
+            .unwrap()
+            .evidence
+            .no_op
+    );
+    let state = document_design_state(&doc);
+    for expr in [
+        "90", "90 mm", "axis_u", "0 deg", "-90 deg", "361 deg", "missing", "",
+    ] {
+        assert!(set_angle(&mut doc, angle, expr).is_err(), "{expr}");
+    }
+    let wrong = ("feature:revolve_1", "draft_angle");
+    assert!(set_angle(&mut doc, wrong, "90 deg").is_err());
+    assert_eq!(document_design_state(&doc), state);
+
+    // A stored angle without an expression is offered in degrees.
+    let node = doc.feature_nodes.iter_mut().find(|n| n.id == angle.0);
+    let FeatureDefinition::Revolve(def) = &mut node.unwrap().definition else {
+        panic!("revolve");
+    };
+    (def.angle_rad, def.angle_expr) = (2. * PI, None);
+    assert_eq!(offered(&doc, angle), "360 deg");
+}
+
+#[test]
+fn a_made_draft_can_change_its_angle() {
+    let volume = |result: opencad_core::Result<FeatureEditResult>| {
+        result.unwrap().evidence.volume_m3.unwrap() * 1e9
+    };
+    let angle = ("feature:draft", "draft_angle");
+    // One 10 x 4 mm side of a 20 x 10 x 4 mm plate leans in, or out if negative.
+    let mut plate = example("draft_plate");
+    assert_eq!(offered(&plate, angle), "draft_angle");
+    // A 30 mm long cylinder of radius 20 mm, its neutral plane in the middle.
+    let mut cylinder = example("cylindrical_draft");
+    assert_eq!(offered(&cylinder, angle), "draft_angle_rad");
+    for degrees in [12_f64, -8., 3.] {
+        let (expr, slope) = (format!("{degrees} deg"), degrees.to_radians().tan());
+        let actual = volume(set_angle(&mut plate, angle, &expr));
+        assert!((actual - (800. - 80. * slope)).abs() < 1e-4, "{actual}");
+        let (a, b) = (20. + 15. * slope, 20. - 15. * slope);
+        let actual = volume(set_angle(&mut cylinder, angle, &expr));
+        let wanted = 10. * PI * (a * a + a * b + b * b);
+        assert!(
+            (actual - wanted).abs() < 1e-3,
+            "{actual} instead of {wanted}"
+        );
+    }
+    for doc in [&mut plate, &mut cylinder] {
+        let state = document_design_state(doc);
+        for expr in ["5", "5 mm", "0 deg", "46 deg", "-46 deg", "missing"] {
+            assert!(set_angle(doc, angle, expr).is_err(), "{expr}");
+        }
+        assert_eq!(document_design_state(doc), state);
+    }
+}

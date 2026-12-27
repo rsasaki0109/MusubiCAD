@@ -178,8 +178,13 @@ fn part(doc: &OcadDocument) -> Result<()> {
     Ok(())
 }
 
+fn degrees(expr: &Option<String>, radians: f64) -> String {
+    expr.clone()
+        .unwrap_or_else(|| format!("{} deg", radians.to_degrees()))
+}
+
 /// Fields of a feature that hold an angle.
-const ANGLE_FIELDS: [&str; 1] = ["seat_included_angle"];
+const ANGLE_FIELDS: [&str; 3] = ["seat_included_angle", "draft_angle", "revolve_angle"];
 
 fn editable_fields(definition: &FeatureDefinition) -> Vec<(&str, String)> {
     let millimetres = |expr: &Option<String>, value: f64| {
@@ -251,13 +256,20 @@ fn editable_fields(definition: &FeatureDefinition) -> Vec<(&str, String)> {
                     ),
                     (
                         "seat_included_angle",
-                        included_angle_expr
-                            .clone()
-                            .unwrap_or_else(|| format!("{} deg", included_angle.degrees())),
+                        degrees(included_angle_expr, included_angle.radians()),
                     ),
                 ]),
             }
             return fields;
+        }
+        FeatureDefinition::Revolve(d) => {
+            return vec![("revolve_angle", degrees(&d.angle_expr, d.angle_rad))]
+        }
+        FeatureDefinition::Draft(d) => {
+            return vec![("draft_angle", degrees(&d.angle_expr, d.angle.radians()))]
+        }
+        FeatureDefinition::CylindricalDraft(d) => {
+            return vec![("draft_angle", degrees(&d.angle_expr, d.angle.radians()))]
         }
         FeatureDefinition::Fillet(d) => ("radius_expr", &d.radius_expr, d.radius.meters()),
         FeatureDefinition::Chamfer(d) => ("distance_expr", &d.distance_expr, d.distance.meters()),
@@ -438,11 +450,7 @@ fn admitted_angle(doc: &OcadDocument, expr: &str) -> Result<f64> {
         ));
     }
     let scope = evaluate_param_graph_strict(&doc.parameters)?;
-    let value = opencad_graph::eval_angle_expr_strict(expr, &scope)?;
-    if value <= 0.0 {
-        return Err(OpenCadError::validation("feature angle must be positive"));
-    }
-    Ok(value)
+    opencad_graph::eval_angle_expr_strict(expr, &scope)
 }
 
 /// The extent a form describes. Only a cut can run through all.

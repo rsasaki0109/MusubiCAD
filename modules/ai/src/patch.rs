@@ -38,6 +38,7 @@ pub enum FeatureExprField {
     SeatDepth,
     SeatIncludedAngle,
     DraftAngle,
+    RevolveAngle,
     BaseThickness,
     RibHeight,
 }
@@ -87,6 +88,7 @@ impl FeatureExprField {
             Self::SeatDepth => "seat_depth",
             Self::SeatIncludedAngle => "seat_included_angle",
             Self::DraftAngle => "draft_angle",
+            Self::RevolveAngle => "revolve_angle",
             Self::BaseThickness => "base_thickness",
             Self::RibHeight => "rib_height",
         }
@@ -106,10 +108,11 @@ impl FeatureExprField {
             "seat_depth" => Ok(Self::SeatDepth),
             "seat_included_angle" => Ok(Self::SeatIncludedAngle),
             "draft_angle" => Ok(Self::DraftAngle),
+            "revolve_angle" => Ok(Self::RevolveAngle),
             "base_thickness" => Ok(Self::BaseThickness),
             "rib_height" => Ok(Self::RibHeight),
             _ => Err(OpenCadError::validation(format!(
-                "unsupported feature field '{field}'; expected 'length_expr', 'back_length_expr', 'depth_expr', 'radius_expr', 'distance_expr', 'spacing_expr', 'thickness_expr', 'bore_depth', 'seat_diameter', 'seat_depth', 'seat_included_angle', 'draft_angle', 'base_thickness', or 'rib_height'"
+                "unsupported feature field '{field}'; expected 'length_expr', 'back_length_expr', 'depth_expr', 'radius_expr', 'distance_expr', 'spacing_expr', 'thickness_expr', 'bore_depth', 'seat_diameter', 'seat_depth', 'seat_included_angle', 'draft_angle', 'revolve_angle', 'base_thickness', or 'rib_height'"
             ))),
         }
     }
@@ -1498,6 +1501,14 @@ fn apply_feature_expr(node: &mut FeatureNode, field: FeatureExprField, expr: &st
         }
         (FeatureDefinition::TaperedRib(def), FeatureExprField::RibHeight) => {
             def.height_expr = Some(expr.to_string());
+            Ok(())
+        }
+        (FeatureDefinition::Revolve(def), FeatureExprField::RevolveAngle) => {
+            def.angle_expr = Some(expr.to_string());
+            Ok(())
+        }
+        (FeatureDefinition::Draft(def), FeatureExprField::DraftAngle) => {
+            def.angle_expr = Some(expr.to_string());
             Ok(())
         }
         (FeatureDefinition::CylindricalDraft(def), FeatureExprField::DraftAngle) => {

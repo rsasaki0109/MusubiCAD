@@ -431,6 +431,8 @@ see [Drawing API](drawing.md#semantic-edge-dimensions-mcad-p10-003).
 | `distance_expr` | `chamfer` | `distance` |
 | `spacing_expr` | `linear_pattern` | `spacing` |
 | `thickness_expr` | `shell` | `thickness` |
+| `revolve_angle` | `revolve` | `angle_rad` |
+| `draft_angle` | `draft`, `cylindrical_draft`, `tapered_rib` | `angle` |
 
 ### `set_feature_ref` fields
 
