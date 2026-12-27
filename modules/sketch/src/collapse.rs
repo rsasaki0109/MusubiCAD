@@ -114,7 +114,7 @@ fn parts(sketch: &Sketch) -> Result<Vec<Part>> {
     Ok(found)
 }
 
-fn position(sketch: &Sketch, id: &str) -> Option<[f64; 2]> {
+pub(crate) fn position(sketch: &Sketch, id: &str) -> Option<[f64; 2]> {
     match sketch.find_entity(id) {
         Some(SketchEntity::Point(point)) => match (&point.x, &point.y) {
             (Coord::Literal(x), Coord::Literal(y)) => Some([*x, *y]),

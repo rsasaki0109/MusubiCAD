@@ -1,4 +1,4 @@
-//! ADR-134 and ADR-140: nothing is built on a sketch without a solution or a usable shape (integration test: requires OCCT).
+//! ADR-134, ADR-140 and ADR-141: nothing is built on a sketch without a solution or a usable shape (integration test: requires OCCT).
 use opencad_core::{DocumentId, DocumentMetadata};
 use opencad_desktop::{
     apply_patch_and_regenerate,
@@ -257,4 +257,113 @@ fn a_foil_is_thin_but_not_flat() {
     extrude(&mut doc, &sketch, &owner);
     let volume = volume_mm3(&doc).unwrap();
     assert!((volume - 0.4).abs() < 1e-3, "{volume}");
+}
+
+/// ADR-141: a block of 40 mm by 30 mm with a slot from the top, `side` deep.
+#[test]
+fn a_slot_deeper_than_its_block_is_refused() {
+    let kernel = OcctGeometryKernel::new();
+    let id = DocumentId::new("doc:triangle").unwrap();
+    let mut doc = OcadDocument::new(DocumentMetadata::new(id, "Block"));
+    let entry = ParameterEntry::new("param:side", "side", "20 mm");
+    doc.parameters.add_parameter(entry).unwrap();
+    let state = sketch_creation_state_with_kernel(&doc, &kernel).unwrap();
+    let create = SketchCreate {
+        document_id: state.document_id,
+        revision: state.revision,
+        sketch_id: state.suggested_sketch_id,
+        feature_id: state.suggested_feature_id,
+        name: "Block".into(),
+        plane: Some(GlobalPlane::XY),
+        datum_plane: None,
+    };
+    let history = &mut DocumentHistory::default();
+    apply_sketch_create_with_kernel(&mut doc, &create, history, &kernel).unwrap();
+    let corners = [
+        [0., 0.],
+        [40., 0.],
+        [40., 30.],
+        [30., 30.],
+        [30., 10.],
+        [10., 10.],
+        [10., 30.],
+        [0., 30.],
+    ];
+    let name = |i: usize| format!("ent:p{}", i % 8);
+    let mut operations = Vec::new();
+    for (i, [x, y]) in corners.into_iter().enumerate() {
+        operations.push(point(&name(i), x, y));
+    }
+    for i in 0..8 {
+        let id = format!("ent:l{i}");
+        operations.push(line(&id, &name(i), &name(i + 1)));
+        let way = if i % 2 == 0 { "horizontal" } else { "vertical" };
+        operations.push(json!({"operation": way, "id": format!("con:way{i}"), "line": id}));
+    }
+    for (i, size) in [
+        (0, "40 mm"),
+        (1, "30 mm"),
+        (2, "10 mm"),
+        (3, "side"),
+        (4, "20 mm"),
+        (5, "side"),
+    ] {
+        operations.push(side(&format!("con:size{i}"), &name(i), &name(i + 1), size));
+    }
+    edit(
+        &mut doc,
+        &kernel,
+        &create.sketch_id,
+        Value::Array(operations),
+    )
+    .unwrap();
+    extrude(&mut doc, &create.sketch_id, &create.feature_id);
+    assert!((volume_mm3(&doc).unwrap() - 8000.).abs() < 1e-3);
+    set_side(&mut doc, "29 mm").unwrap();
+    assert!((volume_mm3(&doc).unwrap() - 6200.).abs() < 1e-3);
+    let before = doc.clone();
+    let error = set_side(&mut doc, "35 mm").unwrap_err();
+    assert!(
+        error.contains("has an outline that crosses itself: 'ent:l0' and 'ent:l3'"),
+        "{error}"
+    );
+    assert_eq!(doc, before);
+}
+
+#[test]
+fn a_crossed_outline_without_sizes_or_parameters_is_refused() {
+    let kernel = OcctGeometryKernel::new();
+    let (mut doc, sketch, owner) = triangle(&kernel);
+    extrude(&mut doc, &sketch, &owner);
+    let mut drawn = serde_json::to_value(&doc.sketches[0]).unwrap();
+    drawn["constraints"] = json!([]);
+    // The corners a, b, c and d of a bow tie: 40 mm by 30 mm.
+    let entities = drawn["entities"].as_array_mut().unwrap();
+    entities.retain(|e| e["id"] != "ent:ca");
+    for entity in entities.iter_mut() {
+        for (id, x, y) in [
+            ("ent:a", 0., 0.),
+            ("ent:b", 0.04, 0.03),
+            ("ent:c", 0.04, 0.),
+        ] {
+            if entity["id"] == id {
+                (entity["x"], entity["y"]) = (json!(x), json!(y));
+            }
+        }
+    }
+    entities.extend([
+        json!({"type": "point", "id": "ent:d", "construction": false, "x": 0., "y": 0.03}),
+        json!({"type": "line", "id": "ent:cd", "construction": false, "start": "ent:c", "end": "ent:d"}),
+        json!({"type": "line", "id": "ent:da", "construction": false, "start": "ent:d", "end": "ent:a"}),
+    ]);
+    doc.sketches[0] = serde_json::from_value(drawn).unwrap();
+    doc.sketches[0].update_profiles().unwrap();
+    for parameters in [doc.parameters.clone(), Default::default()] {
+        doc.parameters = parameters;
+        let error = volume_mm3(&doc).unwrap_err();
+        assert!(
+            error.contains("'ent:ab' and 'ent:cd' cross each other"),
+            "{error}"
+        );
+    }
 }

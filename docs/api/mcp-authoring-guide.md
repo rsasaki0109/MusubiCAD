@@ -78,6 +78,7 @@ This guide is served to MCP clients as the resource
    until the warning disappears.
    `validate_document` lists the same warnings for a whole document.
    The error `sketch '…' has no usable shape` means its sizes only fit a flat outline;
+   `has an outline that crosses itself` names the two lines or arcs that cross;
    `sketch '…' cannot be solved` means they contradict each other:
    correct the size or remove the conflicting constraint. Rarely, a very large change
    of a size is out of reach: make it in smaller steps.

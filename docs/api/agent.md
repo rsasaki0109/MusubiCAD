@@ -690,6 +690,8 @@ Rules shared by every structural operation:
 - **Collapsed outlines.** `sketch '…' has no usable shape` means that only a flat
   outline or a line without length meets the sizes
   ([ADR-140](../adr/ADR-140-refuse-collapsed-outlines.md)). Change one of them.
+- **Crossed outlines.** `sketch '…' has an outline that crosses itself` names the two
+  lines or arcs that cross ([ADR-141](../adr/ADR-141-refuse-crossed-outlines.md)).
 - **Limits.** A patch holds at most 10,000 operations.
 - **Complete state required.** Structural operations run only through
   `build_patch_candidate` / `DesignPatch::apply_to_state` and the document,
