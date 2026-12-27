@@ -119,6 +119,12 @@
             <label>Radius (explicit units or length parameter) <input id="corner-radius" value="5 mm" /></label>
             <button id="corner-review" type="submit" disabled>Review rounded corner</button>
           </form>
+          <form id="sketch-release-form">
+            <h3>Let an arc turn</h3>
+            <p>Choose an arc that keeps its angles, on the canvas or below. It keeps its shape and its smooth joins now, and turns when the lines at its ends do.</p>
+            <label>Arc <select id="release-target"></select></label>
+            <button id="release-review" type="submit" disabled>Review turning arc</button>
+          </form>
           <form id="sketch-construction-form">
             <h3>Construction geometry</h3>
             <label>Selected source <select id="construction-target" aria-describedby="construction-info"></select></label>

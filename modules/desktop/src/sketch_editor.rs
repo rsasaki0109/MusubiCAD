@@ -23,6 +23,7 @@ mod arc;
 mod curve_edit;
 mod ellipse_axes;
 mod line_angle;
+mod release_arc;
 mod round_corner;
 pub use curve_edit::{
     inspect_document_curve_edit, sketch_curve_edit_options_with_kernel, SketchCurveEditEffect,
@@ -44,6 +45,8 @@ pub struct SketchEditorRow {
     pub resolved_frame: ResolvedSketchFrame,
     pub constraint_targets: SketchConstraintTargets,
     pub corner_targets: SketchCornerTargets,
+    /// Arcs with stored angles that `release_arc` accepts (ADR-144).
+    pub releasable_arcs: Vec<String>,
     pub suggested_constraint_id: String,
     pub construction_targets: Vec<SketchConstructionTarget>,
     pub curve_edit_targets: SketchCurveTargets,
@@ -268,6 +271,10 @@ pub enum SketchForm {
         line: String,
     },
     /// Replace the corner of two lines with a tangent arc `id` (ADR-133).
+    /// Let an arc with stored angles turn with the lines at its ends (ADR-144).
+    ReleaseArc {
+        id: String,
+    },
     RoundCorner {
         id: String,
         /// Point that exactly two ordinary lines share.
@@ -501,6 +508,7 @@ pub fn sketch_editor_state_with_kernel<K: GeometryKernel>(
             curve_edit_targets: curve_edit::targets(doc, sketch)?,
             constraint_targets: constraint_targets(sketch),
             corner_targets: round_corner::targets(sketch)?,
+            releasable_arcs: release_arc::targets(sketch),
             suggested_constraint_id: suggested_constraint_id(sketch),
             construction_targets: sketch
                 .entities
@@ -661,6 +669,7 @@ fn sketch_patch(doc: &OcadDocument, edit: &SketchEdit) -> Result<DesignPatch> {
                         | SketchForm::EllipseAxes { .. }
                         | SketchForm::CurveEdit { .. }
                         | SketchForm::RoundCorner { .. }
+                        | SketchForm::ReleaseArc { .. }
                 )
             }))
             && edit.document_id.as_deref() != Some(doc.metadata.id.as_str()))
@@ -692,6 +701,13 @@ fn sketch_patch(doc: &OcadDocument, edit: &SketchEdit) -> Result<DesignPatch> {
         .any(|form| matches!(form, SketchForm::RoundCorner { .. }))
     {
         return round_corner::patch(doc, edit);
+    }
+    if edit
+        .operations
+        .iter()
+        .any(|form| matches!(form, SketchForm::ReleaseArc { .. }))
+    {
+        return release_arc::patch(doc, edit);
     }
     let mut ops = Vec::new();
     for form in &edit.operations {

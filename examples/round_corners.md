@@ -23,3 +23,10 @@ A corner between lines that are not both level or upright turns with them. In a
 parallelogram whose corner has the angle parameter `lean_angle` (see
 [angled_plate.md](angled_plate.md)), round the corners and change `lean_angle`: the arcs
 keep their radius and stay smooth.
+
+A corner rounded with an older version keeps its angles. Click its arc, then review and
+apply **Let an arc turn** ([ADR-144](../docs/adr/ADR-144-release-stored-arcs.md)):
+
+```json
+{ "operation": "release_arc", "id": "ent:round_1" }
+```

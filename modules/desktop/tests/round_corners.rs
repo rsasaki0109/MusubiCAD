@@ -573,3 +573,125 @@ fn an_arc_takes_a_radius_or_diameter() {
         }
     }
 }
+
+/// ADR-144: corners that store their angles, as rounded before ADR-142, are released.
+#[test]
+fn stored_round_corners_can_be_released() {
+    let mut part = Part::new();
+    for (name, value) in [("lean_angle", "80 deg"), ("width", "60 mm")] {
+        let entry = ParameterEntry::new(format!("param:{name}"), name, value);
+        part.doc.parameters.add_parameter(entry).unwrap();
+    }
+    part.draw(json!([
+        point("ent:a", 0., 0.), point("ent:b", 60., 0.), point("ent:c", 67., 39.), point("ent:d", 7., 39.),
+        line("ent:ab", "ent:a", "ent:b"), line("ent:bc", "ent:b", "ent:c"),
+        line("ent:cd", "ent:c", "ent:d"), line("ent:da", "ent:d", "ent:a"),
+        {"operation": "horizontal", "id": "con:level", "line": "ent:ab"},
+        {"operation": "parallel", "id": "con:cd", "a": "ent:ab", "b": "ent:cd"},
+        {"operation": "parallel", "id": "con:da", "a": "ent:bc", "b": "ent:da"},
+        {"operation": "distance", "id": "con:w", "a": "ent:a", "b": "ent:b", "expr": "width"},
+        {"operation": "distance", "id": "con:s", "a": "ent:b", "b": "ent:c", "expr": "40 mm"},
+    ]))
+    .unwrap();
+    part.draw(json!([{"operation": "angle", "id": "con:lean", "a": "ent:ab", "b": "ent:da", "expr": "lean_angle"}]))
+        .unwrap();
+    let corners = ["ent:a", "ent:b", "ent:c", "ent:d"];
+    for corner in corners {
+        part.round(corner, "5 mm").unwrap();
+    }
+    // Write the angles of now into the arcs, and drop what held them smooth.
+    let solved = part.row().solved;
+    let sketch = &mut part.doc.sketches[0];
+    let mut arcs = Vec::new();
+    for entity in &mut sketch.entities {
+        if let SketchEntity::Arc(arc) = entity {
+            let (start, end) = opencad_sketch::solve::arc_angles(&solved, arc).unwrap();
+            arc.start_angle = Some(opencad_sketch::Coord::Literal(start));
+            arc.end_angle = Some(opencad_sketch::Coord::Literal(end));
+            arcs.push(arc.base.id.as_str().to_string());
+        }
+    }
+    sketch
+        .constraints
+        .retain(|c| !c.id().as_str().contains("smooth"));
+    assert_eq!(part.row().releasable_arcs, arcs);
+    let area = |lean: f64| {
+        60. * 40. * lean.to_radians().sin() - 2. * (lost_at(lean, 5.) + lost_at(180. - lean, 5.))
+    };
+    near(part.area(), area(80.));
+    let kept = part.doc.clone();
+    for arc in &arcs {
+        part.draw(json!([{"operation": "release_arc", "id": arc}]))
+            .unwrap();
+        near(part.area(), area(80.));
+        let again = part.draw(json!([{"operation": "release_arc", "id": arc}]));
+        assert!(again.unwrap_err().contains("already turns"));
+    }
+    assert!(part.row().releasable_arcs.is_empty());
+    assert_eq!(part.row().solved.solve_state, SolveState::FullyConstrained);
+    let released = part.doc.clone();
+    for lean in [90., 60., 120., 45.] {
+        part.set("lean_angle", &format!("{lean} deg"));
+        near(part.area(), area(lean));
+    }
+    part.doc = released;
+    for _ in &arcs {
+        part.history.undo(&mut part.doc).unwrap();
+    }
+    assert_eq!(part.doc.sketches, kept.sketches);
+}
+
+/// A drawn path keeps its solved shape and its smooth joins.
+#[test]
+fn a_released_drawn_arc_keeps_the_shape() {
+    let mut part = Part::new();
+    part.draw(json!([
+        point("ent:a", 0., 0.),
+        point("ent:b", 0., 30.),
+        line("ent:up", "ent:a", "ent:b"),
+    ]))
+    .unwrap();
+    part.draw(json!([{"operation": "arc", "id": "ent:arc", "center_x": "20 mm", "center_y": "30 mm", "start_point": "ent:b",
+        "end_direction_x": "20 mm", "end_direction_y": "50 mm", "clockwise": true, "close_sector": false, "construction": false}]))
+        .unwrap();
+    part.draw(json!([{"operation": "vertical", "id": "con:up", "line": "ent:up"}]))
+        .unwrap();
+    // The last line is drawn beside the arc's direction and pulled level by a tangent.
+    part.draw(json!([
+        point("ent:far", 45., 56.),
+        line("ent:last", "ent:arc_end", "ent:far")
+    ]))
+    .unwrap();
+    part.draw(
+        json!([{"operation": "tangent", "id": "con:t", "line": "ent:last", "curve": "ent:arc"}]),
+    )
+    .unwrap();
+    let before = part.row().solved;
+    let count = part.doc.sketches[0].constraints.len();
+    part.draw(json!([{"operation": "release_arc", "id": "ent:arc"}]))
+        .unwrap();
+    let row = part.row();
+    for entity in &before.entities {
+        if let SketchEntity::Point(was) = entity {
+            let Some(SketchEntity::Point(now)) = row.solved.find_entity(was.base.id.as_str())
+            else {
+                panic!("point")
+            };
+            let at = |p: &opencad_sketch::PointEntity| {
+                [&p.x, &p.y].map(|c| opencad_sketch::solve::coord_value(c).unwrap())
+            };
+            let ([ax, ay], [bx, by]) = (at(was), at(now));
+            assert!((ax - bx).hypot(ay - by) < 1e-7, "{}", was.base.id);
+        }
+    }
+    // The join with the first line was smooth without a constraint.
+    assert_eq!(row.source.constraints.len(), count + 1);
+    // Points, lines and unknown names are refused, and so is a second form.
+    for wrong in [
+        json!([{"operation": "release_arc", "id": "ent:up"}]),
+        json!([{"operation": "release_arc", "id": "ent:none"}]),
+        json!([{"operation": "release_arc", "id": "ent:arc"}, point("ent:z", 1., 1.)]),
+    ] {
+        assert!(part.draw(wrong).is_err());
+    }
+}

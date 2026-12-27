@@ -3,8 +3,8 @@ use super::*;
 use opencad_feature::param_apply::solved_sketch_copy;
 use opencad_sketch::{ArcEntity, SolveState};
 
-/// Largest distance (m) that the solver may move anything while rounding.
-const HELD_TOLERANCE_M: f64 = 1e-7;
+/// Largest distance (m) that the solver may move anything while an edit keeps the shape.
+pub(super) const HELD_TOLERANCE_M: f64 = 1e-7;
 /// Lines closer than this (sine of the angle) to one direction have no corner.
 const MIN_CORNER_SINE: f64 = 1e-6;
 /// Shortest piece (m) of a line that has to remain beside the arc.
@@ -68,7 +68,7 @@ pub(super) fn targets(sketch: &Sketch) -> Result<SketchCornerTargets> {
     })
 }
 
-fn position(sketch: &Sketch, id: &str) -> Result<[f64; 2]> {
+pub(super) fn position(sketch: &Sketch, id: &str) -> Result<[f64; 2]> {
     match sketch.find_entity(id) {
         Some(SketchEntity::Point(PointEntity {
             x: Coord::Literal(x),
@@ -81,7 +81,7 @@ fn position(sketch: &Sketch, id: &str) -> Result<[f64; 2]> {
     }
 }
 
-fn dof(solved: &Sketch) -> i32 {
+pub(super) fn dof(solved: &Sketch) -> i32 {
     match solved.solve_state {
         SolveState::UnderConstrained { dof } => dof,
         _ => 0,
@@ -164,7 +164,7 @@ fn round(corner: [f64; 2], far: [[f64; 2]; 2], radius: f64) -> Result<Round> {
     })
 }
 
-fn names_parameter(coord: &Coord) -> bool {
+pub(super) fn names_parameter(coord: &Coord) -> bool {
     matches!(coord, Coord::Expr(e) if !opencad_graph::parameter_names_in_expr(e.as_str()).is_empty())
 }
 
