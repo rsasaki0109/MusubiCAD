@@ -26,5 +26,5 @@ Stored angles also keep the file readable for older versions.
   between them; checked from 45 to 130 degrees.
 - Such an arc has two more degrees of freedom. Its radius can change while the lines
   turn, unless a `radius` or `diameter` constraint holds it (MCAD-P17-047).
-- Arcs that already exist keep their angles.
+- Arcs that already exist keep their angles until they are released (ADR-144).
 - The file schema does not change beyond ADR-142.

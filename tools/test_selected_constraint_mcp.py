@@ -154,6 +154,12 @@ def exercise(binary,root,case):
                 assert result==agent.call('opencad.plan_sketch_edit',request)['result']
                 row=next(r for r in result['state']['sketches'] if r['source']['id']==create['sketch_id'])
                 assert abs(next(e for e in row['solved']['entities'] if e['id']=='ent:bow')['radius']-.012)<1e-9
+            request=corner([{'operation':'release_arc','id':'ent:bow'}])[1];result=mcp.tool('plan_sketch_edit',request)
+            assert result==agent.call('opencad.plan_sketch_edit',request)['result']
+            row=next(r for r in result['state']['sketches'] if r['source']['id']==create['sketch_id'])
+            bow=next(e for e in row['source']['entities'] if e['id']=='ent:bow')
+            assert 'start_angle' not in bow and 'end_angle' not in bow and 'ent:bow' not in row['releasable_arcs']
+            for bad in ['ent:guide','ent:disc','ent:none']:mcp.tool('plan_sketch_edit',corner([{'operation':'release_arc','id':bad}])[1],error=True)
             path.write_text(drawn)
             form={'operation':'round_corner','id':'ent:round_1','corner':'ent:box_p1','radius':'4 mm'}
             before=digest(part)

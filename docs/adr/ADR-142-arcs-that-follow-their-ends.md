@@ -37,8 +37,7 @@ old opening without an error. They refuse an arc without angles.
 - A rounded corner keeps its exact shape for any angle between its lines that leaves
   room for the radius. A parallelogram was checked from 40 to 140 degrees with one to
   four round corners.
-- Corners that were rounded before keep their stored angles. Undo the rounding and
-  round again to let them follow.
+- Corners that were rounded before keep their stored angles. ADR-144 lets them follow.
 - Offset and DXF import still store angles. The arc tool does so by default (ADR-143).
 - The change is additive: existing files are read, solved and written unchanged, and
   no migration is needed. Files with such an arc need this version.

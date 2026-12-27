@@ -76,6 +76,17 @@ export async function checkSharedPoints({evaluate,until,source,logicalSource,par
   await evaluate(`${$('sketch-clear')}.click()`);await change('constraint-kind','horizontal');
   checks.push('an arc picked on the canvas takes a radius or a diameter');
 
+  // The arc can give up its angles (P17-050); this only reviews it.
+  assert.deepEqual(await evaluate('sketchRow().releasable_arcs'),['ent:arc_1']);
+  await evaluate(`document.querySelector('[data-source-id="ent:arc_1"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))`);
+  assert.equal(await evaluate(`${$('release-target')}.value`),'ent:arc_1');
+  await evaluate(`${$('sketch-release-form')}.requestSubmit()`);
+  await until('!sketchBusy && !document.getElementById("sketch-review").hidden','Arc release review');
+  assert.deepEqual(await evaluate('reviewedSketch.edit.operations'),[{operation:'release_arc',id:'ent:arc_1'}]);assert.equal(source(),undrawn);
+  await evaluate(`${$('sketch-clear')}.click()`);assert.equal(await evaluate(`${$('release-target')}.value`),'');
+  await change('constraint-kind','horizontal');
+  checks.push('an arc picked on the canvas can be released to turn with its lines');
+
   // An existing point off the arc is refused by the backend, not bent into place.
   const before=source();
   await change('sketch-tool','arc');await pointer(30,20);await pointer(45,50);await pointer(0,0);
