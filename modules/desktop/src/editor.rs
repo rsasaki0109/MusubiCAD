@@ -2,8 +2,7 @@
 
 use crate::pattern_creation::{body, moments, MAX_PATTERN_COUNT};
 use opencad_ai::{
-    design_state_revision, evaluate_assertions, required_assertions_pass, AssertionContext,
-    DesignPatch, FeaturePosition, PatchOperation,
+    design_state_revision, AssertionContext, DesignPatch, FeaturePosition, PatchOperation,
 };
 use opencad_core::{DocumentKind, Length, OpenCadError, Result};
 use opencad_feature::{
@@ -134,7 +133,7 @@ pub enum FeatureEdit {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct EditorEvidence {
     pub no_op: bool,
     pub volume_m3: Option<f64>,
@@ -852,6 +851,22 @@ impl Rebuilt {
         doc: &OcadDocument,
         kernel: &K,
     ) -> Result<EditorEvidence> {
+        let (evidence, context) = self.evidence_and_context(doc, kernel)?;
+        let conditions = crate::conditions::condition_rows(doc, &context);
+        if let Some(problems) = crate::conditions::unmet(&conditions) {
+            return Err(OpenCadError::validation(format!(
+                "required editor candidate assertions failed. {problems}"
+            )));
+        }
+        Ok(evidence)
+    }
+
+    /// Measurements of the part, without a verdict on its assertions.
+    pub fn evidence_and_context<K: GeometryKernel>(
+        &self,
+        doc: &OcadDocument,
+        kernel: &K,
+    ) -> Result<(EditorEvidence, AssertionContext)> {
         let Self { model, report } = self;
         let values = evaluate_param_graph_strict(&doc.parameters)?;
         let mass = model
@@ -862,36 +877,23 @@ impl Rebuilt {
             .active_body()
             .map(|body| kernel.bounding_box(body))
             .transpose()?;
-        let size = bounds.map(|b| {
-            [
-                b.max[0] - b.min[0],
-                b.max[1] - b.min[1],
-                b.max[2] - b.min[2],
-            ]
-        });
-        let assertions = evaluate_assertions(
-            &doc.assertions,
-            &AssertionContext {
-                parameter_values: values.into_iter().collect(),
-                mass_kg: mass.as_ref().map(|m| m.mass_kg),
-                bounding_box_size_m: size,
-                // A kernel body may be a compound; unavailable solid counts must fail closed.
-                body_count: model.active_body().is_none().then_some(0),
-                reference_provenance: report.reference_provenance.clone(),
-                ..AssertionContext::default()
-            },
-        );
-        if !required_assertions_pass(&assertions) {
-            return Err(OpenCadError::validation(
-                "required editor candidate assertions failed",
-            ));
-        }
-        Ok(EditorEvidence {
+        let size = bounds.map(|b| std::array::from_fn(|i| b.max[i] - b.min[i]));
+        let evidence = EditorEvidence {
             no_op: false,
-            volume_m3: mass.map(|m| m.volume_m3),
+            volume_m3: mass.as_ref().map(|m| m.volume_m3),
             bounds_size_m: size,
             regenerated: report.regenerated.clone(),
-        })
+        };
+        let context = AssertionContext {
+            parameter_values: values.into_iter().collect(),
+            mass_kg: mass.map(|m| m.mass_kg),
+            bounding_box_size_m: size,
+            // A kernel body may be a compound; unavailable solid counts must fail closed.
+            body_count: model.active_body().is_none().then_some(0),
+            reference_provenance: report.reference_provenance.clone(),
+            ..AssertionContext::default()
+        };
+        Ok((evidence, context))
     }
 
     /// The active body, if any, must have display triangles.

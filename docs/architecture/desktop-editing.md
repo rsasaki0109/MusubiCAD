@@ -1,5 +1,12 @@
 # Desktop editing ownership
 
+P17-073 / [ADR-153](../adr/ADR-153-conditions-in-the-app.md) shows and sets conditions a
+part must meet. They are the assertions of the document. `opencad_desktop::conditions`
+owns their words, the admission of limits, and the plan and write through
+DesignPatch and history; `opencad_ai::assertions` owns the verdict. Every editor
+verification names the conditions it refuses for. `condition-controls.js` holds only
+form and review state.
+
 P17-072 / [ADR-152](../adr/ADR-152-compare-with-a-version-in-git.md) compares a part
 with a version in Git. `opencad_desktop::git_versions` reads commits and documents
 from Git, `material_diff` owns the exact comparison and `version_compare` its pictures

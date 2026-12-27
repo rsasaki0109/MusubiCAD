@@ -11,6 +11,14 @@ use opencad_geometry::{GeometryKernel, ReferenceProvenance};
 use opencad_graph::{evaluate_param_graph, ParamGraph};
 use serde::{Deserialize, Serialize};
 
+/// A size may exceed its limit by this much. The kernel reports bounds with a
+/// margin of 1e-7 m on each side, so a 10 mm part measures 10.0002 mm.
+pub const SIZE_TOLERANCE_M: f64 = 1e-6;
+/// A parameter may exceed a limit by this much, for rounding only.
+pub const PARAMETER_TOLERANCE_M: f64 = 1e-9;
+/// A mass may exceed a limit by this fraction of the limit, for rounding only.
+pub const MASS_RELATIVE_TOLERANCE: f64 = 1e-9;
+
 /// Evidence available when evaluating assertions after regeneration.
 #[derive(Debug, Clone, Default)]
 pub struct AssertionContext {
@@ -168,7 +176,8 @@ pub fn evaluate_assertion(assertion: &Assertion, context: &AssertionContext) -> 
             max_m,
         } => match context.parameter_values.get(parameter_name) {
             Some(value) => (
-                *value >= *min_m && *value <= *max_m,
+                *value >= *min_m - PARAMETER_TOLERANCE_M
+                    && *value <= *max_m + PARAMETER_TOLERANCE_M,
                 format!("parameter '{parameter_name}' = {value} m within [{min_m}, {max_m}] m"),
             ),
             None => (
@@ -178,7 +187,8 @@ pub fn evaluate_assertion(assertion: &Assertion, context: &AssertionContext) -> 
         },
         AssertionKind::MassRange { min_kg, max_kg } => match context.mass_kg {
             Some(actual) => (
-                actual >= *min_kg && actual <= *max_kg,
+                actual >= *min_kg - min_kg.abs() * MASS_RELATIVE_TOLERANCE
+                    && actual <= *max_kg + max_kg.abs() * MASS_RELATIVE_TOLERANCE,
                 format!("mass {actual} kg within [{min_kg}, {max_kg}] kg"),
             ),
             None => (false, "mass metric is unavailable".into()),
@@ -188,7 +198,7 @@ pub fn evaluate_assertion(assertion: &Assertion, context: &AssertionContext) -> 
                 actual
                     .iter()
                     .zip(max_m)
-                    .all(|(actual, limit)| actual <= limit),
+                    .all(|(actual, limit)| *actual <= limit + SIZE_TOLERANCE_M),
                 format!("bounding box {actual:?} m within {max_m:?} m"),
             ),
             None => (false, "bounding-box metric is unavailable".into()),
@@ -284,6 +294,45 @@ fn motion_message(report: &MotionInterferenceReport, max_count: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn limits_include_the_boundary_within_tolerance() {
+        let met = |value: f64, mass: f64, size: f64| {
+            let context = AssertionContext {
+                parameter_values: BTreeMap::from([("h".to_string(), value)]),
+                mass_kg: Some(mass),
+                bounding_box_size_m: Some([size; 3]),
+                ..AssertionContext::default()
+            };
+            [
+                AssertionKind::ParameterRange {
+                    parameter_name: "h".into(),
+                    min_m: 0.01,
+                    max_m: 0.01,
+                },
+                AssertionKind::MassRange {
+                    min_kg: 0.5,
+                    max_kg: 0.5,
+                },
+                AssertionKind::BoundingBoxWithin { max_m: [0.01; 3] },
+            ]
+            .map(|kind| {
+                let assertion =
+                    Assertion::new("assertion:a", "A", AssertionSeverity::Required, kind);
+                evaluate_assertion(&assertion, &context).passed
+            })
+        };
+        assert_eq!(met(0.01, 0.5, 0.010_000_2), [true; 3]);
+        assert_eq!(
+            met(0.010_000_000_5, 0.500_000_000_2, 0.010_000_9),
+            [true; 3]
+        );
+        assert_eq!(met(0.010_000_002, 0.500_000_002, 0.010_001_1), [false; 3]);
+        assert_eq!(
+            met(0.009_999_998, 0.499_999_998, 0.009),
+            [false, false, true]
+        );
+    }
     use opencad_core::{AssertionKind, AssertionSeverity};
     use opencad_geometry::ReferenceStatus;
 

@@ -1,6 +1,7 @@
 //! Shared helpers for MusubiCAD desktop and CLI shells.
 
 pub mod chamfer_creation;
+pub mod conditions;
 pub mod creation_forms;
 mod edge_creation;
 pub mod editor;
