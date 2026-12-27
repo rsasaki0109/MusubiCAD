@@ -66,7 +66,7 @@ For a new sweep (P17-015), use `inspect_sweep_creation`, `plan_sweep_create` and
 `apply_sweep_create`. Draw the closed outline and the open path in two sketches.
 The path must start on the outline's plane at a right angle, and its lines and
 arcs must share end points and join smoothly (add `tangent` constraints; the line
-turns to meet the arc). The `round_corner` sketch form replaces a corner of two
+turns to meet the arc, or the arc too if it was drawn with `follow_ends: true`). The `round_corner` sketch form replaces a corner of two
 lines with an arc; `parallel`, `perpendicular`, `equal_length` and
 `angle` (the angle seen between them) relate two lines, `equal_radius` two curves;
 `point_on_line`, `midpoint` and `symmetric` place points by a line;

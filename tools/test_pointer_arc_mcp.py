@@ -45,6 +45,11 @@ def exercise(binary,root,case,clockwise):
             mcp.tool('apply_sketch_edit',{'path':str(doc),'edit':bad,'history':history},error=True);assert digest(doc)==before
         bad=copy.deepcopy(edit);bad['operations'][0]['radius']='10 mm'
         mcp.tool('apply_sketch_edit',{'path':str(doc),'edit':bad,'history':history},error=True);assert digest(doc)==before
+        follow=copy.deepcopy(edit);follow['operations'][0]['follow_ends']=True
+        free=mcp.tool('plan_sketch_edit',{'path':str(doc),'edit':follow})
+        assert free==agent.call('opencad.plan_sketch_edit',{'path':str(other),'edit':follow})['result'] and digest(doc)==before
+        drawn=next(o['entity'] for o in free['patch']['operations'] if o['entity']['type']=='arc')
+        assert 'start_angle' not in drawn and 'end_angle' not in drawn and drawn['start_point']!=drawn['end_point']
         bad={**edit,'document_id':'doc:foreign'}
         mcp.tool('apply_sketch_edit',{'path':str(doc),'edit':bad,'history':history},error=True);assert digest(doc)==before
         response=mcp.tool('apply_sketch_edit',{'path':str(doc),'edit':edit,'history':history})

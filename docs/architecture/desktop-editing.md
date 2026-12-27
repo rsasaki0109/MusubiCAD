@@ -261,7 +261,8 @@ symmetry, P17-042 diameters and points on a line
 ([ADR-139](../adr/ADR-139-point-on-line-constraint.md)).
 
 P17-045 / [ADR-142](../adr/ADR-142-arcs-that-follow-their-ends.md) leaves out the angles
-of a rounded corner whose lines can turn; the solver finds its ends.
+of a rounded corner whose lines can turn; the solver finds its ends. P17-046 /
+[ADR-143](../adr/ADR-143-drawn-arcs-can-follow-their-lines.md) offers the same for drawn arcs.
 
 The shared solved-copy boundary retains the actual runtime SolveStatus solely
 for refusal explanation. Solve admitted copies before dependent datum-frame

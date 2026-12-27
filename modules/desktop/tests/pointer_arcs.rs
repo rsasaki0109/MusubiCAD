@@ -78,6 +78,7 @@ fn intent(
             end_direction_y: "17.000 mm".into(),
             start_point: None,
             end_point: None,
+            follow_ends: false,
             clockwise,
             close_sector,
             construction,

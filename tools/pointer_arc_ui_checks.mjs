@@ -89,6 +89,14 @@ export async function checkPointerArcs({evaluate,until,source,logicalSource,part
   assert.deepEqual(logicalSource(),construction);await undo();assert.deepEqual(logicalSource(),before);
   checks.push('open construction arc publishes three points/one arc as one verified edit with canonical Undo/Redo and no closed profile');
 
+  await evaluate('document.getElementById("sketch-arc-follow").checked=true');
+  await gesture(false,false,true);assert.equal(await evaluate('sketchDraft[0].follow_ends'),true);await review();await apply();
+  sketch=logicalSource()['sketches.json'].sketches.find(s=>s.id===ids.sketch);
+  const following=sketch.entities.find(e=>e.type==='arc');assert.equal(following.start_angle,undefined);assert.equal(following.end_angle,undefined);
+  assert.equal(await evaluate(`document.querySelectorAll('#sketch-canvas path[data-source-id="ent:arc_1"]').length`),1);
+  await undo();assert.deepEqual(logicalSource(),before);await evaluate('document.getElementById("sketch-arc-follow").checked=false');
+  checks.push('an arc that turns with its lines stores no angles and is still drawn');
+
   await gesture();await review();await apply();
   sketch=logicalSource()['sketches.json'].sketches.find(s=>s.id===ids.sketch);
   assert.equal(sketch.entities.length,6);assert.equal(sketch.constraints.length,0);

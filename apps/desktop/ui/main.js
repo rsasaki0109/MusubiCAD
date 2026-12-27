@@ -1711,7 +1711,7 @@ sketchCanvas.addEventListener("click",event=> {
     const used=new Set(sketchRow().source.entities.map(e=>e.id));let n=1;
     while(["","_center","_start","_end","_start_ray","_end_ray"].some(suffix=>used.has(`ent:arc_${n}${suffix}`)))n++;
     const id=`ent:arc_${n}`;
-    sketchDraft=[{operation:"arc",id,center_x:arcCenter.x,center_y:arcCenter.y,...(arcStart.point?{start_point:arcStart.point}:{start_x:arcStart.x,start_y:arcStart.y}),...(p.point?{end_point:p.point}:{end_direction_x:p.x,end_direction_y:p.y}),clockwise:document.getElementById("sketch-arc-direction").value==="cw",close_sector:document.getElementById("sketch-arc-sector").checked,construction:document.getElementById("sketch-construction").checked}];
+    sketchDraft=[{operation:"arc",id,center_x:arcCenter.x,center_y:arcCenter.y,...(arcStart.point?{start_point:arcStart.point}:{start_x:arcStart.x,start_y:arcStart.y}),...(p.point?{end_point:p.point}:{end_direction_x:p.x,end_direction_y:p.y}),...(document.getElementById("sketch-arc-follow").checked?{follow_ends:true}:{}),clockwise:document.getElementById("sketch-arc-direction").value==="cw",close_sector:document.getElementById("sketch-arc-sector").checked,construction:document.getElementById("sketch-construction").checked}];
     const shared=sharedNote(arcStart,p);
     drawArcDraft(arcCenter,arcStart,p);arcCenter=null;arcStart=null;
     document.getElementById("sketch-id").value=id;setStatus(`Arc drafted.${shared} Review before committing.`);return;
@@ -1873,7 +1873,7 @@ document.getElementById("sketch-apply").addEventListener("click",async()=> {
   try {const result=await invoke("apply_sketch_edit_cmd",{path:reviewed.path,edit:reviewed.edit,history:documentHistoryState?.history??null});acceptDocumentHistory(result.history);await loadDocument(reviewed.path,{keepParamHistory:true});setStatus("Applied verified sketch edit.");}
   catch(error){setStatus(`Sketch refused: ${error}`);}finally{sketchBusy=false;documentMutationBusy=false;clearSketchDraft();drawSketch();}
 });
-["sketch-select","sketch-tool","sketch-span","sketch-grid","sketch-arc-direction","sketch-arc-sector"].forEach(id=>document.getElementById(id).addEventListener("change",()=>{clearSketchDraft();drawSketch();}));
+["sketch-select","sketch-tool","sketch-span","sketch-grid","sketch-arc-direction","sketch-arc-sector","sketch-arc-follow"].forEach(id=>document.getElementById(id).addEventListener("change",()=>{clearSketchDraft();drawSketch();}));
 document.getElementById("sketch-form").addEventListener("input",()=>{clearSketchDraft();drawSketch();});
 document.getElementById("sketch-clear").addEventListener("click",()=>{clearSketchDraft();drawSketch();});
 document.addEventListener("keydown",event=>{
