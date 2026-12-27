@@ -90,6 +90,13 @@ remaining volume goes from 11794.728 to 11657.881 mm³, and the hole then
 follows the thickness of the plate. Clear the box to give a depth again. See the
 [API](../docs/api/feature-editor.md) and ADR-148.
 
+## Changing a made seat
+
+A counterbored hole has the fields `bore_depth`, `seat_diameter` and `seat_depth` in
+its row of the feature tree. With `seat_diameter` at `13 mm` instead of 11 mm, the
+remaining volume goes from 11414.596 to 11263.799 mm³. A countersink has
+`seat_included_angle` instead of `seat_depth`.
+
 ## Hollowing the plate
 
 **Shell** turns a plain box into a tray or tube (P17-016). In a copy, tick the
