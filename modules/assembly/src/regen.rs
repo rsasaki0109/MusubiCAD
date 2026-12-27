@@ -205,12 +205,26 @@ pub fn detect_interferences_with_tolerance<K: GeometryKernel>(
             .map(|id| id.as_str())
             .cmp(b.0.iter().map(|id| id.as_str()))
     });
+    // Once for each body, not for each pair (MCAD-P17-059).
+    let bounds: Vec<BoundingBox> = if bodies.len() < 2 {
+        Vec::new()
+    } else {
+        bodies
+            .iter()
+            .map(|(_, body)| kernel.bounding_box(body))
+            .collect::<Result<_>>()?
+    };
     let mut result = Vec::new();
     for first_index in 0..bodies.len() {
         for second_index in first_index + 1..bodies.len() {
             let (first, first_body) = &bodies[first_index];
             let (second, second_body) = &bodies[second_index];
-            if let Some(volume) = interference_volume(kernel, first_body, second_body, tolerance)? {
+            if let Some(volume) = interference_volume_within(
+                kernel,
+                (first_body, &bounds[first_index]),
+                (second_body, &bounds[second_index]),
+                tolerance,
+            )? {
                 result.push(AssemblyInterference {
                     first: first[0].clone(),
                     second: second[0].clone(),
@@ -235,6 +249,21 @@ pub(crate) fn interference_volume<K: GeometryKernel>(
 ) -> Result<Option<f64>> {
     let first_bounds = kernel.bounding_box(first)?;
     let second_bounds = kernel.bounding_box(second)?;
+    interference_volume_within(
+        kernel,
+        (first, &first_bounds),
+        (second, &second_bounds),
+        tolerance,
+    )
+}
+
+/// [`interference_volume`] of bodies whose bounds are known.
+fn interference_volume_within<K: GeometryKernel>(
+    kernel: &K,
+    (first, first_bounds): (&KernelBody, &BoundingBox),
+    (second, second_bounds): (&KernelBody, &BoundingBox),
+    tolerance: AssemblyInterferenceTolerance,
+) -> Result<Option<f64>> {
     let separated = (0..3).any(|axis| {
         first_bounds.max[axis] <= second_bounds.min[axis] + tolerance.bounds_tolerance_m
             || second_bounds.max[axis] <= first_bounds.min[axis] + tolerance.bounds_tolerance_m
@@ -1587,11 +1616,14 @@ mod tests {
             mass: None,
         };
         let kernel = MockGeometryKernel::new();
+        let counting = opencad_geometry::CountingGeometryKernel::new(&kernel);
         let hits = detect_interferences_with_tolerance(
-            &kernel,
+            &counting,
             &scene,
             AssemblyInterferenceTolerance::default(),
         )?;
+        // MCAD-P17-059: bounds of three bodies, then three pairs.
+        assert_eq!(counting.call_count(), 6);
         let pairs = hits
             .iter()
             .map(|hit| (hit.first.as_str(), hit.second.as_str()))

@@ -11,7 +11,8 @@ are defined in the [canonical roadmap](roadmap.md).
 | Area | Status | Current evidence | Remaining work |
 |---|---|---|---|
 | README hero gallery (MCAD-P15-010) | Implemented; complete upon qualifying main merge | Ten new 600 × 400 looping native CLI GIFs (5,892,465 bytes combined), opening two-column gallery with source links and early Install navigation; reproducible generator and source/output hash, command, frame and timing manifest | Existing rendering/features only; no new CAD or host evidence and no maturity increment |
-| Regenerate a repeated part once (MCAD-P17-058) | Implemented; complete upon qualifying main merge | Shared by document, revision and overrides within one regeneration, also in nested assemblies | Documents are still read for each instance |
+| Faster previews of many parts (MCAD-P17-059) | Implemented; complete upon qualifying main merge | Previews skip the interference check; the check computes the bounds of each body once | Each instance is still meshed on its own; the check of joint motion is unchanged |
+| Regenerate a repeated part once (MCAD-P17-058) | Complete: PR #234 | Shared by document, revision and overrides within one regeneration, also in nested assemblies | Documents are still read for each instance |
 | No second regeneration for warnings (MCAD-P17-057) | Complete: PR #233 | The preview of an assembly returns the warnings of its parts | Without a preview, an assembly shows none of them |
 | Copies mirrored at a face (MCAD-P17-056) | Complete: PR #232 | `copy_removes_nothing` with the plane the pattern used | None known |
 | Cuts that miss in assemblies (MCAD-P17-055) | Complete: PR #231 | Warnings by instance in `regen`, verified patches, library reviews and the editor | The second regeneration for the panel is removed in P17-057 |
