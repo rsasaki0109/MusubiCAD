@@ -10,6 +10,7 @@ pub mod fillet;
 pub mod graph_derive;
 pub mod helix_sweep;
 pub mod hole;
+pub mod idle_cut;
 pub mod imported;
 pub mod inspect;
 pub mod loft;

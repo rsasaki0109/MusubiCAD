@@ -130,6 +130,9 @@ pub fn patch_document_with_options(args: &PatchArgs) -> Result<()> {
                 verification.failure_summary()
             )));
         }
+        if let Some(evidence) = &verification.evidence {
+            print_warnings(&evidence.warnings);
+        }
         if let Some(geometry) = verification
             .evidence
             .as_ref()

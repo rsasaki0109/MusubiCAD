@@ -282,6 +282,7 @@ fn print_regen_inspection(result: &crate::regen::RegenInspectionResult, json: bo
     if let Some(mass) = result.mass_kg {
         println!("mass_kg: {mass}");
     }
+    crate::patch::print_warnings(&result.warnings);
     Ok(())
 }
 

@@ -789,7 +789,10 @@ async function loadDocument(path, options = {}) {
     renderParameters([]);
   }
 
-  renderWarnings(warningsResult.status === "fulfilled" ? warningsResult.value : []);
+  renderWarnings([
+    ...(warningsResult.status === "fulfilled" ? warningsResult.value : []),
+    ...(regenerationResult.status === "fulfilled" ? regenerationResult.value.warnings ?? [] : []),
+  ]);
 
   clearSelection();
   clearIntent();

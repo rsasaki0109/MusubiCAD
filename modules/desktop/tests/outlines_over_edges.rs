@@ -1,6 +1,7 @@
 //! MCAD-P17-051: outlines of separate features may cross each other, because each
 //! feature is its own boolean operation (integration test: requires OCCT).
 use opencad_desktop::editor::verify_editor_document_native;
+use opencad_desktop::{inspect_ocad_regeneration, new_regeneration_warnings};
 use opencad_file::OcadDocument;
 use serde_json::{json, Value};
 use std::f64::consts::PI;
@@ -31,8 +32,8 @@ fn circle(x: f64, y: f64, radius: f64) -> Vec<Value> {
     ]
 }
 
-/// Area (mm²) of a 60 mm by 40 mm plate after `tool` from the same sketch.
-fn area(tool: Vec<Value>, operation: &str) -> Result<f64, String> {
+/// A 60 mm by 40 mm plate, then `tool` from the same sketch.
+fn plate(tool: Vec<Value>, operation: &str) -> OcadDocument {
     let mut doc = OcadDocument::new(opencad_core::DocumentMetadata::new(
         opencad_core::DocumentId::new("doc:plate").unwrap(),
         "Plate",
@@ -65,7 +66,13 @@ fn area(tool: Vec<Value>, operation: &str) -> Result<f64, String> {
         extrude("feature:tool", tool, operation, Some("feature:plate")),
     ]});
     opencad_file::apply_patch_to_document(&mut doc, &serde_json::from_value(patch).unwrap())
-        .map_err(|e| e.to_string())?;
+        .unwrap();
+    doc
+}
+
+/// Area (mm²) of [`plate`].
+fn area(tool: Vec<Value>, operation: &str) -> Result<f64, String> {
+    let doc = plate(tool, operation);
     let solid = verify_editor_document_native(&doc).map_err(|e| e.to_string())?;
     Ok(solid.volume_m3.unwrap() * 1e8)
 }
@@ -111,5 +118,42 @@ fn a_result_that_is_not_one_piece_is_explained() {
             error.contains("feature:tool") && error.contains(wanted),
             "{error}"
         );
+    }
+}
+
+/// MCAD-P17-052: a cut that misses its body is a warning, not an error.
+#[test]
+fn a_cut_that_misses_the_body_warns() {
+    let warnings = |doc: &OcadDocument| inspect_ocad_regeneration(doc).unwrap().warnings;
+    for (tool, operation, idle) in [
+        (circle(100., 20., 8.), "cut", true),
+        // Touching the edge from outside removes nothing either.
+        (circle(68., 20., 8.), "cut", true),
+        (rectangle("t", [60., 10.], [5., 5.]), "cut", true),
+        (circle(67.99, 20., 8.), "cut", false),
+        (circle(30., 20., 0.05), "cut", false),
+        // A join that adds nothing is no cut.
+        (circle(30., 20., 8.), "join", false),
+    ] {
+        let mut doc = plate(tool, operation);
+        let found = warnings(&doc);
+        assert_eq!(found.len(), usize::from(idle), "{found:?}");
+        if idle {
+            assert_eq!(found[0].code, "cut_removes_nothing");
+            assert_eq!(found[0].target_id.as_deref(), Some("feature:tool"));
+            assert!(found[0]
+                .message
+                .starts_with("feature 'feature:tool' removes nothing from 'feature:plate'"));
+            // Only a change that brings the miss reports it.
+            assert_eq!(new_regeneration_warnings(&doc, &doc).unwrap(), []);
+            let inside = plate(circle(30., 20., 8.), "cut");
+            assert_eq!(new_regeneration_warnings(&inside, &doc).unwrap(), found);
+            let node = doc
+                .feature_nodes
+                .iter_mut()
+                .find(|n| n.id == "feature:tool");
+            node.unwrap().suppressed = true;
+            assert_eq!(warnings(&doc), []);
+        }
     }
 }
