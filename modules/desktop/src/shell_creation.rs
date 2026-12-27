@@ -5,8 +5,7 @@ use crate::edge_creation::{
 };
 pub use crate::edge_creation::{BodyCorner, BodySide};
 use crate::editor::{
-    feature_tree, verify_editor_document, verify_editor_document_native, EditorEvidence,
-    FeatureEditResult,
+    feature_tree, verified, verify_editor_document_native, EditorEvidence, FeatureEditResult,
 };
 use opencad_ai::{DesignPatch, FeaturePosition, PatchOperation};
 use opencad_core::{Length, OpenCadError, Result};
@@ -333,10 +332,10 @@ pub fn plan_shell_create_with_kernel<K: GeometryKernel>(
     opencad_ai::ensure_patch_valid(&opencad_file::dry_run_patch_document(doc, &patch))?;
     let mut candidate = doc.clone();
     apply_patch_to_document(&mut candidate, &patch)?;
-    let evidence = verify_editor_document(&candidate, kernel)?;
+    let (evidence, after) = verified(&candidate, kernel)?;
 
-    let after = regenerated(&candidate, kernel)?;
     let output = after
+        .model
         .outputs
         .get(&state.suggested_feature_id)
         .and_then(|o| o.body.clone())

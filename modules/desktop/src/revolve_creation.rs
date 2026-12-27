@@ -1,7 +1,6 @@
 //! ADR-116: backend-owned rectangle/axis choices and verified revolve creation.
 use crate::editor::{
-    feature_tree, verify_editor_document, verify_editor_document_native, EditorEvidence,
-    FeatureEditResult,
+    feature_tree, verify_editor_document_native, EditorEvidence, FeatureEditResult, Rebuilt,
 };
 use opencad_ai::{DesignPatch, FeaturePosition, PatchOperation};
 use opencad_core::{OpenCadError, Result};
@@ -374,16 +373,17 @@ pub fn plan_revolve_create_with_kernel<K: GeometryKernel>(
     let mut candidate = doc.clone();
     apply_patch_to_document(&mut candidate, &patch)?;
 
-    let model = regenerated(&candidate, kernel)?;
+    let part = Rebuilt::new(&candidate, kernel)?;
+    let model = &part.model;
     let (geometry, displacement) = admitted_geometry(
-        &model,
+        model,
         &create.sketch_feature,
         &create.profile_ref,
         choice.axis_origin_m,
         choice.axis_direction,
         angle_rad,
     )?;
-    let evidence = verify_editor_document(&candidate, kernel)?;
+    let evidence = part.evidence(&candidate, kernel)?;
     // Compare the real kernel body with the exact annular-sector formulas. The
     // extra allowance is zero unless solved corners moved by `displacement`.
     let body = model
