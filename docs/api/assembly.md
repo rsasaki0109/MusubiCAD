@@ -39,7 +39,7 @@ tolerance. Common volume is computed exactly through the kernel-neutral
 disjoint intersection as zero volume instead of failing; the OCCT backend sums
 the exact volumes of every resulting piece. Common volume must be strictly
 greater than the threshold; output pairs are sorted by `InstanceId` regardless
-of scene input order.
+of scene input order. The bounds of each body are computed once.
 
 ## Regeneration report
 

@@ -80,7 +80,7 @@ runtime command or `.ocad` field is introduced by this ADR.
 | Function | Contract |
 |---|---|
 | `inspect_document(path)` | Open and summarize document metadata, graph counts, and semantic references |
-| `preview_document(path)` | Regenerate, tessellate, and render a deterministic offscreen PNG preview; for an assembly, `warnings` names cuts that miss in its parts |
+| `preview_document(path)` | Regenerate, tessellate, and render a deterministic offscreen PNG preview; for an assembly, `warnings` names cuts that miss in its parts, and interference is not checked |
 | `regenerate_document(path)` | Read-only OCCT regeneration report and triangle count for a part document |
 | `inspect_document_regeneration(path)` | Read-only `RegenInspectionResult`: where a part stops regenerating, which features the failure blocks, and the body it was building on (MCAD-P6-006) |
 | `inspect_parameter_intent(path, id)` | `ParameterIntent`: what drives a parameter and which features an edit to it regenerates |

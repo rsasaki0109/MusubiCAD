@@ -169,11 +169,16 @@ fn load_assembly_view_data(input: &str, doc: OcadDocument, name: String) -> Resu
 
     #[cfg(feature = "occt")]
     {
-        let evidence = load_assembly_evidence_from_document(input, &doc)?;
-        let warnings = crate::library_insert::assembly_part_warnings(&evidence.report).messages();
+        let assembly = doc.assembly.as_ref().ok_or_else(|| {
+            opencad_core::OpenCadError::validation("assembly document missing model")
+        })?;
+        // A view does not show interference, so none is computed (MCAD-P17-059).
+        let kernel = opencad_kernel_occt::OcctGeometryKernel::new();
+        let (scene, report) = regenerate_assembly_scene(input, &doc, assembly, None, &kernel)?;
+        let warnings = crate::library_insert::assembly_part_warnings(&report).messages();
         Ok(ViewData {
             selection_frame: None,
-            scene: evidence.scene,
+            scene,
             overlay: SketchOverlay::default(),
             name,
             feature_nodes: Vec::new(),
@@ -265,21 +270,42 @@ pub fn load_assembly_presentation(
         .assembly
         .as_ref()
         .ok_or_else(|| opencad_core::OpenCadError::validation("assembly document missing model"))?;
-    let assembly_root = assembly_root_for_path(Path::new(input));
     let kernel = OcctGeometryKernel::new();
+    let (scene, report) = regenerate_assembly_scene(input, doc, assembly, exploded_view, &kernel)?;
+    let interference_count = detect_interferences(&kernel, &report.scene, 1e-12)?.len();
+    let motion_interference =
+        opencad_ai::motion_interference_evidence(&kernel, assembly, &report.scene, assertions);
+    Ok(AssemblyEvidence {
+        scene,
+        report,
+        interference_count,
+        motion_interference,
+    })
+}
+
+/// Regenerate an assembly and build the scene that shows it.
+#[cfg(feature = "occt")]
+fn regenerate_assembly_scene(
+    input: &str,
+    doc: &OcadDocument,
+    assembly: &opencad_assembly::AssemblyModel,
+    exploded_view: Option<&str>,
+    kernel: &opencad_kernel_occt::OcctGeometryKernel,
+) -> Result<(RenderScene, opencad_assembly::AssemblyRegenReport)> {
+    let assembly_root = assembly_root_for_path(Path::new(input));
     let registry = FeatureRegistry::with_defaults();
     let libraries = opencad_assembly::LibraryResolver::load_if_present(&assembly_root)?;
     let report = opencad_assembly::regenerate_assembly_with_libraries(
         assembly,
         &doc.metadata.id,
         &assembly_root,
-        &kernel,
+        kernel,
         &registry,
         &mut load_child_document,
         libraries.as_ref(),
     )?;
     let instance_meshes =
-        tessellate_assembly_instances(&kernel, &report.scene, &TessellationSettings::default())?;
+        tessellate_assembly_instances(kernel, &report.scene, &TessellationSettings::default())?;
     let instance_meshes = if let Some(id) = exploded_view {
         if report.successful_instances != report.instance_count {
             return Err(opencad_core::OpenCadError::validation(
@@ -300,15 +326,7 @@ pub fn load_assembly_presentation(
         .map(|(index, _)| INSTANCE_COLORS[index % INSTANCE_COLORS.len()])
         .collect();
     let render_scene = RenderScene::from_mesh_sets_with_colors(&mesh_sets, Some(&colors))?;
-    let interference_count = detect_interferences(&kernel, &report.scene, 1e-12)?.len();
-    let motion_interference =
-        opencad_ai::motion_interference_evidence(&kernel, assembly, &report.scene, assertions);
-    Ok(AssemblyEvidence {
-        scene: render_scene,
-        report,
-        interference_count,
-        motion_interference,
-    })
+    Ok((render_scene, report))
 }
 
 fn assembly_root_for_path(path: &Path) -> PathBuf {
