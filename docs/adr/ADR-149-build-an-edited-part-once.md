@@ -37,4 +37,5 @@ per request.
 
 The forms that create features still verify the written document with a separate
 native build, now one instead of two. After an edit the app also rebuilds the part
-for each creation form and the preview; that is a separate task.
+for each creation form and the preview. [ADR-150](ADR-150-fill-the-creation-forms-from-one-build.md)
+removes this for the forms.

@@ -42,7 +42,9 @@ through-all sides of a cut into lengths ([ADR-146](../adr/ADR-146-cut-through-al
 [ADR-148](../adr/ADR-148-change-the-depth-of-a-hole.md)).
 
 An edit builds its candidate part once; every check measures that part, which is
-dropped with the request ([ADR-149](../adr/ADR-149-build-an-edited-part-once.md)).
+dropped with the request ([ADR-149](../adr/ADR-149-build-an-edited-part-once.md)). After a
+load or an edit, eight creation forms are likewise filled from one build
+([ADR-150](../adr/ADR-150-fill-the-creation-forms-from-one-build.md)).
 
 P17-015 / [ADR-125](../adr/ADR-125-reviewed-native-sweep-controls.md) adds sweep
 controls. `opencad_geometry::SweepShape` predicts the exact solid and refuses paths

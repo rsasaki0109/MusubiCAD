@@ -13,6 +13,13 @@ P17-029 adds `ExtrudeMode` to `FeatureEdit::CreateExtrude`: the
 [feature editor](feature-editor.md) can join an extrusion to the current body or
 cut it, and `FeatureEditPlan::combination` reports the change.
 
+P17-070 adds `creation_forms::inspect_document_creation_forms`, Tauri command
+`inspect_creation_forms_cmd` and Agent method `opencad.inspect_creation_forms`, with
+the single parameter `path`. It returns `hole`, `revolve`, `fillet`, `chamfer`,
+`shell`, `pattern`, `loft` and `sweep`, each as its own inspect command returns it,
+from one build of the part. A form that fails is `null`, with its message under
+`refused`. The app uses it to fill these forms; the separate commands remain.
+
 P17-015 adds [reviewed sweep controls](sweep-creation.md):
 `inspect_document_sweep_creation`, `plan_document_sweep_create` and
 `apply_document_sweep_create` move an outline along a path.

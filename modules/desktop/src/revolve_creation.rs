@@ -1,4 +1,5 @@
 //! ADR-116: backend-owned rectangle/axis choices and verified revolve creation.
+use crate::edge_creation::SharedPart;
 use crate::editor::{
     feature_tree, verify_editor_document_native, EditorEvidence, FeatureEditResult, Rebuilt,
 };
@@ -6,7 +7,7 @@ use opencad_ai::{DesignPatch, FeaturePosition, PatchOperation};
 use opencad_core::{OpenCadError, Result};
 use opencad_feature::{
     datum::DatumGeometry, profile_to_solved, revolve::profile_plane_for_workplane,
-    FeatureDefinition, FeatureNode, FeatureRegistry, PartModel, RevolveFeature,
+    FeatureDefinition, FeatureNode, PartModel, RevolveFeature,
 };
 use opencad_file::{
     apply_patch_to_document, apply_patch_with_history, document_design_state, read_ocad,
@@ -90,17 +91,6 @@ fn invalid(message: &str) -> OpenCadError {
     OpenCadError::validation(format!("revolve creation: {message}"))
 }
 
-fn regenerated<K: GeometryKernel>(doc: &OcadDocument, kernel: &K) -> Result<PartModel> {
-    let mut model = doc.clone().into_part_model();
-    model.regenerate(
-        kernel,
-        &FeatureRegistry::with_defaults(),
-        Some(&doc.parameters),
-        Some(&doc.semantic_refs),
-    )?;
-    Ok(model)
-}
-
 /// Solved corners keep a residue far below the 1 nm position tolerance. Return
 /// the rectangle aligned with the sketch axes within that tolerance, plus the
 /// largest corner displacement (m). This is a measuring reference only: source
@@ -178,6 +168,11 @@ pub fn revolve_creation_state_with_kernel<K: GeometryKernel>(
     doc: &OcadDocument,
     kernel: &K,
 ) -> Result<RevolveCreationState> {
+    form_state(&SharedPart::new(doc, kernel))
+}
+
+pub(crate) fn form_state<K: GeometryKernel>(part: &SharedPart<K>) -> Result<RevolveCreationState> {
+    let doc = part.doc;
     let tree = feature_tree(doc)?;
     let n = (1..=doc.feature_nodes.len().saturating_add(1))
         .find(|n| {
@@ -203,7 +198,7 @@ pub fn revolve_creation_state_with_kernel<K: GeometryKernel>(
         doc,
         &DesignPatch::default(),
     ))?;
-    let model = regenerated(doc, kernel)?;
+    let model = part.model()?;
     // A new body would replace the active one instead of combining with it.
     if model.outputs.values().any(|o| o.body.is_some()) {
         return Ok(state);
@@ -271,7 +266,7 @@ pub fn revolve_creation_state_with_kernel<K: GeometryKernel>(
         {
             for (axis, axis_name, origin, direction) in &axes {
                 let Ok((geometry, _)) =
-                    admitted_geometry(&model, id, profile_ref, *origin, *direction, TAU)
+                    admitted_geometry(model, id, profile_ref, *origin, *direction, TAU)
                 else {
                     continue;
                 };

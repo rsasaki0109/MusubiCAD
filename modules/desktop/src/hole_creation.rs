@@ -1,4 +1,5 @@
 //! ADR-111: backend-owned stock/entry/circle choices and verified hole creation.
+use crate::edge_creation::SharedPart;
 use crate::editor::{
     feature_tree, verify_editor_document, verify_editor_document_native, EditorEvidence,
     FeatureEditResult,
@@ -130,6 +131,11 @@ pub fn hole_creation_state_with_kernel<K: GeometryKernel>(
     doc: &OcadDocument,
     kernel: &K,
 ) -> Result<HoleCreationState> {
+    form_state(&SharedPart::new(doc, kernel))
+}
+
+pub(crate) fn form_state<K: GeometryKernel>(part: &SharedPart<K>) -> Result<HoleCreationState> {
+    let (doc, kernel) = (part.doc, part.kernel);
     let tree = feature_tree(doc)?;
     let n = (1..=doc.feature_nodes.len().saturating_add(1))
         .find(|n| {
@@ -152,13 +158,7 @@ pub fn hole_creation_state_with_kernel<K: GeometryKernel>(
         doc,
         &DesignPatch::default(),
     ))?;
-    let mut model = doc.clone().into_part_model();
-    model.regenerate(
-        kernel,
-        &FeatureRegistry::with_defaults(),
-        Some(&doc.parameters),
-        Some(&doc.semantic_refs),
-    )?;
+    let model = part.model()?;
     let Some(stock) = doc
         .feature_graph
         .ordered_ids()

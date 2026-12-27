@@ -85,6 +85,13 @@ fn apply_library_override_cmd(
 }
 
 #[tauri::command]
+fn inspect_creation_forms_cmd(
+    path: String,
+) -> Result<opencad_desktop::creation_forms::CreationForms, String> {
+    opencad_desktop::creation_forms::inspect_document_creation_forms(&path).map_err(map_error)
+}
+
+#[tauri::command]
 fn inspect_hole_creation_cmd(
     path: String,
 ) -> Result<opencad_desktop::hole_creation::HoleCreationState, String> {
@@ -636,6 +643,7 @@ fn run_gui() {
             apply_feature_edit_cmd,
             inspect_sketches_cmd,
             inspect_sketch_curve_edit_cmd,
+            inspect_creation_forms_cmd,
             inspect_hole_creation_cmd,
             plan_hole_create_cmd,
             apply_hole_create_cmd,
