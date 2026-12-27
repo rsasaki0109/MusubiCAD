@@ -36,7 +36,7 @@ pub struct FeatureRow {
     pub inputs: Vec<String>,
     pub fields: Vec<FeatureField>,
     pub closed_profiles: Vec<String>,
-    /// Present for extrusions; `set_extent` takes the same fields.
+    /// Present for extrusions and holes; `set_extent` takes the same fields.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extent: Option<ExtrudeSides>,
 }
@@ -102,8 +102,8 @@ pub enum FeatureEdit {
         #[serde(default, skip_serializing_if = "String::is_empty")]
         back_length_expr: String,
     },
-    /// Change where an existing extrusion runs. It keeps its outline and result
-    /// (ADR-147).
+    /// Change where an existing extrusion or hole runs. It keeps its outline and
+    /// result (ADR-147, ADR-148).
     SetExtent {
         id: String,
         extent: ExtrudeSides,
@@ -219,21 +219,41 @@ fn length_fields(definition: &FeatureDefinition) -> Vec<(&str, String)> {
     vec![(field, millimetres(expr, value))]
 }
 
-/// The form fields of a stored extrusion.
+/// The extent of an extrusion or hole, and the expression that drives it.
+fn stored_extent(
+    definition: &mut FeatureDefinition,
+) -> Option<(&mut ExtrudeExtent, &mut Option<String>)> {
+    match definition {
+        FeatureDefinition::Extrude(def) => Some((&mut def.extent, &mut def.length_expr)),
+        FeatureDefinition::Hole(def) => Some((&mut def.depth, &mut def.depth_expr)),
+        FeatureDefinition::StandardHole(def) => {
+            Some((&mut def.hole.depth, &mut def.hole.depth_expr))
+        }
+        _ => None,
+    }
+}
+
+/// The form fields of a stored extrusion or hole.
 fn extrude_sides(node: &FeatureNode) -> Option<ExtrudeSides> {
-    let FeatureDefinition::Extrude(def) = &node.definition else {
-        return None;
-    };
+    let mut definition = node.definition.clone();
+    let (extent, expr) = stored_extent(&mut definition)?;
+    if let (ExtrudeExtent::ThroughAll, Some(expr)) = (&*extent, &*expr) {
+        // An expression turns it into a distance.
+        return Some(ExtrudeSides {
+            length_expr: expr.clone(),
+            ..ExtrudeSides::default()
+        });
+    }
     let mut sides = ExtrudeSides {
-        reversed: def.extent.is_reversed(),
+        reversed: extent.is_reversed(),
         through_all: matches!(
-            def.extent,
+            extent,
             ExtrudeExtent::ThroughAll
                 | ExtrudeExtent::ReversedThroughAll
                 | ExtrudeExtent::ThroughAllBothSides
         ),
         symmetric: matches!(
-            def.extent,
+            extent,
             ExtrudeExtent::Symmetric { .. } | ExtrudeExtent::ThroughAllBothSides
         ),
         ..ExtrudeSides::default()
@@ -470,9 +490,11 @@ fn combined_plan<K: GeometryKernel>(
 /// Refuse a join or cut that no longer changes the body it works on.
 fn changes_its_target<K: GeometryKernel>(doc: &OcadDocument, id: &str, kernel: &K) -> Result<()> {
     let model = crate::edge_creation::regenerated(doc, kernel)?;
-    let Some(FeatureDefinition::Extrude(def)) = model.nodes.get(id).map(|node| &node.definition)
-    else {
-        return Ok(());
+    let target = match model.nodes.get(id).map(|node| &node.definition) {
+        Some(FeatureDefinition::Extrude(def)) => def.target_feature.as_deref(),
+        Some(FeatureDefinition::Hole(def)) => Some(&*def.target_feature),
+        Some(FeatureDefinition::StandardHole(def)) => Some(&*def.hole.target_feature),
+        _ => None,
     };
     let volume = |id: &str| {
         body(&model, id)
@@ -480,13 +502,13 @@ fn changes_its_target<K: GeometryKernel>(doc: &OcadDocument, id: &str, kernel: &
             .transpose()
             .map(|found| found.map(|(volume, _)| volume))
     };
-    let target = def.target_feature.as_deref().map(volume).transpose()?;
+    let target = target.map(volume).transpose()?;
     let (Some(Some(before)), Some(after)) = (target, volume(id)?) else {
         return Ok(()); // a new body, or suppressed
     };
     if (after - before).abs() <= before * UNCHANGED_TOLERANCE {
         return Err(OpenCadError::validation(
-            "the extrusion would not change the body; try the other direction or a different length",
+            "the feature would not change the body; try the other direction or a different length",
         ));
     }
     Ok(())
@@ -533,19 +555,38 @@ fn edit_patch(doc: &OcadDocument, revision: &str, edit: &FeatureEdit) -> Result<
                 .iter()
                 .find(|node| &node.id == id)
                 .ok_or_else(|| OpenCadError::not_found(format!("feature '{id}'")))?;
-            let FeatureDefinition::Extrude(stored) = &node.definition else {
-                return Err(OpenCadError::validation("set_extent is for extrusions"));
+            let mut definition = node.definition.clone();
+            let hole = !matches!(definition, FeatureDefinition::Extrude(_));
+            let cut = match &definition {
+                FeatureDefinition::Extrude(def) => def.operation == ExtrudeOperation::Cut,
+                _ => true,
             };
-            let mut def = stored.clone();
+            let Some((stored, stored_expr)) = stored_extent(&mut definition) else {
+                return Err(OpenCadError::validation(
+                    "set_extent is for extrusions and holes without a seat",
+                ));
+            };
             // The same form keeps a stored number without an expression.
             if extrude_sides(node).as_ref() != Some(extent) {
-                let cut = def.operation == ExtrudeOperation::Cut;
-                def.extent = admitted_extent(doc, extent, cut)?;
-                def.length_expr = (!extent.through_all).then(|| extent.length_expr.clone());
+                let admitted = admitted_extent(doc, extent, cut)?;
+                if hole
+                    && !matches!(
+                        admitted,
+                        ExtrudeExtent::Distance { .. }
+                            | ExtrudeExtent::Symmetric { .. }
+                            | ExtrudeExtent::ThroughAll
+                    )
+                {
+                    return Err(OpenCadError::validation(
+                        "a hole runs one way, or the same length to both sides",
+                    ));
+                }
+                *stored = admitted;
+                *stored_expr = (!extent.through_all).then(|| extent.length_expr.clone());
             }
             PatchOperation::ReplaceFeatureDefinition {
                 id: id.clone(),
-                definition: FeatureDefinition::Extrude(def),
+                definition,
             }
         }
         FeatureEdit::SetExpression { id, field, expr } => {

@@ -5,7 +5,8 @@ MCAD-P17-029 lets `create_extrude` in `plan_feature_edit` and `apply_feature_edi
 `through_all` for cuts that follow the body's size, MCAD-P17-031 `reversed` and
 MCAD-P17-032 `symmetric` (the length to each side). MCAD-P17-061 adds
 `back_length_expr`, a second length the other way. MCAD-P17-063 adds the operation
-`set_extent`, which changes these on an existing extrusion.
+`set_extent`, which changes these on an existing extrusion. MCAD-P17-064 extends it to holes, between a
+depth and through all.
 In a patch these are the extrude extents `through_all`, `reversed` and
 `symmetric` (with `length`), `reversed_through_all`, `through_all_both_sides`, and `two_sided` with `length`,
 `back_length` and optional `back_length_expr`.

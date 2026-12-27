@@ -11,7 +11,8 @@ are defined in the [canonical roadmap](roadmap.md).
 | Area | Status | Current evidence | Remaining work |
 |---|---|---|---|
 | README hero gallery (MCAD-P15-010) | Implemented; complete upon qualifying main merge | Ten new 600 × 400 looping native CLI GIFs (5,892,465 bytes combined), opening two-column gallery with source links and early Install navigation; reproducible generator and source/output hash, command, frame and timing manifest | Existing rendering/features only; no new CAD or host evidence and no maturity increment |
-| Change where an extrusion runs (MCAD-P17-063) | Implemented; complete upon qualifying main merge | Every extent from every other, exact volumes, a refusal when a join or cut would change nothing | The outline and the result (new body, join or cut) stay as made |
+| Change the depth of a hole (MCAD-P17-064) | Implemented; complete upon qualifying main merge | Depth to through all and back from both faces with exact volumes and kept face references | Holes with a counterbore or countersink keep an explicit depth |
+| Change where an extrusion runs (MCAD-P17-063) | Complete: PR #239 | Every extent from every other, exact volumes, a refusal when a join or cut would change nothing | The outline and the result (new body, join or cut) stay as made |
 | Cuts through all to both sides (MCAD-P17-062) | Complete: PR #238 | Exact volume, a body that grows past 1 m, saved file | Holes run one way only |
 | Extrusions with a length for each side (MCAD-P17-061) | Complete: PR #237 | New body, join and cut with exact volume and place; editable lengths; saved file | Holes and ribs refuse it |
 | Faster check of joint motion (MCAD-P17-060) | Complete: PR #236 | Bounds once for each body and pose | Most of the remaining time is the exact check of parts whose bounds overlap |

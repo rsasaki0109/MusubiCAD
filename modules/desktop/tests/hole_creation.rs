@@ -761,3 +761,161 @@ fn packed_expanded_review_failure_history_and_live_parameter_sources() {
         assert_eq!(def.bore_depth_expr.as_deref(), Some("bore_depth"));
     }
 }
+
+#[test]
+fn a_made_hole_changes_between_a_depth_and_through_all() {
+    fn set<K: GeometryKernel>(
+        doc: &mut OcadDocument,
+        kernel: &K,
+        id: &str,
+        extent: ExtrudeSides,
+    ) -> opencad_core::Result<FeatureEditResult> {
+        let revision = feature_tree(doc).unwrap().revision;
+        let id = id.into();
+        let edit = FeatureEdit::SetExtent { id, extent };
+        apply_feature_edit_with_kernel(
+            doc,
+            &revision,
+            edit,
+            &mut DocumentHistory::default(),
+            kernel,
+        )
+    }
+    let through = || ExtrudeSides {
+        through_all: true,
+        ..ExtrudeSides::default()
+    };
+    let deep = |length: &str| ExtrudeSides {
+        length_expr: length.into(),
+        ..ExtrudeSides::default()
+    };
+    let offered = |doc: &OcadDocument, id: &str| {
+        let tree = feature_tree(doc).unwrap();
+        tree.rows.into_iter().find(|r| r.id == id).unwrap().extent
+    };
+    let kernel = OcctGeometryKernel::new();
+    for bottom in [false, true] {
+        let mut doc = fixture();
+        let mut create = intent(&doc);
+        create.seat = HoleSeatInput::None;
+        create.depth = "6 mm".into();
+        if bottom {
+            create.face_ref = "ref:face:plate_bottom".into();
+            create.sketch_feature = "feature:sketch_bottom".into();
+            create.profile_ref = "sketch:bottom_axis/profile:outer".into();
+        }
+        apply_hole_create_with_kernel(&mut doc, &create, &mut DocumentHistory::default(), &kernel)
+            .unwrap();
+        assert_eq!(offered(&doc, "feature:hole_1"), Some(deep("6 mm")));
+        let resolved = |doc: &OcadDocument| {
+            let mut model = doc.clone().into_part_model();
+            let report = model
+                .regenerate(
+                    &kernel,
+                    &FeatureRegistry::with_defaults(),
+                    Some(&doc.parameters),
+                    Some(&doc.semantic_refs),
+                )
+                .unwrap();
+            assert!(
+                report
+                    .reference_provenance
+                    .iter()
+                    .all(|r| !r.status.is_unresolved()),
+                "{:?}",
+                report.reference_provenance
+            );
+        };
+
+        set(&mut doc, &kernel, "feature:hole_1", through()).unwrap();
+        assert_eq!(offered(&doc, "feature:hole_1"), Some(through()));
+        measure(&doc, &kernel, bottom, 0, 10.);
+        resolved(&doc);
+        // From the bottom face it passes a plate that becomes thicker. The other
+        // sketch is on a fixed plane, which a thicker plate would bury.
+        if bottom {
+            let mut thick = doc.clone();
+            thick
+                .parameters
+                .set_expr("param:stock_height", "25 mm")
+                .unwrap();
+            let mut model = thick.clone().into_part_model();
+            model
+                .regenerate(
+                    &kernel,
+                    &FeatureRegistry::with_defaults(),
+                    Some(&thick.parameters),
+                    Some(&thick.semantic_refs),
+                )
+                .unwrap();
+            let mass = kernel
+                .mass_properties(model.active_body().unwrap(), 1.)
+                .unwrap();
+            let wanted = (1200. - PI * 3.3 * 3.3) * 25.;
+            assert!(
+                (mass.volume_m3 * 1e9 - wanted).abs() < 1e-4 * wanted,
+                "{mass:?}"
+            );
+        }
+        set(
+            &mut doc,
+            &kernel,
+            "feature:hole_1",
+            deep("bore_depth - 2 mm"),
+        )
+        .unwrap();
+        measure(&doc, &kernel, bottom, 0, 8.);
+        resolved(&doc);
+
+        let state = document_design_state(&doc);
+        for wrong in [
+            ExtrudeSides {
+                reversed: true,
+                ..deep("6 mm")
+            },
+            ExtrudeSides {
+                back_length_expr: "2 mm".into(),
+                ..deep("6 mm")
+            },
+            ExtrudeSides {
+                symmetric: true,
+                ..through()
+            },
+            deep("0 mm"),
+            ExtrudeSides {
+                length_expr: "6 mm".into(),
+                ..through()
+            },
+        ] {
+            assert!(set(&mut doc, &kernel, "feature:hole_1", wrong).is_err());
+        }
+        assert_eq!(document_design_state(&doc), state);
+    }
+
+    // A hole with a seat keeps an explicit bore depth.
+    let mut doc = fixture();
+    let create = intent(&doc);
+    apply_hole_create_with_kernel(&mut doc, &create, &mut DocumentHistory::default(), &kernel)
+        .unwrap();
+    assert_eq!(offered(&doc, "feature:hole_1"), None);
+    let error = set(&mut doc, &kernel, "feature:hole_1", through()).unwrap_err();
+    assert!(error.to_string().contains("without a seat"), "{error}");
+
+    // A plain hole in a stored part.
+    let example = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/bracket.ocad.d");
+    let mut doc = opencad_file::read_ocad(example).unwrap();
+    assert_eq!(offered(&doc, "feature:hole_mount"), Some(deep("thickness")));
+    let made = set(&mut doc, &kernel, "feature:hole_mount", through()).unwrap();
+    let node = doc
+        .feature_nodes
+        .iter()
+        .find(|n| n.id == "feature:hole_mount");
+    let FeatureDefinition::Hole(hole) = &node.unwrap().definition else {
+        panic!("hole");
+    };
+    assert_eq!(hole.depth_expr, None);
+    let before = opencad_file::read_ocad(example).unwrap();
+    let before = verify_editor_document(&before, &kernel).unwrap().volume_m3;
+    let (before, after) = (before.unwrap(), made.evidence.volume_m3.unwrap());
+    assert!((after / before - 1.).abs() < 1e-9, "{after} {before}");
+}

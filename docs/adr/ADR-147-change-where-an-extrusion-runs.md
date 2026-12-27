@@ -31,5 +31,6 @@ references that later features use.
 ## Consequences
 
 - The stored format is unchanged.
+- [ADR-148](ADR-148-change-the-depth-of-a-hole.md) extends the operation to holes.
 - The volume check covers the edited extrusion. It does not predict the exact
   solid, as the plan of a new join or cut does.

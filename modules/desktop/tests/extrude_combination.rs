@@ -888,7 +888,7 @@ fn an_existing_extrusion_can_change_its_direction_and_extent() {
     assert!(change(&doc, set(boss, of("25 mm"))).is_err());
     let reason = |edit| change(&doc, edit).unwrap_err().to_string();
     assert!(reason(set(boss, through(false, false))).contains("through_all is for a cut"));
-    assert!(reason(set("feature:block_low", of("5 mm"))).contains("for extrusions"));
+    assert!(reason(set("feature:block_low", of("5 mm"))).contains("for extrusions and holes"));
     assert!(reason(set(cut, through(true, true))).contains("cannot be reversed"));
     assert!(change(&doc, set(cut, of("5"))).is_err());
 
