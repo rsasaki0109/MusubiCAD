@@ -44,6 +44,7 @@ fn analytic_edits<K: GeometryKernel>(kernel: &K) {
             through_all: false,
             reversed: false,
             symmetric: false,
+            back_length_expr: String::new(),
         },
     );
     assert!((evidence.volume_m3.unwrap() - 0.15 * 0.04 * 0.04 * 0.008).abs() < 1e-12);

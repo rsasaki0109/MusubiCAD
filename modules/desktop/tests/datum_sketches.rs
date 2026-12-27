@@ -190,6 +190,7 @@ fn physical<K: GeometryKernel>(kernel: &K) {
                 through_all: false,
                 reversed: false,
                 symmetric: false,
+                back_length_expr: String::new(),
             },
             &mut history,
             kernel,
@@ -493,6 +494,7 @@ fn datum_drafts_do_not_disable_assertions_or_profile_consumers() {
             through_all: false,
             reversed: false,
             symmetric: false,
+            back_length_expr: String::new(),
         },
         &mut history,
         &kernel

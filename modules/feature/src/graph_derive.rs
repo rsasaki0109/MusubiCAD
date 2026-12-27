@@ -365,6 +365,18 @@ impl FeatureDefinition {
             }
             return expressions;
         }
+        if let Self::Extrude(def) = self {
+            let back = match &def.extent {
+                opencad_geometry::ExtrudeExtent::TwoSided {
+                    back_length_expr, ..
+                } => back_length_expr.as_ref(),
+                _ => None,
+            };
+            return present([
+                ("length_expr", def.length_expr.as_ref()),
+                ("extent.back_length_expr", back),
+            ]);
+        }
         if let Self::Rib(def) = self {
             return present([
                 ("thickness_expr", def.thickness_expr.as_ref()),
@@ -372,7 +384,6 @@ impl FeatureDefinition {
             ]);
         }
         let (field, expr) = match self {
-            Self::Extrude(def) => ("length_expr", def.length_expr.as_ref()),
             Self::Revolve(def) => ("angle_expr", def.angle_expr.as_ref()),
             Self::StandardHole(def) => ("depth_expr", def.hole.depth_expr.as_ref()),
             Self::Hole(def) => ("depth_expr", def.depth_expr.as_ref()),
@@ -382,7 +393,8 @@ impl FeatureDefinition {
             Self::Draft(def) => ("angle_expr", def.angle_expr.as_ref()),
             Self::CylindricalDraft(def) => ("angle_expr", def.angle_expr.as_ref()),
             Self::LinearPattern(def) => ("spacing_expr", def.spacing_expr.as_ref()),
-            Self::SeatedStandardHole(_)
+            Self::Extrude(_)
+            | Self::SeatedStandardHole(_)
             | Self::DatumPlane(_)
             | Self::DatumAxis(_)
             | Self::Sketch(_)

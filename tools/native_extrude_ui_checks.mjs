@@ -84,6 +84,16 @@ export async function checkNativeExtrude({evaluate,until,source,logicalSource,pa
   await turn('');await history('undo');assert.deepEqual(logicalSource(),block);
   checks.push('native extrude joins a boss that runs to both sides of its plane');
 
+  // 5 mm up from the plane at 40 mm and 25 mm down to the block.
+  const back='getComputedStyle(document.getElementById("feature-back-length-label")).display!=="none"';
+  assert(!await evaluate(back));await turn('two_sided');assert(await evaluate(back));
+  await fill('block_top','5 mm','join','Two lengths');await change('feature-back-length','25 mm');
+  assert.match(await review(),/length 5 mm and 25 mm the other way, join to Block: adds 23400\.000 mm³\. Result: 41400\.000 mm³/);
+  const uneven=await apply();
+  assert.deepEqual(uneven['features.json'].feature_nodes.find(n=>n.id==='feature:extrude_2').definition.extent,{type:'two_sided',length:{value_si:0.005},back_length:{value_si:0.025},back_length_expr:'25 mm'});
+  await turn('');assert(!await evaluate(back));await history('undo');assert.deepEqual(logicalSource(),block);
+  checks.push('native extrude joins a boss with a different length to each side of its plane');
+
   await fill('block_mid','10 mm','join','Boss');await review();await change('feature-mode','cut');assert(await hidden());
   await fill('block_mid','10 mm','join','Boss');await change('feature-id','feature:boss');await review();
   await evaluate(`${$('feature-cancel')}.click()`);assert(await hidden());assert.deepEqual(logicalSource(),block);

@@ -40,6 +40,16 @@
             },
             {
               "type": "object",
+              "required": ["type", "length", "back_length"],
+              "properties": {
+                "type": { "const": "two_sided" },
+                "length": { "type": "object", "required": ["value_si"], "properties": { "value_si": { "type": "number" } } },
+                "back_length": { "type": "object", "required": ["value_si"], "properties": { "value_si": { "type": "number" } } },
+                "back_length_expr": { "type": ["string", "null"] }
+              }
+            },
+            {
+              "type": "object",
               "required": ["type"],
               "properties": { "type": { "enum": ["through_all", "reversed_through_all"] } }
             }

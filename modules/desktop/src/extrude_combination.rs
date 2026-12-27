@@ -10,8 +10,8 @@ use opencad_feature::{
 };
 use opencad_file::OcadDocument;
 use opencad_geometry::{
-    ExtrudeExtent, ExtrudeOperation, GeometryKernel, ProfileSegment, SketchPlacement, SolvedSketch,
-    SweepShape,
+    ExtrudeExtent, ExtrudeOperation, ForwardExtrude, GeometryKernel, ProfileSegment,
+    SketchPlacement, SolvedSketch, SweepShape,
 };
 use opencad_sketch::workplane::Workplane;
 
@@ -64,15 +64,14 @@ fn predict(
     })
 }
 
-/// Join or cut the admitted new-body extrusion `boss`, whose length is `length_m`
-/// unless it cuts through the whole body.
+/// Join or cut the admitted new-body extrusion `boss`.
 /// Also returns the ID and name of the body's feature.
 pub(crate) fn combine<K: GeometryKernel>(
     doc: &OcadDocument,
     kernel: &K,
     (id, name): (&str, &str),
     mode: LoftMode,
-    (boss, length_m): (&ExtrudeFeature, Option<f64>),
+    boss: &ExtrudeFeature,
 ) -> Result<((String, String), VerifiedSolid)> {
     let model = regenerated(doc, kernel)?;
     let (target, target_body) = crate::edge_creation::current_body(doc, &model)
@@ -101,21 +100,25 @@ pub(crate) fn combine<K: GeometryKernel>(
     if mode == LoftMode::Cut && uses_face_local_workplane(sketch) {
         direction = direction.map(|d| -d);
     }
-    let (_, direction) = boss.extent.forward(direction);
-    let length = match length_m {
-        Some(length_m) => Length::from_meters(length_m),
-        None => through_all_length(kernel, &target_body, plane.origin_m, direction)?,
-    };
-    // Both sides are one extrusion of twice the length from its far end.
-    let length = if matches!(boss.extent, ExtrudeExtent::Symmetric { .. }) {
-        for (origin, d) in plane.origin_m.iter_mut().zip(direction) {
-            *origin -= d * length.meters();
+    let ForwardExtrude {
+        extent,
+        direction,
+        shift_m,
+    } = boss.extent.forward(direction);
+    plane = plane.moved(shift_m);
+    let length = match extent {
+        ExtrudeExtent::Distance { length } => length,
+        // Both sides are one extrusion of twice the length from its far end.
+        ExtrudeExtent::Symmetric { length } => {
+            plane = plane.moved(direction.map(|d| -d * length.meters()));
+            Length::from_meters(length.meters() * 2.)
         }
-        outline.placement = Some(plane);
-        Length::from_meters(length.meters() * 2.)
-    } else {
-        length
+        ExtrudeExtent::ThroughAll => {
+            through_all_length(kernel, &target_body, plane.origin_m, direction)?
+        }
+        _ => return Err(ExtrudeExtent::not_forward()),
     };
+    outline.placement = Some(plane);
     let predicted = [predict(&outline, plane, direction, length.meters())?];
     // A cut can run against the plane's normal, unlike a new body, so the
     // extrusion alone is built here and not from a trial feature.

@@ -260,6 +260,14 @@ fn resolve_feature_node(
                 let meters = eval_length_expr(expr, values)?;
                 extrude.extent = extrude.extent.with_length(Length::from_meters(meters));
             }
+            if let opencad_geometry::ExtrudeExtent::TwoSided {
+                back_length,
+                back_length_expr: Some(expr),
+                ..
+            } = &mut extrude.extent
+            {
+                *back_length = Length::from_meters(eval_length_expr(expr, values)?);
+            }
         }
         FeatureDefinition::SeatedStandardHole(def) => {
             if let Some(expr) = &def.bore_depth_expr {

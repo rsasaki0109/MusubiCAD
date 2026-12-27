@@ -1007,7 +1007,7 @@ async function reviewFeatureEdit(edit, selectionEdit = null) {
     const volume = plan.evidence.volume_m3;
     const admitted = plan.edit;
     const detail = admitted.operation === "set_expression" ? `${admitted.field} = ${admitted.expr}`
-      : admitted.operation === "create_extrude" ? `${admitted.sketch_feature} / ${admitted.profile_ref}, ${admitted.through_all ? "through all" : `length ${admitted.length_expr}`}${admitted.reversed ? ", reversed" : admitted.symmetric ? " to each side" : ""}, ${extrudeResult(plan)}`
+      : admitted.operation === "create_extrude" ? `${admitted.sketch_feature} / ${admitted.profile_ref}, ${admitted.through_all ? "through all" : `length ${admitted.length_expr}`}${admitted.reversed ? ", reversed" : admitted.symmetric ? " to each side" : admitted.back_length_expr ? ` and ${admitted.back_length_expr} the other way` : ""}, ${extrudeResult(plan)}`
       : admitted.operation === "move" ? `position ${Object.entries(admitted.position).map(([key, value]) => `${key} ${value}`).join(" ")}`
       : admitted.suppressed ? "suppress" : "enable";
 
@@ -1066,6 +1066,7 @@ function renderFeatureTree(tree) {
 
 document.getElementById("feature-create").addEventListener("input", cancelFeatureReview);
 document.getElementById("feature-mode").addEventListener("input", event => { document.getElementById("feature-length").disabled = event.target.value === "cut_through"; });
+document.getElementById("feature-direction").addEventListener("input", event => { document.getElementById("feature-back-length-label").hidden = event.target.value !== "two_sided"; });
 document.getElementById("feature-create").addEventListener("submit", event => {
   event.preventDefault();
   const profile = document.getElementById("feature-profile").value;
@@ -1073,7 +1074,8 @@ document.getElementById("feature-create").addEventListener("submit", event => {
   const mode = document.getElementById("feature-mode").value;
   const extent = mode === "cut_through" ? { mode: "cut", through_all: true } : { mode, length_expr: document.getElementById("feature-length").value.trim() };
   const direction = document.getElementById("feature-direction").value;
-  if (direction) extent[direction] = true;
+  if (direction === "two_sided") extent.back_length_expr = document.getElementById("feature-back-length").value.trim();
+  else if (direction) extent[direction] = true;
   reviewFeatureEdit({ operation: "create_extrude", ...JSON.parse(profile), id: document.getElementById("feature-id").value.trim(), name: document.getElementById("feature-name").value.trim(), ...extent });
 });
 document.getElementById("feature-cancel").addEventListener("click", cancelFeatureReview);
