@@ -136,7 +136,14 @@ pub fn sketch_to_edge(sketch: &SolvedSketch) -> Result<Edge> {
 
 #[cfg(feature = "occt")]
 pub fn map_occt_error(err: OcctError) -> OpenCadError {
-    OpenCadError::Other(format!("OCCT error: {err}"))
+    let meaning = match err {
+        OcctError::OneFailed(0) => " (no material would be left)".into(),
+        OcctError::OneFailed(n) => {
+            format!(" (the result would be {n} separate pieces, but a body has to be one)")
+        }
+        _ => String::new(),
+    };
+    OpenCadError::Other(format!("OCCT error: {err}{meaning}"))
 }
 
 #[cfg(not(feature = "occt"))]

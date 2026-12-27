@@ -692,6 +692,10 @@ Rules shared by every structural operation:
   ([ADR-140](../adr/ADR-140-refuse-collapsed-outlines.md)). Change one of them.
 - **Crossed outlines.** `sketch '…' has an outline that crosses itself` names the two
   lines or arcs that cross ([ADR-141](../adr/ADR-141-refuse-crossed-outlines.md)).
+  Outlines of different features may cross, such as a hole over the edge.
+- **More or less than one piece.** `Expected exactly one resulting Solid` ends with
+  `no material would be left` or the number of separate pieces. Change the size or place
+  of the cut or join. A cut that misses the body changes nothing and is not reported.
 - **Limits.** A patch holds at most 10,000 operations.
 - **Complete state required.** Structural operations run only through
   `build_patch_candidate` / `DesignPatch::apply_to_state` and the document,

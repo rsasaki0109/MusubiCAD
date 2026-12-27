@@ -186,7 +186,7 @@ the bearing carrier example, a valid-looking edit of `bore_diameter` from 18 mm 
 to pass validation; now the dry-run reports:
 
 ```text
-patched document does not regenerate: feature 'feature:bearing_bore': OCCT error: Expected exactly one resulting Solid, got 0
+patched document does not regenerate: feature 'feature:bearing_bore': OCCT error: Expected exactly one resulting Solid, got 0 (no material would be left)
 ```
 
 and `patch_apply` refuses it. A patch that rebuilds fine but misses its declared intent, for
