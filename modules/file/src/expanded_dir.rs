@@ -148,6 +148,15 @@ pub fn write_expanded_dir(path: impl AsRef<Path>, doc: &OcadDocument) -> Result<
     for asset in obsolete {
         fs::remove_file(asset).map_err(io_error)?;
     }
+    // Left out when empty, so an older one would bring removed assertions back.
+    if !files.contains_key(ASSERTIONS_FILE) {
+        match fs::remove_file(path.join(ASSERTIONS_FILE)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                return Err(io_error(error));
+            }
+            _ => {}
+        }
+    }
     Ok(())
 }
 
@@ -287,7 +296,12 @@ pub fn parse_document_files(files: &BTreeMap<String, Vec<u8>>) -> Result<OcadDoc
         read_json(files, SEMANTIC_REFS_FILE).unwrap_or(SemanticRefsFile {
             semantic_refs: Vec::new(),
         });
-    let assertions: AssertionsFile = read_json(files, ASSERTIONS_FILE).unwrap_or_default();
+    // Unreadable assertions must not pass silently as none.
+    let assertions: AssertionsFile = if files.contains_key(ASSERTIONS_FILE) {
+        read_json(files, ASSERTIONS_FILE)?
+    } else {
+        AssertionsFile::default()
+    };
     let assemblies: AssembliesFile = read_json(files, ASSEMBLIES_FILE).unwrap_or(AssembliesFile {
         assembly: None,
         assemblies: Vec::new(),
@@ -421,6 +435,32 @@ mod tests {
             "ref:face:bracket_top"
         );
         assert_eq!(restored.semantic_refs[0].kernel_face_id(), Some(42));
+    }
+
+    #[test]
+    fn removed_assertions_stay_removed_and_unreadable_ones_are_refused() {
+        use opencad_core::{Assertion, AssertionKind, AssertionSeverity};
+        let empty = bracket_document();
+        let mut doc = empty.clone();
+        doc.assertions = vec![Assertion::new(
+            "assertion:mass",
+            "Mass",
+            AssertionSeverity::Required,
+            AssertionKind::MassRange {
+                min_kg: 0.0,
+                max_kg: 1.0,
+            },
+        )];
+        let dir = tempfile::tempdir().expect("tempdir");
+        write_expanded_dir(dir.path(), &doc).expect("write");
+        write_expanded_dir(dir.path(), &empty).expect("write without assertions");
+        assert!(!dir.path().join(ASSERTIONS_FILE).exists());
+        let restored = validate_expanded_dir(dir.path()).expect("read");
+        assert!(restored.assertions.is_empty());
+
+        write_expanded_dir(dir.path(), &doc).expect("write");
+        fs::write(dir.path().join(ASSERTIONS_FILE), b"{").expect("damage");
+        assert!(read_expanded_dir(dir.path()).is_err());
     }
 
     #[test]

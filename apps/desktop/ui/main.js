@@ -714,6 +714,7 @@ async function loadDocument(path, options = {}) {
   sweepControls.render(null);
   libraryControls.render(null);
   versionControls.render(null);
+  conditionControls.render(null);
   renderWarnings([]);
   cancelFeatureReview();
   clearSketchDraft();
@@ -762,6 +763,11 @@ async function loadDocument(path, options = {}) {
   sweepControls.render(form(forms.sweep));
   renderSketchCreation(sketchCreationResult.status === "fulfilled" && sketchCreationResult.value.document_id === inspect.id ? sketchCreationResult.value : null);
   // Part and drawing documents are refused by the backend, which hides the panel.
+  const inspected = regenerationResult.status === "fulfilled" ? regenerationResult.value : null;
+  conditionControls.render(inspected && featureTree ? {
+    document_id: inspect.id, revision: featureTree.revision, conditions: inspected.conditions ?? [],
+    parameters: (parametersResult.value ?? parameterRows).filter(row => row.value_deg == null).map(row => row.name),
+  } : null);
   versionControls.render(versionsResult.status === "fulfilled" ? versionsResult.value : null);
   libraryControls.render(librariesResult.status === "fulfilled" ? librariesResult.value : null, path, loadSequence);
 
@@ -1198,6 +1204,15 @@ const chamferControls = createEdgeControls({
   plan: args => invoke("plan_chamfer_create_cmd", args), apply: args => invoke("apply_chamfer_create_cmd", args),
   context: () => ({path: currentPath, revision: featureTree?.revision, loadSequence: documentLoadSequence,
     busy: documentMutationBusy || featureBusy || sketchBusy || sketchCreateBusy || holeControls.busy() || revolveControls.busy() || filletControls.busy(), history: documentHistoryState?.history ?? null}),
+  clearOtherDrafts: () => { cancelFeatureReview(); clearSketchDraft(); drawSketch(); },
+  acceptHistory: acceptDocumentHistory, reload: loadDocument,
+  setBusy: value => { documentMutationBusy = value; }, setStatus,
+});
+
+const conditionControls = createConditionControls({
+  plan: args => invoke("plan_condition_edit_cmd", args), apply: args => invoke("apply_condition_edit_cmd", args),
+  context: () => ({path: currentPath, revision: featureTree?.revision, loadSequence: documentLoadSequence,
+    busy: documentMutationBusy || featureBusy || sketchBusy || sketchCreateBusy, history: documentHistoryState?.history ?? null}),
   clearOtherDrafts: () => { cancelFeatureReview(); clearSketchDraft(); drawSketch(); },
   acceptHistory: acceptDocumentHistory, reload: loadDocument,
   setBusy: value => { documentMutationBusy = value; }, setStatus,

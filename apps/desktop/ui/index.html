@@ -185,6 +185,36 @@
         <dl id="doc-info"></dl>
         <h2>Regeneration</h2>
         <dl id="regeneration-info"></dl>
+        <section id="conditions">
+          <h2>Conditions</h2>
+          <p id="condition-info"></p>
+          <ul id="condition-list"></ul>
+          <form id="condition-form">
+            <h3>New condition</h3>
+            <label>Rule <select id="condition-type"><option value="mass_at_most">Mass at most</option><option value="size_within">Size within</option><option value="length_range">Length parameter in a range</option></select></label>
+            <div id="condition-mass_at_most">
+              <label>Largest mass (kg or g, for aluminium at 2700 kg/m³) <input id="condition-mass_at_most-max" value="0.5 kg" /></label>
+            </div>
+            <div id="condition-size_within" hidden>
+              <label>Largest X size <input id="condition-size_within-x" value="100 mm" /></label>
+              <label>Largest Y size <input id="condition-size_within-y" value="100 mm" /></label>
+              <label>Largest Z size <input id="condition-size_within-z" value="100 mm" /></label>
+            </div>
+            <div id="condition-length_range" hidden>
+              <label>Parameter <select id="condition-length_range-parameter"></select></label>
+              <label>Smallest <input id="condition-length_range-min" value="1 mm" /></label>
+              <label>Largest <input id="condition-length_range-max" value="100 mm" /></label>
+            </div>
+            <label>If not met <select id="condition-severity"><option value="required">Refuse the change</option><option value="advisory">Only report it</option></select></label>
+            <label>Name <input id="condition-name" value="Condition" required /></label>
+            <button id="condition-review" type="submit" disabled>Review condition</button>
+          </form>
+          <div id="condition-preview" hidden>
+            <p id="condition-effect"></p>
+            <button id="condition-apply" type="button">Add condition</button>
+            <button id="condition-cancel" type="button">Cancel</button>
+          </div>
+        </section>
         <h2>Preview</h2>
         <dl id="preview-info"></dl>
         <h2>Feature tree</h2>
@@ -398,6 +428,7 @@
     <script src="plane-controls.js"></script>
     <script src="sweep-controls.js"></script>
     <script src="library-controls.js"></script>
+    <script src="condition-controls.js"></script>
     <script src="version-controls.js"></script>
     <script src="main.js"></script>
   </body>

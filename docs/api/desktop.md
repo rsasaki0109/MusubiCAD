@@ -13,6 +13,10 @@ P17-029 adds `ExtrudeMode` to `FeatureEdit::CreateExtrude`: the
 [feature editor](feature-editor.md) can join an extrusion to the current body or
 cut it, and `FeatureEditPlan::combination` reports the change.
 
+P17-073 adds [conditions a part must meet](assertions.md#conditions-in-the-app-mcad-p17-073):
+`plan_condition_edit_cmd` and `apply_condition_edit_cmd`, and `conditions` in the
+result of `inspect_regeneration_cmd`.
+
 P17-072 adds the [comparison with a version in Git](version-compare.md):
 `git_versions::list_document_versions` and `version_compare::compare_document_version`.
 

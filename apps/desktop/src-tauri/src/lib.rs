@@ -85,6 +85,24 @@ fn apply_library_override_cmd(
 }
 
 #[tauri::command]
+fn plan_condition_edit_cmd(
+    path: String,
+    request: opencad_desktop::conditions::ConditionRequest,
+) -> Result<opencad_desktop::conditions::ConditionPlan, String> {
+    opencad_desktop::conditions::plan_document_condition_edit(&path, &request).map_err(map_error)
+}
+
+#[tauri::command]
+fn apply_condition_edit_cmd(
+    path: String,
+    request: opencad_desktop::conditions::ConditionRequest,
+    history: Option<DocumentHistory>,
+) -> Result<opencad_desktop::FeatureEditResult, String> {
+    opencad_desktop::conditions::apply_document_condition_edit(&path, &request, history)
+        .map_err(map_error)
+}
+
+#[tauri::command]
 fn list_document_versions_cmd(
     path: String,
 ) -> Result<opencad_desktop::git_versions::DocumentVersions, String> {
@@ -658,6 +676,8 @@ fn run_gui() {
             apply_feature_edit_cmd,
             inspect_sketches_cmd,
             inspect_sketch_curve_edit_cmd,
+            plan_condition_edit_cmd,
+            apply_condition_edit_cmd,
             list_document_versions_cmd,
             compare_document_version_cmd,
             inspect_creation_forms_cmd,

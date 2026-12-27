@@ -194,6 +194,9 @@ pub fn handle_agent_request_with_plugins(
             handle_selection_editor(request)
         }
         "opencad.inspect_selection_frame" => handle_inspect_selection_frame(request),
+        "opencad.plan_condition_edit" | "opencad.apply_condition_edit" => {
+            handle_condition_edit(request)
+        }
         "opencad.list_document_versions" | "opencad.compare_document_version" => {
             handle_document_versions(request)
         }
@@ -1781,6 +1784,33 @@ fn handle_shell_creation(request: &JsonRpcRequest) -> JsonRpcResponse {
                 &p.path, &create, p.history,
             )?)?)
         }
+    })();
+    match result {
+        Ok(value) => JsonRpcResponse::success(request.id.clone(), value),
+        Err(error) => JsonRpcResponse::error(
+            request.id.clone(),
+            JsonRpcError::application_error(error.to_string()),
+        ),
+    }
+}
+
+fn handle_condition_edit(request: &JsonRpcRequest) -> JsonRpcResponse {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Params {
+        path: String,
+        request: opencad_desktop::conditions::ConditionRequest,
+        history: Option<opencad_file::DocumentHistory>,
+    }
+    let result = (|| -> opencad_core::Result<Value> {
+        use opencad_desktop::conditions::*;
+        let p: Params = serde_json::from_value(request.params.clone())?;
+        if request.method == "opencad.plan_condition_edit" {
+            let plan = plan_document_condition_edit(&p.path, &p.request)?;
+            return Ok(serde_json::to_value(plan)?);
+        }
+        let result = apply_document_condition_edit(&p.path, &p.request, p.history)?;
+        Ok(serde_json::to_value(result)?)
     })();
     match result {
         Ok(value) => JsonRpcResponse::success(request.id.clone(), value),

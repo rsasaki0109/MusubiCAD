@@ -45,6 +45,10 @@ pub struct RegenInspectionResult {
     /// body (MCAD-P17-052).  Left out when there are none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<ValidationMessage>,
+    /// Conditions of the document and whether this part meets them
+    /// (MCAD-P17-073). Left out when there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub conditions: Vec<crate::conditions::ConditionRow>,
 }
 
 /// Regenerate a part document in memory and report where it fails.
@@ -94,9 +98,18 @@ pub fn inspect_ocad_regeneration(doc: &OcadDocument) -> Result<RegenInspectionRe
         .and_then(|id| inspection.model.outputs.get(id))
         .and_then(|output| output.body.as_ref())
         .and_then(|body| kernel.mass_properties(body, DEFAULT_DENSITY_KG_PER_M3).ok());
+    let mass_kg = mass.as_ref().map(|mass| mass.mass_kg);
     let warnings = match &inspection.outcome {
         Ok(_) => regeneration_warnings(&inspection.model, &doc.semantic_refs, &kernel)?,
         Err(_) => Vec::new(),
+    };
+    let conditions = if doc.assertions.is_empty() {
+        Vec::new()
+    } else {
+        crate::conditions::condition_rows(
+            doc,
+            &condition_context(doc, &inspection, &kernel, mass_kg),
+        )
     };
     let (status, failure) = match inspection.outcome {
         Ok(_) => (RegenInspectionStatus::Regenerated, None),
@@ -108,10 +121,38 @@ pub fn inspect_ocad_regeneration(doc: &OcadDocument) -> Result<RegenInspectionRe
         failure,
         body_feature,
         volume_m3: mass.as_ref().map(|mass| mass.volume_m3),
-        mass_kg: mass.as_ref().map(|mass| mass.mass_kg),
+        mass_kg,
         density_kg_per_m3: DEFAULT_DENSITY_KG_PER_M3,
         warnings,
+        conditions,
     })
+}
+
+/// What the conditions are compared with. After a failure only the parameters
+/// are known, so conditions on the shape are not met.
+fn condition_context<K: GeometryKernel>(
+    doc: &OcadDocument,
+    inspection: &opencad_feature::RegenerationInspection,
+    kernel: &K,
+    mass_kg: Option<f64>,
+) -> opencad_ai::AssertionContext {
+    let parameter_values = opencad_graph::evaluate_param_graph_strict(&doc.parameters)
+        .map(|values| values.into_iter().collect())
+        .unwrap_or_default();
+    let mut context = opencad_ai::AssertionContext {
+        parameter_values,
+        ..Default::default()
+    };
+    if let Ok(report) = &inspection.outcome {
+        let body = inspection.model.active_body();
+        context.mass_kg = mass_kg;
+        context.bounding_box_size_m = body
+            .and_then(|body| kernel.bounding_box(body).ok())
+            .map(|b| std::array::from_fn(|i| b.max[i] - b.min[i]));
+        context.body_count = body.is_none().then_some(0);
+        context.reference_provenance = report.reference_provenance.clone();
+    }
+    context
 }
 
 #[cfg(feature = "occt")]
