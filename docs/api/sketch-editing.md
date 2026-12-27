@@ -40,7 +40,7 @@ frames are never accepted as mutation intent or written over source references.
 | `horizontal`, `vertical` | New constraint `id`, `line` |
 | `coincident` | New constraint `id`, point `a`, `b` |
 | `distance` | New constraint `id`, point `a`, `b`, length `expr` |
-| `radius`, `diameter` | New constraint `id`, circle `target`, length `expr` |
+| `radius`, `diameter` | New constraint `id`, circle or arc `target`, length `expr` |
 | `tangent` | New constraint `id`, `line`, circle or arc `curve` ([ADR-132](../adr/ADR-132-tangent-lines-and-arcs.md)) |
 | `parallel`, `perpendicular`, `equal_length` | New constraint `id`, two different lines `a`, `b` |
 | `equal_radius` | New constraint `id`, two different circles or arcs `a`, `b` |

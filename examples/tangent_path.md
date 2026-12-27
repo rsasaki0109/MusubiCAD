@@ -23,5 +23,6 @@ solved sketch follows the constraint
 ([ADR-132](../docs/adr/ADR-132-tangent-lines-and-arcs.md)).
 
 To turn the arc instead, check **Arc turns with its lines** before drawing it
-(`"follow_ends": true`). Hold the directions of both lines, then make each line tangent
+(`"follow_ends": true`). Hold the directions of both lines and set the
+**Radius** of the arc, then make each line tangent
 to the arc ([ADR-143](../docs/adr/ADR-143-drawn-arcs-can-follow-their-lines.md)).

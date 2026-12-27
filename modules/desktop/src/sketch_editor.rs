@@ -1011,7 +1011,10 @@ pub fn plan_sketch_edit_with_kernel<K: GeometryKernel>(
                 point_constraint_allowed(source, a) && point_constraint_allowed(source, b)
             }
             SketchForm::Radius { target, .. } | SketchForm::Diameter { target, .. } => {
-                matches!(source.find_entity(target), Some(SketchEntity::Circle(_)))
+                matches!(
+                    source.find_entity(target),
+                    Some(SketchEntity::Circle(_) | SketchEntity::Arc(_))
+                )
             }
             SketchForm::Tangent { line, curve, .. } => {
                 matches!(source.find_entity(line), Some(SketchEntity::Line(_)))

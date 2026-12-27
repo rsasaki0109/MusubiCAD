@@ -63,6 +63,19 @@ export async function checkSharedPoints({evaluate,until,source,logicalSource,par
   await evaluate(`${$('sweep-cancel')}.click()`);
   checks.push('a path drawn with clicks only is offered for a sweep with the exact volume');
 
+  // An arc takes a radius or diameter like a circle (P17-047).
+  const undrawn=source();await change('sketch-tool','select');await change('constraint-kind','horizontal');
+  await evaluate(`document.querySelector('[data-source-id="ent:arc_1"]').dispatchEvent(new MouseEvent('click',{bubbles:true}))`);
+  assert.deepEqual(await evaluate(`[${$('constraint-kind')}.value,${$('constraint-target-a')}.value,${$('constraint-value-label')}.hidden]`),['radius','ent:arc_1',false]);
+  for(const [kind,value] of [['radius','20 mm'],['diameter','40 mm']]) {
+    await change('constraint-kind',kind);assert.equal(await evaluate(`${$('constraint-target-a')}.value`),'ent:arc_1');
+    await evaluate(`${$('constraint-value')}.value=${JSON.stringify(value)};${$('constraint-value')}.dispatchEvent(new Event("input",{bubbles:true}));${$('sketch-constraint-form')}.requestSubmit()`);
+    await until('!sketchBusy && !document.getElementById("sketch-review").hidden','Arc size review');
+    assert.deepEqual(await evaluate('reviewedSketch.edit.operations.map(o=>[o.operation,o.target,o.expr])'),[[kind,'ent:arc_1',value]]);assert.equal(source(),undrawn);
+  }
+  await evaluate(`${$('sketch-clear')}.click()`);await change('constraint-kind','horizontal');
+  checks.push('an arc picked on the canvas takes a radius or a diameter');
+
   // An existing point off the arc is refused by the backend, not bent into place.
   const before=source();
   await change('sketch-tool','arc');await pointer(30,20);await pointer(45,50);await pointer(0,0);

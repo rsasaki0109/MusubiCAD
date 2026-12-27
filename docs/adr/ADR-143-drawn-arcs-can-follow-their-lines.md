@@ -25,7 +25,6 @@ Stored angles also keep the file readable for older versions.
 - With both lines held and a `tangent` at each end, the arc turns by exactly the angle
   between them; checked from 45 to 130 degrees.
 - Such an arc has two more degrees of freedom. Its radius can change while the lines
-  turn, unless a `radius` constraint holds it. The `radius` sketch form accepts only
-  circles so far; DesignPatch adds the constraint to an arc.
+  turn, unless a `radius` or `diameter` constraint holds it (MCAD-P17-047).
 - Arcs that already exist keep their angles.
 - The file schema does not change beyond ADR-142.
