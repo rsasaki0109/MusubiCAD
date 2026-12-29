@@ -56,7 +56,12 @@ export async function checkConditions({evaluate,until,partPath}) {
     checks.push('reviewed conditions are written on Add only and shown as met with the measured value');
 
     const before=heights();
-    const change=async height=>evaluate(`invoke("set_document_parameter_cmd",{path:currentPath,id:"param:stock_height",expr:"${height}",history:null}).then(()=>"",error=>String(error))`);
+    // The Windows driver does not wait for promises, so the outcome is left in a global.
+    const change=async height=>{
+      await evaluate(`globalThis.__conditionChange=null;invoke("set_document_parameter_cmd",{path:currentPath,id:"param:stock_height",expr:"${height}",history:null}).then(()=>{globalThis.__conditionChange="";},error=>{globalThis.__conditionChange=String(error);});0`);
+      await until('globalThis.__conditionChange!==null','height change');
+      return evaluate('globalThis.__conditionChange');
+    };
     assert.match(await change('12 mm'),/<b>Light<\/b>: mass at most 0\.035 kg, but it is 0\.03888 kg/);
     assert.equal(heights(),before);
     assert.equal(await change('10.5 mm'),'');
