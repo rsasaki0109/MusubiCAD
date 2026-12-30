@@ -23,8 +23,6 @@ body:
       options:
         - Linux x86-64
         - Windows x86-64
-        - macOS Apple Silicon
-        - macOS Intel
         - Other source build
     validations:
       required: true

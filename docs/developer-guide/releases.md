@@ -4,11 +4,11 @@ MusubiCAD CLI releases are built entirely by `.github/workflows/release.yml`. Do
 binaries manually.
 
 The Tauri desktop shell has a separate [`Desktop` workflow](../../.github/workflows/desktop.yml).
-It builds and uploads unsigned, versioned installer/archive artifacts for Windows x86-64, Linux
-x86-64, macOS Apple Silicon, and macOS Intel on `main`, version tags, and manual dispatch. Pull
-requests build Linux and Windows, including actual Windows native UI validation. The exact artifact names, bundle formats, and checksum verification are documented in
+It builds and uploads unsigned, versioned installer/archive artifacts for Windows x86-64 and Linux
+x86-64, including actual Windows native UI validation. macOS is not supported
+([ADR-155](../adr/ADR-155-drop-macos.md)). The exact artifact names, bundle formats, and checksum verification are documented in
 the [desktop distribution quick start](desktop-releases.md). Desktop artifacts are not published
-by the CLI `publish` job. Credential-gated Windows Authenticode, macOS signing/notarization, and
+by the CLI `publish` job. Credential-gated Windows Authenticode signing and
 desktop release publication are isolated in the separate
 [`Desktop signed release` workflow](../../.github/workflows/desktop-signed-release.yml), with the
 current CI verification status tracked by `MCAD-P1-004`.
@@ -17,18 +17,16 @@ current CI verification status tracked by `MCAD-P1-004`.
 
 - The tag must be exactly `v` followed by the `opencad-cli` Cargo package version.
 - The tagged commit must be reachable from `main`.
-- Linux x86-64, Windows x86-64, macOS Apple Silicon, and macOS Intel must all build.
+- Linux x86-64 and Windows x86-64 must both build.
 - Each native binary must report the expected version, regenerate the bracket through OCCT, and
   produce the expected `80 mm → 100 mm` semantic and geometry diff before it is packaged.
-- Linux additionally generates the complete visual review against Mesa Vulkan. GitHub's headless
-  macOS runners do not expose a Metal adapter, so macOS rendering requires a machine with a GPU.
+- Linux additionally generates the complete visual review against Mesa Vulkan.
 - Every archive includes `LICENSE`, `README.md`, `QUICKSTART.md`, the bracket `.ocad.d` document,
   and its review DesignPatch.
-- The release contains a generated `SHA256SUMS` file covering all four archives.
+- The release contains a generated `SHA256SUMS` file covering both archives.
 
 Pull requests that change the release inputs build and smoke-test Linux and Windows archives and cannot
-publish a release. Version tags run the complete build matrix. Non-Linux compile breakage is caught
-on `main`, where the Desktop workflow builds every platform. In all three workflows, a newer push
+publish a release. Version tags run the same build matrix. In all three workflows, a newer push
 to the same pull request cancels its running checks. The `publish` job receives `contents: write` only for a matching tag run after every build
 passes.
 
@@ -43,8 +41,8 @@ python tools/test_release_version.py --tag v0.4.0
 ```
 
 3. Wait for CI and every Desktop platform build to pass on `main`.
-   Review the [v0.4.0 release notes](../releases/v0.4.0.md). The complete CLI
-   Release matrix runs after the tag; PR archive checks cover Linux and Windows.
+   Review the [v0.4.0 release notes](../releases/v0.4.0.md). The CLI Release
+   matrix runs again after the tag.
 4. Create and push an annotated version tag:
 
 ```bash
@@ -54,7 +52,7 @@ git tag -a v0.4.0 -m "MusubiCAD CLI v0.4.0"
 git push origin v0.4.0
 ```
 
-5. Verify the GitHub Release has four platform archives and `SHA256SUMS`.
+5. Verify the GitHub Release has the Linux and Windows archives and `SHA256SUMS`.
 6. Download at least one archive, verify its checksum, and run the commands in `QUICKSTART.md`.
 
 The CLI binaries remain unsigned. CLI signing is outside the desktop trust policy; the workflow
@@ -81,8 +79,7 @@ P15-006 additionally packages `ASSEMBLY-TUTORIAL.md`,
 `examples/agent/assembly_tutorial.json` and both complete parent-context
 mechanisms with nested part assets. The archive contract requires these inputs
 and executes both tutorials with the extracted native executable before upload.
-Release pull requests test Linux and Windows; version tags test all four native
-platforms. The published v0.2.0 archive predates this gate; do not infer a new
+Release pull requests and version tags test Linux and Windows. The published v0.2.0 archive predates this gate; do not infer a new
 publication from local packaging or PR artifacts. No client-host evidence or
 maturity increment is assigned by this packaging task.
 

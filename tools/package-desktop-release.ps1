@@ -10,7 +10,7 @@ $ErrorActionPreference = "Stop"
 if ($Version -notmatch '^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$') {
     throw "Invalid desktop version: $Version"
 }
-if ($Platform -notmatch '^(linux|windows|macos)-(x86_64|aarch64)$') {
+if ($Platform -notmatch '^(linux|windows)-(x86_64|aarch64)$') {
     throw "Invalid desktop platform: $Platform"
 }
 
@@ -78,35 +78,12 @@ switch -Regex ($Platform) {
         Add-FileArtifact $appImage "musubicad-v$Version-$Platform.AppImage"
         break
     }
-    '^macos-' {
-        $dmg = @($BundleFiles | Where-Object { $_.Extension -ieq ".dmg" })
-        Add-FileArtifact $dmg "musubicad-v$Version-$Platform.dmg"
-
-        $apps = @(Get-ChildItem -LiteralPath $Bundle -Recurse -Directory | Where-Object {
-                $_.Name.EndsWith(".app", [System.StringComparison]::OrdinalIgnoreCase)
-            })
-        if ($apps.Count -ne 1) {
-            $found = ($apps | ForEach-Object FullName) -join ", "
-            throw "Expected exactly one macOS app bundle; found $($apps.Count): $found"
-        }
-
-        $appArchiveName = "musubicad-v$Version-$Platform-app.zip"
-        $appArchive = Join-Path $Output $appArchiveName
-        & ditto -c -k --sequesterRsrc --keepParent $apps[0].FullName $appArchive
-        if ($LASTEXITCODE -ne 0 -or
-            -not (Test-Path -LiteralPath $appArchive -PathType Leaf) -or
-            (Get-Item -LiteralPath $appArchive).Length -eq 0) {
-            throw "macOS app archive was not created: $appArchive"
-        }
-        $ArtifactNames.Add($appArchiveName)
-        break
-    }
     default {
         throw "Unsupported desktop platform: $Platform"
     }
 }
 
-$expectedCount = if ($Platform.StartsWith("macos-")) { 2 } else { 2 }
+$expectedCount = 2
 if ($ArtifactNames.Count -ne $expectedCount) {
     throw "Expected $expectedCount desktop artifacts, found $($ArtifactNames.Count)"
 }

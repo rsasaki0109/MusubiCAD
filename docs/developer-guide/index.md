@@ -91,7 +91,7 @@ The README hero is generated from `examples/robot_joint_actuator.ocad.d` and
 `examples/agent/review_robot_joint_patch.json`; do not edit its images or reports by hand.
 The flagship model chains 22 nodes across stepped hubs, two bearing cuts,
 circular cut/union patterns, and mirrored mounting features. Regenerate the
-review bundle on Linux or macOS with:
+review bundle on Linux with:
 
 ```bash
 ./docs/assets/generate-review-demo.sh

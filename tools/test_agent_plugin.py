@@ -115,9 +115,11 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def run_installer(base_url: str, tag: str, install_dir: Path) -> subprocess.CompletedProcess:
+def run_installer(
+    base_url: str, tag: str, install_dir: Path, uname_dir: Path | None = None
+) -> subprocess.CompletedProcess:
     env = {
-        "PATH": os.environ["PATH"],
+        "PATH": os.pathsep.join([str(uname_dir)] * bool(uname_dir) + [os.environ["PATH"]]),
         "HOME": str(install_dir.parent),
         "MUSUBICAD_BASE_URL": base_url,
         "MUSUBICAD_VERSION": tag,
@@ -157,6 +159,16 @@ def verify_installer() -> None:
             result = run_installer(base_url, "0.1.1", old_dir)
             check(result.returncode != 0, "archive without musubicad was installed")
             check("predates the musubicad command" in result.stderr, result.stderr)
+
+            # macOS has no archive after v0.3.1 (ADR-155).
+            uname_dir = Path(temp) / "uname"
+            uname_dir.mkdir()
+            uname = uname_dir / "uname"
+            uname.write_text('#!/bin/sh\n[ "$1" = -s ] && echo Darwin || echo arm64\n', encoding="ascii")
+            uname.chmod(0o755)
+            result = run_installer(base_url, "latest", Path(temp) / "mac" / "bin", uname_dir)
+            check(result.returncode != 0, "macOS was offered a release without an archive")
+            check("MUSUBICAD_VERSION=0.3.1" in result.stderr, result.stderr)
         finally:
             server.shutdown()
 

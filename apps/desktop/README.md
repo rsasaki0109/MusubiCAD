@@ -63,8 +63,6 @@ shell on every supported native target:
 |---|---|---|
 | `musubicad-desktop-v<version>-windows-x86_64` | `windows-2022` | `x86_64-pc-windows-msvc` |
 | `musubicad-desktop-v<version>-linux-x86_64` | `ubuntu-24.04` | `x86_64-unknown-linux-gnu` |
-| `musubicad-desktop-v<version>-macos-aarch64` | `macos-15` | `aarch64-apple-darwin` |
-| `musubicad-desktop-v<version>-macos-x86_64` | `macos-15-intel` | `x86_64-apple-darwin` |
 
 The desktop package has its own checked-in `Cargo.lock` because the Tauri shell
 is intentionally excluded from the Rust workspace. CI installs the pinned
@@ -76,7 +74,7 @@ Windows requires the Visual Studio 2022 C++ workload (MSVC 14.44 or newer).
 The normal workflow bundles and uploads two unsigned, versioned
 installer/archive files per platform together with a verified `SHA256SUMS` file.
 Windows produces MSI and NSIS installers; Linux produces Debian and AppImage
-packages; macOS produces a DMG and a zip archive of the `.app` bundle. See the
+packages. macOS is not supported ([ADR-155](../../docs/adr/ADR-155-drop-macos.md)). See the
 [desktop distribution quick start](../../docs/developer-guide/desktop-releases.md)
 for exact names, verification, and local packaging commands. A job fails when
 a required system tool is missing, dependency resolution is not locked, the
@@ -86,7 +84,7 @@ do not verify, the expected executable is absent or empty, or the build rewrites
 
 Signed publication is intentionally separate in the
 [`Desktop signed release` workflow](../../.github/workflows/desktop-signed-release.yml).
-It requires the protected `desktop-release` environment and real Windows/Apple
+It requires the protected `desktop-release` environment and real Windows
 credentials. Missing credentials fail closed; no signing secret is read by the
 normal CI workflow, and fork pull requests never enter the signed workflow.
 The tagged workflow remains unverified until a real credentialed CI run succeeds.
