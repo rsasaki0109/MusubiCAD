@@ -32,5 +32,5 @@
       18
     ]
   },
-  "compatibility": "Source fields/tags unchanged. Datum editing requires document identity. Use a build from this checkout; published v0.3.1 predates these typed APIs."
+  "compatibility": "Source fields/tags unchanged. Datum editing requires document identity. Use v0.4.0 or newer; v0.3.1 predates these typed APIs."
 }

@@ -53,4 +53,4 @@ P16-015 is runtime only. P16-007 now provides the separate
 [source feature](nominal-metric-thread-source.md), proving original authored source/owned side,
 semantic/cache ownership, mandatory DesignPatch verification, schema/migration/
 old-reader refusal/roundtrips, history and actual source-aware MCP eval. Runtime
-work earns no maturity credit. The source feature is unreleased. v0.3.1 predates this runtime.
+work earns no maturity credit. The source feature is in v0.4.0; v0.3.1 predates this runtime.

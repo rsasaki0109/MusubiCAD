@@ -75,4 +75,4 @@ surface phase. Source-field checking alone does not measure a surface.
 This nominal **basic flat-root** representation has no production fit class,
 rounded root, arbitrary pitch, partial/shouldered/runout/chamfer, multi-start or
 internal thread admission. ADR-037 tap-drill remains a cylinder; a generic helix
-is not a nominal thread feature. The feature is unreleased; v0.3.1 predates it.
+is not a nominal thread feature. The feature is in v0.4.0; v0.3.1 predates it.

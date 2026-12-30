@@ -1,6 +1,6 @@
 # Cylindrical neutral-plane draft
 
-Build from current source; v0.3.1 predates `cylindrical_draft`. The example's
+Use v0.4.0 or newer; v0.3.1 predates `cylindrical_draft`. The example's
 original circle has centre (12,9) mm, radius 20 mm and height 30 mm. A +7 degree
 full-side draft has a neutral plane at z=15 mm with +z normal. Endpoint radii are
 21.8417684135 and 18.1582315865 mm. Exact volume is 37805.6781496 mm³ and axial

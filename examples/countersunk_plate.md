@@ -11,7 +11,7 @@ musubicad export examples/countersunk_plate.ocad.d /tmp/countersunk_plate.stl
 python tools/test_countersink_mcp.py --musubicad target/debug/musubicad
 ```
 
-Use a build containing P16-004; released v0.3.1 predates seated-hole source.
+Use v0.4.0 or newer; v0.3.1 predates seated-hole source.
 The canonical expanded source is `examples/countersunk_plate.ocad.d` and its
 full DesignPatch is `examples/agent/create_countersunk_plate_patch.json`.
 

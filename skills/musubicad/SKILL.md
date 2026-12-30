@@ -1140,8 +1140,7 @@ admission remains P16-008.
 
 ### Numerical faceted circular fillet
 
-Use a CLI built from a checkout containing ADR-101/P16-008; the published
-v0.3.1 binary predates this source tag. Do not assume a version string alone
+Use CLI v0.4.0 or newer; v0.3.1 predates this source tag. Do not assume a version string alone
 proves support.
 
 For one original exact-circle Distance/NewBody cylinder's positive complete end
@@ -1162,7 +1161,7 @@ eval `faceted_circular_fillet_radius`.
 
 ## New global-plane sketches
 
-These tools require a CLI built from this checkout. Published v0.3.1 predates
+These tools require CLI v0.4.0 or newer; v0.3.1 predates
 them; inspect `tools/list` for actual capabilities.
 
 Use `inspect_sketch_creation`, then `plan_sketch_create` and

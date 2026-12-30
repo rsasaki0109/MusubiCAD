@@ -1,6 +1,6 @@
 # Square-ended tapered rib plate
 
-Build from current source; v0.3.1 predates `tapered_rib`. A 40×30×10 mm original
+Use v0.4.0 or newer; v0.3.1 predates `tapered_rib`. A 40×30×10 mm original
 stock receives a 30 mm centreline rib on its extrusion end. The authored
 construction line runs (5,15) to (35,15) mm on z=10 mm. Base thickness is 4 mm,
 height 20 mm, signed angle 2.862405226111748 degrees (atan(0.05)), square ends.
