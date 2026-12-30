@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/musubicad-mark.png" alt="MusubiCAD logo: three connected parametric solids" width="160">
+  <a href="docs/assets/hero-montage/README.md"><img src="docs/assets/hero-montage/montage.gif" alt="Fast montage: one dimension changes and the solid follows, across six parts; the material an edit adds glows green with its volume; two Git branches of one part merge into one solid with no conflicts; a 100 mm shaft is refused and the file stays unchanged; a six-axis arm moves; then the MusubiCAD logo and the words CAD you can diff, merge and trust" width="100%"></a>
 </p>
 
 <h1 align="center">MusubiCAD</h1>
@@ -30,11 +30,29 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/rsasaki0109/MusubiCAD/actions/workflows/ci.yml"><img src="https://github.com/rsasaki0109/MusubiCAD/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/rsasaki0109/MusubiCAD/actions/workflows/design-review.yml"><img src="https://github.com/rsasaki0109/MusubiCAD/actions/workflows/design-review.yml/badge.svg" alt="Design Review status"></a>
+  <a href="https://github.com/rsasaki0109/MusubiCAD/releases/latest"><img src="https://img.shields.io/github/v/release/rsasaki0109/MusubiCAD?display_name=tag" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Rust-stable-dea584?logo=rust" alt="Rust stable">
+  <img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-22c55e" alt="MIT OR Apache-2.0">
+</p>
+
+<p align="center">
+  <img src="docs/assets/agent-demo/hero.gif" alt="A Claude Code session with MusubiCAD: the agent enlarges an actuator hub with a verified diff and looks at the regenerated part, a 100 mm shaft bore is refused and the file stays unchanged, and the exported robot arm URDF moves in MuJoCo" width="900">
+  <br>
+  <sub>Abridged from a real Claude Code session with this plugin (<a href="docs/assets/agent-demo/hero-session.json">transcript</a>).
+  Every shape is a real regeneration, the preview is the exact PNG the agent looked at, and the arm is the URDF it exported, loaded in MuJoCo.</sub>
+</p>
+
+<p align="center">
   <a href="docs/assets/difference-montage/README.md"><img src="docs/assets/difference-montage/montage.gif" alt="Montage in five scenes: an edited hub shown as added material in green with its volume; two Git branches of one part merging into a solid that holds both edits, while the same edits as STEP files conflict in nine places; a conflict that names one dimension, 56 mm or 20 mm; a 100 mm shaft refused with the file unchanged; and the six-axis arm moving and exported as URDF" width="900"></a>
   <br>
   <sub><strong>Diff, merge and trust your CAD.</strong> Every picture and number is real command output.
   <a href="docs/assets/difference-montage/README.md">How it is made, and what the STEP comparison means</a>.</sub>
 </p>
+
+<details>
+<summary><strong>More parts in motion</strong> (ten clips from the example documents)</summary>
 
 <table>
   <tr>
@@ -104,20 +122,7 @@
   <a href="docs/assets/hero-gallery/README.md">Reproduce all ten GIFs</a>.</sub>
 </p>
 
-<p align="center">
-  <img src="docs/assets/agent-demo/hero.gif" alt="A Claude Code session with MusubiCAD: the agent enlarges an actuator hub with a verified diff and looks at the regenerated part, a 100 mm shaft bore is refused and the file stays unchanged, and the exported robot arm URDF moves in MuJoCo" width="900">
-  <br>
-  <sub>Abridged from a real Claude Code session with this plugin (<a href="docs/assets/agent-demo/hero-session.json">transcript</a>).
-  Every shape is a real regeneration, the preview is the exact PNG the agent looked at, and the arm is the URDF it exported, loaded in MuJoCo.</sub>
-</p>
-
-<p align="center">
-  <a href="https://github.com/rsasaki0109/MusubiCAD/actions/workflows/ci.yml"><img src="https://github.com/rsasaki0109/MusubiCAD/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <a href="https://github.com/rsasaki0109/MusubiCAD/actions/workflows/design-review.yml"><img src="https://github.com/rsasaki0109/MusubiCAD/actions/workflows/design-review.yml/badge.svg" alt="Design Review status"></a>
-  <a href="https://github.com/rsasaki0109/MusubiCAD/releases/latest"><img src="https://img.shields.io/github/v/release/rsasaki0109/MusubiCAD?display_name=tag" alt="Latest release"></a>
-  <img src="https://img.shields.io/badge/Rust-stable-dea584?logo=rust" alt="Rust stable">
-  <img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-22c55e" alt="MIT OR Apache-2.0">
-</p>
+</details>
 
 ## Install
 

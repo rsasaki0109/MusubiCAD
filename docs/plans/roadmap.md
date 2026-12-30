@@ -87,7 +87,7 @@ workflow.
 | MCAD-P1-002 | Artifact contract | Versioned archives/installers, SHA-256 checksums, and quick-start instructions | Complete |
 | MCAD-P1-003 | Desktop smoke tests | Open sample, preview, parameter edit, regenerate, pick, and export checks | Complete |
 | MCAD-P1-004 | Trust and release policy | Explicit code-signing/notarization scope and credential-gated release steps | Complete |
-| MCAD-P1-005 | Drop macOS | CI, CLI and desktop releases build Linux and Windows only; the installer names the last macOS release; ADR-155 | In review |
+| MCAD-P1-005 | Drop macOS | CI, CLI and desktop releases build Linux and Windows only; the installer names the last macOS release; ADR-155 | Complete: PR #252 |
 
 **Definition of done:** the shared `run_desktop_smoke` contract and integration
 test open `examples/bracket.ocad.d`, edit a parameter through the backend,
@@ -852,6 +852,7 @@ and Tauri workflows, ADR-027 plugin distribution and ADR-005 desktop trust.
 | MCAD-P15-018 | Start an empty part in the desktop app | Name and location create an empty part that opens ready for its first sketch; one writer shared with Agent API and MCP; existing paths never overwritten; valid IDs for names in any script | Complete: PR #190 |
 | MCAD-P15-019 | Explain a missing preview | A part without a body names the next step; a failed part and an unavailable preview show their reason; no broken image icon; the UI only reads backend results | Complete: PR #191 |
 | MCAD-P15-020 | Bring the v0.4.0 release notes up to date again | Notes cover desktop creation of solids and list every case where a v0.3.1 part changes shape; documentation only, still unpublished | Complete: PR #204 |
+| MCAD-P15-021 | Open the README with a montage | A 17 s banner of real regenerations, a material diff, a merge, a refusal and the moving arm; its generator fails if a caption stops being true |
 
 **Completion definition:** each task has a single main-target PR, applicable
 examples/evals/docs, all four pre-push checks and all applicable CI. Tutorials
