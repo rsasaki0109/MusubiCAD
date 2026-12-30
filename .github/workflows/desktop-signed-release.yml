@@ -130,18 +130,6 @@ jobs:
             binary_path: apps/desktop/src-tauri/target/x86_64-unknown-linux-gnu/release/musubicad-desktop
             bundles: deb,appimage
             bundle_directory: apps/desktop/src-tauri/target/x86_64-unknown-linux-gnu/release/bundle
-          - runner: macos-15
-            platform: macos-aarch64
-            target: aarch64-apple-darwin
-            binary_path: apps/desktop/src-tauri/target/aarch64-apple-darwin/release/musubicad-desktop
-            bundles: app,dmg
-            bundle_directory: apps/desktop/src-tauri/target/aarch64-apple-darwin/release/bundle
-          - runner: macos-15-intel
-            platform: macos-x86_64
-            target: x86_64-apple-darwin
-            binary_path: apps/desktop/src-tauri/target/x86_64-apple-darwin/release/musubicad-desktop
-            bundles: app,dmg
-            bundle_directory: apps/desktop/src-tauri/target/x86_64-apple-darwin/release/bundle
     runs-on: ${{ matrix.runner }}
     environment:
       name: desktop-release
@@ -176,25 +164,6 @@ jobs:
             throw 'Windows signed release requires certificate, password, thumbprint, and timestamp URL'
           }
 
-      - name: Fail closed when Apple signing/notarization credentials are incomplete
-        if: ${{ startsWith(matrix.platform, 'macos-') }}
-        shell: bash
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          set -euo pipefail
-          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD KEYCHAIN_PASSWORD APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
-            if [ -z "${!name}" ]; then
-              echo "Missing required Apple release credential: $name" >&2
-              exit 1
-            fi
-          done
-
       - name: Install Linux system dependencies
         if: ${{ matrix.platform == 'linux-x86_64' }}
         run: |
@@ -205,12 +174,6 @@ jobs:
             patchelf pkg-config
           pkg-config --exists gtk+-3.0 webkit2gtk-4.1
           command -v patchelf
-
-      - name: Verify Apple SDK
-        if: ${{ startsWith(matrix.platform, 'macos-') }}
-        run: |
-          xcode-select -p
-          xcrun --sdk macosx --show-sdk-path
 
       - name: Verify MSVC toolchain
         if: ${{ matrix.platform == 'windows-x86_64' }}
@@ -287,47 +250,13 @@ jobs:
             Select-Object -First 1
           if ($null -eq $certificate) { throw "Configured Authenticode certificate $expected was not imported" }
 
-      - name: Import Apple Developer ID certificate
-        if: ${{ startsWith(matrix.platform, 'macos-') }}
-        shell: bash
-        env:
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-          CONFIGURED_SIGNING_IDENTITY: ${{ vars.APPLE_SIGNING_IDENTITY }}
-        run: |
-          set -euo pipefail
-          certificate_path="$RUNNER_TEMP/musubicad-certificate.p12"
-          keychain_path="$RUNNER_TEMP/musubicad-build.keychain-db"
-          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$certificate_path"
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$keychain_path"
-          security default-keychain -s "$keychain_path"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$keychain_path"
-          security set-keychain-settings -t 3600 -u "$keychain_path"
-          security import "$certificate_path" -k "$keychain_path" \
-            -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
-          security set-key-partition-list -S apple-tool:,apple:,codesign: \
-            -s -k "$KEYCHAIN_PASSWORD" "$keychain_path"
-          identity="$CONFIGURED_SIGNING_IDENTITY"
-          if [ -z "$identity" ]; then
-            identity="$(security find-identity -v -p codesigning "$keychain_path" \
-              | sed -n 's/.*"\(Developer ID Application:.*\)"/\1/p' | head -n 1)"
-          fi
-          if [ -z "$identity" ]; then
-            echo 'No Developer ID Application identity was imported' >&2
-            exit 1
-          fi
-          security find-identity -v -p codesigning "$keychain_path"
-          echo "APPLE_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
-          echo "MUSUBI_KEYCHAIN_PATH=$keychain_path" >> "$GITHUB_ENV"
-
       - name: Clear cached desktop bundle outputs
         shell: pwsh
         run: >-
           ./tools/clear-desktop-bundle.ps1
           -BundleDirectory "${{ matrix.bundle_directory }}"
 
-      - name: Build and bundle Tauri application (Linux and macOS)
+      - name: Build and bundle Tauri application (Linux)
         if: ${{ matrix.platform != 'windows-x86_64' }}
         working-directory: apps/desktop/src-tauri
         run: cargo tauri build --ci --bundles "${{ matrix.bundles }}" --target "${{ matrix.target }}"
@@ -401,54 +330,6 @@ jobs:
           )
           $verification | Set-Content -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'windows-signature-verified.txt')
 
-      - name: Sign, notarize, and verify macOS bundles
-        if: ${{ startsWith(matrix.platform, 'macos-') }}
-        shell: bash
-        env:
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          DESKTOP_BUNDLE_DIRECTORY: ${{ matrix.bundle_directory }}
-        run: |
-          set -euo pipefail
-          app="$(find "$DESKTOP_BUNDLE_DIRECTORY" -type d -name '*.app' -print -quit)"
-          dmg="$(find "$DESKTOP_BUNDLE_DIRECTORY" -type f -name '*.dmg' -print -quit)"
-          if [ -z "$app" ] || [ -z "$dmg" ]; then
-            echo 'Expected both a macOS .app bundle and a .dmg bundle' >&2
-            exit 1
-          fi
-          codesign --verify --deep --strict --verbose=2 "$app"
-          signature_details="$(codesign -dv --verbose=4 "$app" 2>&1)"
-          actual_authority="$(printf '%s\n' "$signature_details" | sed -n 's/^Authority=//p' | head -n 1)"
-          actual_team="$(printf '%s\n' "$signature_details" | sed -n 's/^TeamIdentifier=//p' | head -n 1)"
-          if [ "$actual_authority" != "$APPLE_SIGNING_IDENTITY" ]; then
-            echo "Unexpected macOS signing authority: $actual_authority" >&2
-            exit 1
-          fi
-          if [ "$actual_team" != "$APPLE_TEAM_ID" ]; then
-            echo "Unexpected macOS signing team: $actual_team" >&2
-            exit 1
-          fi
-          notarization_zip="$RUNNER_TEMP/musubicad-notarization.zip"
-          ditto -c -k --keepParent "$app" "$notarization_zip"
-          xcrun notarytool submit "$notarization_zip" --apple-id "$APPLE_ID" \
-            --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
-          xcrun stapler staple "$app"
-          xcrun stapler validate "$app"
-          xcrun notarytool submit "$dmg" --apple-id "$APPLE_ID" \
-            --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" --wait
-          xcrun stapler staple "$dmg"
-          xcrun stapler validate "$dmg"
-          codesign --verify --deep --strict --verbose=2 "$app"
-          spctl --assess --type execute --verbose=4 "$app"
-          {
-            echo 'Trust evidence: codesign and notarization verified before packaging.'
-            echo "Signing identity: $actual_authority"
-            echo "Team identifier: $actual_team"
-            echo "Notarized and stapled: $(basename "$app")"
-            echo "Notarized and stapled: $(basename "$dmg")"
-          } > "$GITHUB_WORKSPACE/macos-signature-notarization-verified.txt"
-
       - name: Verify native executable
         shell: bash
         env:
@@ -483,8 +364,6 @@ jobs:
             ) | Set-Content -LiteralPath dist/TRUST-SCOPE.txt
           } elseif ($env:DESKTOP_PLATFORM -eq 'windows-x86_64') {
             Move-Item -LiteralPath windows-signature-verified.txt -Destination dist/SIGNATURE-VERIFIED.txt
-          } else {
-            Move-Item -LiteralPath macos-signature-notarization-verified.txt -Destination dist/SIGNATURE-VERIFIED.txt
           }
 
       - name: Verify desktop artifact contract
@@ -546,16 +425,6 @@ jobs:
             Remove-Item -LiteralPath $certificateDirectory -Recurse -Force
           }
 
-      - name: Remove imported Apple signing material
-        if: ${{ always() && startsWith(matrix.platform, 'macos-') }}
-        shell: bash
-        run: |
-          set +e
-          keychain_path="$RUNNER_TEMP/musubicad-build.keychain-db"
-          security delete-keychain "$keychain_path" >/dev/null 2>&1
-          rm -f "$RUNNER_TEMP/musubicad-certificate.p12" \
-            "$RUNNER_TEMP/musubicad-notarization.zip"
-
   publish:
     name: publish verified desktop release
     needs: [prepare, signed-build]
@@ -600,8 +469,6 @@ jobs:
           artifact_dirs=(
             "dist/musubicad-desktop-signed-v$RELEASE_VERSION-windows-x86_64"
             "dist/musubicad-desktop-signed-v$RELEASE_VERSION-linux-x86_64"
-            "dist/musubicad-desktop-signed-v$RELEASE_VERSION-macos-aarch64"
-            "dist/musubicad-desktop-signed-v$RELEASE_VERSION-macos-x86_64"
           )
           for artifact_dir in "${artifact_dirs[@]}"; do
             test -d "$artifact_dir"
@@ -621,16 +488,12 @@ jobs:
             esac
             while IFS= read -r artifact; do
               cp "$artifact" dist/publish/
-            done < <(find "$artifact_dir" -maxdepth 1 -type f \( -name '*.msi' -o -name '*.exe' -o -name '*.deb' -o -name '*.AppImage' -o -name '*.dmg' -o -name '*-app.zip' \) -print)
+            done < <(find "$artifact_dir" -maxdepth 1 -type f \( -name '*.msi' -o -name '*.exe' -o -name '*.deb' -o -name '*.AppImage' \) -print)
           done
           mapfile -t packages < <(find dist/publish -maxdepth 1 -type f -printf '%f\n' | sort)
           expected_packages=(
             "musubicad-v$RELEASE_VERSION-linux-x86_64.AppImage"
             "musubicad-v$RELEASE_VERSION-linux-x86_64.deb"
-            "musubicad-v$RELEASE_VERSION-macos-aarch64-app.zip"
-            "musubicad-v$RELEASE_VERSION-macos-aarch64.dmg"
-            "musubicad-v$RELEASE_VERSION-macos-x86_64-app.zip"
-            "musubicad-v$RELEASE_VERSION-macos-x86_64.dmg"
             "musubicad-v$RELEASE_VERSION-windows-x86_64-nsis.exe"
             "musubicad-v$RELEASE_VERSION-windows-x86_64.msi"
           )
@@ -649,9 +512,8 @@ jobs:
           rm dist/publish/SHA256SUMS
           cat > dist/publish/TRUST-SCOPE.txt <<'EOF'
           Windows: Authenticode signatures verified with the configured certificate.
-          macOS: codesign verification, notarization, and stapling verified.
           Linux: SHA-256 checksums verified; Linux packages are not code-signed by this workflow.
-          Publication is gated on all four platform verification jobs and the protected desktop-release environment.
+          Publication is gated on both platform verification jobs and the protected desktop-release environment.
           EOF
 
       - name: Publish only after all verification gates pass

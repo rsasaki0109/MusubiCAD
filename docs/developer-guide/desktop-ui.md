@@ -121,7 +121,7 @@ not install browser mocks or replace the backend invoke function. The original
 fixture is hash-checked and the owned app/profile is removed afterwards.
 
 Windows is now included alongside Linux in desktop PR builds so the test must
-pass before merge; main/tag/manual builds still cover all four platforms.
+pass before merge; main, tag and manual builds cover the same two platforms.
 Inspector arguments are runtime-only test configuration; production configuration
 and unsigned desktop trust remain unchanged. No manual user session, installation
 wizard, code signing, Cursor or authenticated Gemini session is inferred from

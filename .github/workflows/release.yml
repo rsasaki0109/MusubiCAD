@@ -51,22 +51,11 @@ jobs:
       - name: Choose platforms
         id: plan
         shell: bash
-        env:
-          EVENT_NAME: ${{ github.event_name }}
         run: |
-          # Pull requests exercise Linux and Windows packaged tutorials; version
-          # tags build every platform before publishing.  Non-Linux compile
-          # breakage is still caught on main by the Desktop workflow, which
-          # builds every platform on push.
+          # Every run builds both supported platforms. macOS is not supported (ADR-155).
           linux='{"runner":"ubuntu-22.04","platform":"linux-x86_64","binary":"target/release/musubicad","wgpu_backend":"vulkan"}'
           windows='{"runner":"windows-2022","platform":"windows-x86_64","binary":"target/release/musubicad.exe"}'
-          mac_arm='{"runner":"macos-15","platform":"macos-aarch64","binary":"target/release/musubicad"}'
-          mac_intel='{"runner":"macos-15-intel","platform":"macos-x86_64","binary":"target/release/musubicad"}'
-          if [ "$EVENT_NAME" = "pull_request" ]; then
-            include="[$linux,$windows]"
-          else
-            include="[$linux,$windows,$mac_arm,$mac_intel]"
-          fi
+          include="[$linux,$windows]"
           echo "include=$include" >> "$GITHUB_OUTPUT"
 
   build:

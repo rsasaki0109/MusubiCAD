@@ -10,7 +10,7 @@ $ErrorActionPreference = "Stop"
 if ($Version -notmatch '^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$') {
     throw "Invalid release version: $Version"
 }
-if ($Platform -notmatch '^(linux|windows|macos)-(x86_64|aarch64)$') {
+if ($Platform -notmatch '^(linux|windows)-(x86_64|aarch64)$') {
     throw "Invalid release platform: $Platform"
 }
 

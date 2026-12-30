@@ -4,11 +4,11 @@ This archive contains the `musubicad` CLI executable and a real, reviewable brac
 MusubiCAD is early-stage software; archive signing and notarization are not yet available.
 
 The CLI was called `opencad` before v0.2.0. The archive keeps that name working: `opencad` is a
-symbolic link on Linux and macOS, and `opencad.cmd` forwards to `musubicad.exe` on Windows.
+symbolic link on Linux, and `opencad.cmd` forwards to `musubicad.exe` on Windows.
 
 ## Verify the executable
 
-Linux and macOS:
+Linux:
 
 ```bash
 ./musubicad version
@@ -43,12 +43,12 @@ kernel, regenerated features, volume in cubic metres, and mass in kilograms.
 ```
 
 Open `review/review.html` to inspect the `80 mm → 100 mm` change. The source document is not
-mutated. Rendering requires a working Vulkan driver on Linux, DirectX 12/Vulkan on Windows, or
-Metal on macOS.
+mutated. Rendering requires a working Vulkan driver on Linux or
+DirectX 12/Vulkan on Windows.
 
 ## Platform security notices
 
-The archives are not yet code-signed. Windows SmartScreen or macOS Gatekeeper may therefore ask for
+The archives are not yet code-signed. Windows SmartScreen may therefore ask for
 confirmation. Inspect the checksum and repository source before choosing to run an unsigned build.
 
 Reproducible editing tutorial: `docs/tutorials/editing.md` (distributed as

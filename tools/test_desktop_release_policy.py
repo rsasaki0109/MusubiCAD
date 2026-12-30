@@ -115,27 +115,15 @@ def test_signed_workflow_contract() -> None:
         "WINDOWS_CERTIFICATE_PASSWORD",
         "WINDOWS_SIGNING_THUMBPRINT",
         "WINDOWS_TIMESTAMP_URL",
-        "APPLE_CERTIFICATE",
-        "APPLE_CERTIFICATE_PASSWORD",
-        "KEYCHAIN_PASSWORD",
-        "APPLE_ID",
-        "APPLE_PASSWORD",
-        "APPLE_TEAM_ID",
         'ref: ${{ needs.prepare.outputs.sha }}',
         'test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"',
         'Release workflow SHA does not match tag',
         "Get-AuthenticodeSignature",
         "signtool.exe",
-        "codesign --verify",
-        "xcrun notarytool submit",
-        "xcrun stapler validate",
         "sha256sum --check SHA256SUMS",
         "gh release upload",
         "The CLI release workflow must create release",
         "Remove imported Windows signing material",
-        "Remove imported Apple signing material",
-        "actual_authority",
-        "actual_team",
         "MUSUBICAD-DESKTOP-SHA256SUMS",
         "contents: write",
     ):
@@ -162,23 +150,27 @@ def test_signed_credentials_fail_before_expensive_setup() -> None:
     windows_gate = text.index(
         "- name: Fail closed when Windows signing credentials are incomplete"
     )
-    apple_gate = text.index(
-        "- name: Fail closed when Apple signing/notarization credentials are incomplete"
-    )
     expensive_steps = (
         "- name: Install Linux system dependencies",
-        "- name: Verify Apple SDK",
         "- name: Verify MSVC toolchain",
         "- name: Install Rust toolchain",
         "- name: Cache Cargo and OCCT",
         "- name: Install pinned Tauri CLI",
     )
     assert immutable < windows_gate
-    assert immutable < apple_gate
     for step in expensive_steps:
         position = text.index(step)
         assert windows_gate < position, f"Windows credential gate must precede {step}"
-        assert apple_gate < position, f"Apple credential gate must precede {step}"
+
+
+def test_macos_is_not_built_or_published() -> None:
+    """ADR-155: Linux and Windows are the supported platforms."""
+    for source in (DESKTOP, RELEASE, SIGNED):
+        text = source.read_text(encoding="utf-8")
+        text = text.replace("macOS is not supported (ADR-155).", "")
+        found = re.search(r"macos|darwin|apple|\.dmg", text, re.IGNORECASE)
+        if found:
+            raise AssertionError(f"{source}: unsupported platform is mentioned: {found.group(0)!r}")
 
 
 def test_windows_ui_is_a_required_real_app_gate() -> None:
@@ -229,7 +221,6 @@ def test_windows_ui_is_a_required_real_app_gate() -> None:
 def test_release_pr_runs_windows_packaged_tutorial_before_upload() -> None:
     text = RELEASE.read_text(encoding="utf-8")
     require(text, 'include="[$linux,$windows]"', RELEASE)
-    require(text, 'include="[$linux,$windows,$mac_arm,$mac_intel]"', RELEASE)
     parsed = parse_yaml_if_available(text, RELEASE)
     if parsed is not None:
         steps = parsed["jobs"]["build"]["steps"]
@@ -253,6 +244,7 @@ def main() -> int:
     test_cached_bundle_cleanup_is_narrow_and_shared()
     test_signed_workflow_contract()
     test_signed_credentials_fail_before_expensive_setup()
+    test_macos_is_not_built_or_published()
     test_windows_ui_is_a_required_real_app_gate()
     test_release_pr_runs_windows_packaged_tutorial_before_upload()
     print("desktop release policy contract: ok")

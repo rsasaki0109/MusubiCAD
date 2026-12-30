@@ -57,7 +57,12 @@ case "$(uname -m)" in
 esac
 platform="$os-$arch"
 case "$platform" in
-  linux-x86_64 | macos-aarch64 | macos-x86_64) ;;
+  linux-x86_64) ;;
+  macos-aarch64 | macos-x86_64)
+    # Releases up to v0.3.1 keep their macOS archives; later ones have none.
+    [ "$VERSION" != latest ] ||
+      fail "macOS is no longer supported; the last macOS release is v0.3.1: set MUSUBICAD_VERSION=0.3.1 to install it"
+    ;;
   *) fail "no prebuilt binary for $platform; build from source: https://github.com/$REPO/blob/main/docs/developer-guide/index.md" ;;
 esac
 

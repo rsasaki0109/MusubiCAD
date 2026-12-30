@@ -22,6 +22,9 @@ Supported prebuilt targets:
 | `aarch64-apple-darwin` | ✅ |
 | `x86_64-apple-darwin` | ✅ |
 
+These are the targets cadrum offers. MusubiCAD builds and tests only Linux and Windows
+x86-64 ([ADR-155](../adr/ADR-155-drop-macos.md)).
+
 No `sudo`, no `apt`, no `LD_LIBRARY_PATH`.
 
 ### Windows toolset requirement

@@ -87,6 +87,7 @@ workflow.
 | MCAD-P1-002 | Artifact contract | Versioned archives/installers, SHA-256 checksums, and quick-start instructions | Complete |
 | MCAD-P1-003 | Desktop smoke tests | Open sample, preview, parameter edit, regenerate, pick, and export checks | Complete |
 | MCAD-P1-004 | Trust and release policy | Explicit code-signing/notarization scope and credential-gated release steps | Complete |
+| MCAD-P1-005 | Drop macOS | CI, CLI and desktop releases build Linux and Windows only; the installer names the last macOS release; ADR-155 | In review |
 
 **Definition of done:** the shared `run_desktop_smoke` contract and integration
 test open `examples/bracket.ocad.d`, edit a parameter through the backend,
@@ -107,8 +108,8 @@ security warnings.
 MCAD-P1-004 keeps `desktop.yml` as an unsigned, `contents: read` CI contract
 and adds the separate `desktop-signed-release.yml` workflow. The signed path
 uses the `desktop-release` environment, validates a `v<version>` tag on `main`,
-fails closed when Windows or Apple credentials are missing, verifies
-Authenticode/codesign/notarization and checksums before publication, and marks
+fails closed when Windows credentials are missing, verifies
+Authenticode and checksums before publication, and marks
 Linux as checksum-only. The policy and credential gates are complete. By
 product-owner direction on 2026-08-23, provisioning production certificates,
 environment reviewers, and a credentialed publication run is deferred; the
@@ -1140,7 +1141,7 @@ ADR rather than silently broadening a UI task.
 | MCAD-P17-071 | Do not try chamfers beside split flat faces | Parts with split flat faces finish loading; other parts offer the same chamfers | Complete: PR #247 |
 | MCAD-P17-072 | Compare with a version in Git in the app | The app lists the commits of the open part and shows added and removed material, volumes and changed parameters | Complete: PR #248 |
 | MCAD-P17-073 | Conditions a part must meet, set in the app | The app adds, shows and removes conditions with the measured value; an edit that breaks a required one is refused with the reason | Complete: PR #249 |
-| MCAD-P17-074 | Review a proposal in the app | The app shows the shape, conditions and promised effects of a proposed DesignPatch before it is applied, and refuses one that breaks them | In review |
+| MCAD-P17-074 | Review a proposal in the app | The app shows the shape, conditions and promised effects of a proposed DesignPatch before it is applied, and refuses one that breaks them | Complete: PR #250 |
 | MCAD-P17-014 | Create admitted lofts through native controls | Explicit ordered source sections and existing compatible section/operation admission; independently checked section contacts/volume, reorder and invalid-section refusal | Complete: PR #199 |
 | MCAD-P17-015 | Create admitted sweeps through native controls | Explicit admitted profile/path/frame and existing backend representation; independent path/contact/dimension/volume evidence and unsupported path refusal | Complete: PR #201 |
 | MCAD-P17-016 | Create admitted shells through native controls | Body-owned face selection and explicit thickness with backend admission; independent wall/removal measurements and protected failure/history | Complete: PR #196 |

@@ -18,7 +18,7 @@ Run `musubicad version`. It must print `musubicad 0.2.0` or newer.
 
 If the command is missing, install the prebuilt binary (no build, one file):
 
-- macOS / Linux: `curl -fsSL https://raw.githubusercontent.com/rsasaki0109/MusubiCAD/main/install.sh | sh`
+- Linux: `curl -fsSL https://raw.githubusercontent.com/rsasaki0109/MusubiCAD/main/install.sh | sh`
 - Windows PowerShell: `irm https://raw.githubusercontent.com/rsasaki0109/MusubiCAD/main/install.ps1 | iex`
 
 Ask the user before running an installer. If the `musubicad` MCP tools

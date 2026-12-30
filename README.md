@@ -122,13 +122,13 @@
 ## Install
 
 1. Install the `musubicad` binary (one self-contained executable with OpenCASCADE linked in,
-   checksum-verified, no build):
+   checksum-verified, no build). On Linux x86-64:
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/rsasaki0109/MusubiCAD/main/install.sh | sh
    ```
 
-   Windows PowerShell (installer tested; agent hosts on Windows not yet verified):
+   Windows x86-64, in PowerShell (installer tested; agent hosts on Windows not yet verified):
    `irm https://raw.githubusercontent.com/rsasaki0109/MusubiCAD/main/install.ps1 | iex`
 
 2. Add the plugin (MCP server plus the `musubicad` skill) to Claude Code:
