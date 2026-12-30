@@ -1,0 +1,153 @@
+{
+  "sweeps": [
+    {
+      "example": "examples/robot_joint_actuator.ocad.d",
+      "parameter": "upper_hub_height",
+      "values": [
+        "24 mm",
+        "24.8 mm",
+        "27.1 mm",
+        "30.6 mm",
+        "34.8 mm",
+        "39.6 mm",
+        "44.4 mm",
+        "49.2 mm",
+        "53.4 mm",
+        "56.9 mm",
+        "59.2 mm",
+        "60 mm"
+      ]
+    },
+    {
+      "example": "examples/bearing_carrier.ocad.d",
+      "parameter": "bore_diameter",
+      "values": [
+        "8 mm",
+        "8.4 mm",
+        "9.6 mm",
+        "11.3 mm",
+        "13.4 mm",
+        "15.8 mm",
+        "18.2 mm",
+        "20.6 mm",
+        "22.7 mm",
+        "24.4 mm",
+        "25.6 mm",
+        "26 mm"
+      ]
+    },
+    {
+      "example": "examples/physical_rectangular_revolve.ocad.d",
+      "parameter": "turn_angle",
+      "values": [
+        "60 deg",
+        "66 deg",
+        "84 deg",
+        "109 deg",
+        "141 deg",
+        "177 deg",
+        "213 deg",
+        "249 deg",
+        "281 deg",
+        "306 deg",
+        "324 deg",
+        "330 deg"
+      ]
+    },
+    {
+      "example": "examples/tapered_rib_plate.ocad.d",
+      "parameter": "rib_height",
+      "values": [
+        "8 mm",
+        "8.4 mm",
+        "9.6 mm",
+        "11.3 mm",
+        "13.4 mm",
+        "15.8 mm",
+        "18.2 mm",
+        "20.6 mm",
+        "22.7 mm",
+        "24.4 mm",
+        "25.6 mm",
+        "26 mm"
+      ]
+    },
+    {
+      "example": "examples/ellipse_plate.ocad.d",
+      "parameter": "minor_radius",
+      "values": [
+        "8 mm",
+        "8.4 mm",
+        "9.4 mm",
+        "10.9 mm",
+        "12.8 mm",
+        "14.9 mm",
+        "17.1 mm",
+        "19.2 mm",
+        "21.1 mm",
+        "22.6 mm",
+        "23.6 mm",
+        "24 mm"
+      ]
+    },
+    {
+      "example": "examples/cylindrical_draft.ocad.d",
+      "parameter": "draft_angle_rad",
+      "values": [
+        "2 deg",
+        "2.3 deg",
+        "3 deg",
+        "4.2 deg",
+        "5.6 deg",
+        "7.2 deg",
+        "8.8 deg",
+        "10.4 deg",
+        "11.8 deg",
+        "13 deg",
+        "13.7 deg",
+        "14 deg"
+      ]
+    }
+  ],
+  "diff": {
+    "edit": {
+      "upper_hub_height": "56 mm",
+      "upper_hub_diameter": "60 mm"
+    },
+    "volumes_mm3": {
+      "added": 65445.7,
+      "removed": 0.0
+    }
+  },
+  "merge": {
+    "branches": {
+      "tower": {
+        "upper_hub_height": "56 mm",
+        "upper_hub_diameter": "60 mm"
+      },
+      "mounts": {
+        "mounting_ear_height": "32 mm",
+        "bolt_hole_diameter": "9 mm"
+      }
+    },
+    "part_conflicts": 0,
+    "volumes_mm3": {
+      "added": 87345.9,
+      "removed": 2674.1
+    }
+  },
+  "refusal": {
+    "edit": {
+      "shaft_diameter": "100 mm"
+    },
+    "message": "error: validation failed: patch rejected; the document was not changed: patched document does not regenerate: feature 'feature:radial_ribs': OCCT error: Expected exactly one resulting Solid, got 2 (the result would be 2 separate pieces, but a body has to be one); blocks feature:mounting_ears, feature:mounting_holes"
+  },
+  "arm": "examples/six_axis_arm.ocad.d",
+  "gif": {
+    "width_px": 1200,
+    "height_px": 560,
+    "frames": 121,
+    "duration_ms": 17540,
+    "bytes": 3257729
+  }
+}
