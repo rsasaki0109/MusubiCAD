@@ -1,6 +1,6 @@
 # Source-bound sketch creation (MCAD-P17-002 / MCAD-P17-003)
 
-Build the CLI/desktop from this checkout for these commands. Published v0.3.1
+Use CLI v0.4.0 or newer for these commands. v0.3.1
 predates this API; check `tools/list` for the actual server capabilities rather
 than relying on the version string alone.
 

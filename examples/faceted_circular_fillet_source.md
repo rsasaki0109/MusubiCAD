@@ -5,7 +5,7 @@ circle sketch, 10 mm stock radius, 20 mm Distance/NewBody extrusion and an owned
 complete positive end rim. A genuinely variable cosine fillet has radii 0.5 to
 1.5 mm, maximum at positive authored X. All surfaces are planar facets.
 
-Use a CLI built from this checkout; published v0.3.1 predates this feature.
+Use CLI v0.4.0 or newer; v0.3.1 predates this feature.
 
 ```sh
 cargo build --locked -p opencad-cli --bin musubicad

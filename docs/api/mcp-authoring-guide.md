@@ -1628,8 +1628,7 @@ reader/cache/phase and independently graded MCP gates.
 
 ## Numerical faceted circular cylinder fillets (ADR-101)
 
-Use a CLI built from this feature revision; the published v0.3.1 binary predates
-this source tag.
+Use CLI v0.4.0 or newer; v0.3.1 predates this source tag.
 
 Use the distinct `faceted_circular_fillet` feature through `add_feature` or
 `replace_feature_definition`; keep its mandatory
@@ -1655,7 +1654,7 @@ phase contacts; source fields or scalar mass alone cannot pass.
 
 ## Create a global-plane sketch (MCAD-P17-002)
 
-Use a CLI built from this checkout; published v0.3.1 predates these tools.
+Use CLI v0.4.0 or newer; v0.3.1 predates these tools.
 Check actual `tools/list` capabilities rather than the version string alone.
 
 Use `inspect_sketch_creation` to obtain the current `document_id`, `revision`,
@@ -1681,7 +1680,7 @@ with zero model turns; real Tauri form evidence is tested separately.
 
 ## Source-bound datum sketch controls (MCAD-P17-003)
 
-Use a build from this checkout; published v0.3.1 predates the typed admission.
+Use v0.4.0 or newer; v0.3.1 predates the typed admission.
 `inspect_sketch_creation` now also returns `datum_planes`: existing active
 source identities/names and regenerated SI frames. Pick exactly one `plane`
 (the existing global form) or `datum_plane` (a listed feature ID). Neither

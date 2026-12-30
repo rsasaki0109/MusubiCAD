@@ -11,6 +11,7 @@ are defined in the [canonical roadmap](roadmap.md).
 | Area | Status | Current evidence | Remaining work |
 |---|---|---|---|
 | README hero gallery (MCAD-P15-010) | Implemented; complete upon qualifying main merge | Ten new 600 × 400 looping native CLI GIFs (5,892,465 bytes combined), opening two-column gallery with source links and early Install navigation; reproducible generator and source/output hash, command, frame and timing manifest | Existing rendering/features only; no new CAD or host evidence and no maturity increment |
+| CLI v0.4.0 release (MCAD-P15-022) | Published 2026-12-30 | Native gates; downloaded archives match their checksums, and the Linux binary, tutorials and installer ran: [evidence](cli-release-v0.4.0-evidence.md) | Desktop installers are not published |
 | Linux and Windows only (MCAD-P1-005) | Complete: PR #252 | Policy test forbids macOS in the build and release workflows; installer test; ADR-155 | v0.3.1 is the last release for macOS |
 | Review a proposal in the app (MCAD-P17-074) | Complete: PR #250 | Good, breaking, dropping, stale and malformed proposals on a real part; UI checks; ADR-154 | Parts only; `musubicad review` covers assemblies and drawings |
 | Conditions a part must meet, set in the app (MCAD-P17-073) | Complete: PR #249 | Add, show, refuse, remove and Undo on a real part; tolerance and file tests; UI checks; ADR-153 | Parts only; largest mass, outer size and length range can be created; fixed density |
