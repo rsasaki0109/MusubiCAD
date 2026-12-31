@@ -1573,6 +1573,47 @@ mod tests {
     }
 
     #[test]
+    fn hole_diameter_example_reviews_the_checked_in_bracket() {
+        let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+        let document = examples.join("bracket.ocad.d");
+        let source = || {
+            [
+                "document.ocad.json",
+                "graph/parameters.json",
+                "checksums.json",
+            ]
+            .map(|name| fs::read(document.join(name)).expect("source file"))
+        };
+        let before = source();
+        let dir = tempdir().expect("tempdir");
+        let artifact = generate_review_with_renderer(
+            &ReviewArgs {
+                document_path: document.to_string_lossy().into_owned(),
+                patch_path: examples
+                    .join("agent/review_hole_diameter_patch.json")
+                    .to_string_lossy()
+                    .into_owned(),
+                output_dir: dir.path().join("review").to_string_lossy().into_owned(),
+            },
+            Err(OpenCadError::Other("images are not under test".into())),
+        )
+        .expect("review");
+
+        assert_eq!(artifact.expected_effects.len(), 2);
+        assert!(artifact.expected_effects.iter().all(|effect| effect.passed));
+        let summary = fs::read_to_string(dir.path().join("review/github-summary.md"))
+            .expect("GitHub summary");
+        assert!(summary.contains("| Parameter param:hole_diameter | 10 mm | 12 mm |"));
+        // The larger bore removes pi/4 * (12^2 - 10^2) mm^2 through 6 mm of
+        // 2700 kg/m^3 aluminium.  Tolerance: 1e-9 kg.
+        let geometry = artifact.diff.geometry.as_ref().expect("geometry diff");
+        let expected_kg = -std::f64::consts::FRAC_PI_4 * 44.0e-6 * 6.0e-3 * 2700.0;
+        let delta_kg = geometry.mass_after.expect("mass") - geometry.mass_before.expect("mass");
+        assert!((delta_kg - expected_kg).abs() < 1e-9, "{delta_kg} kg");
+        assert_eq!(source(), before, "a review leaves its source unchanged");
+    }
+
+    #[test]
     fn generates_self_contained_review_artifacts() {
         let dir = tempdir().expect("tempdir");
         let document = dir.path().join("bracket.ocad.d");
