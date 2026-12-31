@@ -109,6 +109,22 @@ part regeneration with `opencad_desktop::apply_patch_and_regenerate`; the
 candidate clone is committed only after regeneration succeeds, so a failure
 leaves the serialized fixture unchanged.
 
+### Review a larger hole
+
+[`agent/review_hole_diameter_patch.json`](agent/review_hole_diameter_patch.json)
+enlarges the bracket hole from 10 mm to 12 mm. The outside stays the same, so the
+review shows a change you could miss in a picture:
+
+```bash
+musubicad review examples/bracket.ocad.d \
+  examples/agent/review_hole_diameter_patch.json --output review-hole
+```
+
+Measured with OpenCASCADE 8.0.0, the mass falls from 76.49 g to 75.93 g, a change of
+-0.00055983 kg. The patch promises a change between -0.00057 kg and -0.00055 kg and
+the review fails outside that range. The bounds stay 80 × 60 × 6 mm and the source
+document is not written.
+
 The same validated candidate path drives dry-run and apply for the assembly and
 drawing fixtures `assembly_two_brackets.ocad.d` and
 `bracket_front_view.ocad.d`. Assembly and drawing operations require their
