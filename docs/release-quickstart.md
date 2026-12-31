@@ -21,8 +21,35 @@ Windows PowerShell:
 ```
 
 The output must report the same version as the archive name. Only use archives downloaded from the
-official [MusubiCAD releases](https://github.com/rsasaki0109/MusubiCAD/releases) page and verify the
-archive against `SHA256SUMS` attached to that release.
+official [MusubiCAD releases](https://github.com/rsasaki0109/MusubiCAD/releases) page.
+
+## Verify the download
+
+Download the archive and `SHA256SUMS` from the same release into one folder, and check the
+archive before you extract it. `SHA256SUMS` has one line per archive: its SHA-256 as 64
+hexadecimal digits, two spaces, and the file name.
+
+Linux:
+
+```bash
+sha256sum --check --ignore-missing SHA256SUMS
+```
+
+It must print `musubicad-cli-v0.4.0-linux-x86_64.tar.gz: OK`, with the version you
+downloaded. `--ignore-missing` skips the archives you did not download.
+
+Windows PowerShell; put the name of your archive in the first line:
+
+```powershell
+$archive = "musubicad-cli-v0.4.0-windows-x86_64.zip"
+$line = Get-Content SHA256SUMS | Where-Object { $_.EndsWith("  $archive") }
+$expected = ($line -split "  ")[0]
+$actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash
+if ($line -and $actual -eq $expected) { "SHA-256 OK: $archive" } else { throw "SHA-256 mismatch: $archive" }
+```
+
+Do not run the archive if the check fails. A matching SHA-256 shows that the file is the one
+listed in `SHA256SUMS`. It does not show who made it: the archives are not code-signed.
 
 ## Regenerate the included model
 
